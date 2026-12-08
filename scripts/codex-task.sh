@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Giao một task cho Codex CLI chạy không tương tác, trong git worktree riêng (mặc định ../nifinovel-codex),
-# trên branch codex/<ID>-<slug>. Thư mục chính (orchestrator) luôn ở main, không bị đụng tới.
+# trên branch codex/<ID>. Codex chỉ sửa file; script tự commit sau khi Codex xong. Thư mục chính (orchestrator) luôn ở main, không bị đụng tới.
 # Claude chỉ cần đọc output ngắn ở cuối (tiết kiệm token) — transcript đầy đủ: .agent-runs/<ID>.log.
 #
 # Dùng:
@@ -58,16 +58,16 @@ OUT="$ROOT/.agent-runs/${ID}.md"; LOG="$ROOT/.agent-runs/${ID}.log"
 read -r -d '' PROMPT <<EOF || true
 Bạn là kỹ sư backend của dự án Nifi Novel. Tuân thủ AGENTS.md (đặc biệt: Quy tắc an toàn, Phối hợp nhiều agent).
 Nhiệm vụ: thực hiện task trong file ${TASK}. Đọc file task trước; tra thiết kế bằng skill design-lookup (grep docs/design/, không đọc cả file lớn).
-Chỉ sửa file trong "Phạm vi file" của task. Không cài package mới, không gọi mạng, không push, không đổi branch.
+Chỉ sửa file trong "Phạm vi file" của task. Không cài package mới, không gọi mạng, không đổi branch.
+KHÔNG chạy git add/commit/push (sandbox không ghi được .git; script sẽ tự commit sau khi bạn xong).
 ${FIX:+
 ĐÂY LÀ LƯỢT SỬA THEO REVIEW. Chỉ sửa các vấn đề sau rồi kiểm tra lại:
 ${FIX}
 }
 Khi xong:
 1. Chạy: pnpm lint && pnpm typecheck (và test liên quan nếu có). Sửa đến khi đạt hoặc ghi rõ vì sao không đạt.
-2. git add các file đã đổi và git commit -m "feat(${ID}): <tóm tắt>" (nhiều commit nhỏ cũng được).
-3. Cập nhật mục "## Kết quả" trong ${TASK} rồi commit.
-4. Câu trả lời CUỐI CÙNG tối đa 15 dòng, đúng định dạng:
+2. Cập nhật mục "## Kết quả" trong ${TASK} (ngắn gọn).
+3. Câu trả lời CUỐI CÙNG tối đa 15 dòng, đúng định dạng:
 STATUS: DONE | PARTIAL | BLOCKED
 FILES: <danh sách file chính>
 CHECKS: <lệnh> => <đạt/lỗi>
@@ -79,9 +79,6 @@ ARGS=(exec -C "$(winpath "$WT")" -s workspace-write -c approval_policy="never" -
 [[ -n "$MODEL" ]] && ARGS+=(-m "$MODEL")
 # Lần đầu: lưu trust cho worktree để Codex nạp .codex/config.toml, .codex/rules và .agents/skills của dự án
 grep -qi "nifinovel-codex" "${CODEX_HOME:-$HOME/.codex}/config.toml" 2>/dev/null || ARGS+=(--trust)
-# Metadata git của worktree nằm trong .git của repo chính (ngoài workspace) → cấp quyền ghi để Codex commit được.
-# git push vẫn bị cấm bởi .codex/rules/nifinovel.rules.
-ARGS+=(--add-dir "$(winpath "$(git rev-parse --path-format=absolute --git-common-dir)")")
 
 echo "▶ Codex đang làm $ID — worktree $WT, branch $BRANCH, effort=$EFFORT. Log: .agent-runs/${ID}.log"
 set +e
@@ -90,6 +87,13 @@ RC=$?
 set -e
 
 echo "◀ Codex kết thúc (exit=$RC)"
+# Sandbox Windows không cho Codex ghi .git của worktree → script (ngoài sandbox) commit hộ. Review-gate thẩm định sau.
+if [[ -n "$(git status --porcelain)" ]]; then
+  TITLE="$(head -n1 "$TASK" | sed -E 's/^#+ *//; s/^[^ ]+ — //')"
+  RSTATUS="$(grep -m1 -oE 'STATUS: *[A-Z]+' "$OUT" 2>/dev/null || echo 'STATUS: ?')"
+  if [[ -n "$FIX" ]]; then MSG="fix(${ID}): sửa theo review"; else MSG="feat(${ID}): ${TITLE}"; fi
+  git add -A && git commit -q -m "$MSG" -m "Codex thực hiện (exit=$RC, $RSTATUS); script codex-task.sh commit hộ."     && echo "✔ Đã commit: $MSG" || echo "✘ Commit tự động thất bại" >&2
+fi
 echo "──── Kết quả ────"
 if [[ -s "$OUT" ]]; then tail -n 25 "$OUT"; else echo "(không có kết quả) — 20 dòng cuối log:"; tail -n 20 "$LOG"; fi
 echo "──── $BRANCH so với $BASE ────"
