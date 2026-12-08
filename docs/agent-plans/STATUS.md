@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P1 — Nền tảng** · Cập nhật: 2026-12-08
-Việc kế tiếp: P1-06 → P1-08/P1-09 (Antigravity); Codex: P1-03 → P1-10.
-Đang chạy: Codex — P1-03 · Antigravity — P1-06
+Việc kế tiếp: P1-06 → P1-08/P1-09 (Antigravity); Codex: P1-10 (seed).
+Đang chạy: Codex — P1-10 · Antigravity — P1-06
 Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` vào PATH.)
 
 <!-- END-SUMMARY -->
@@ -17,14 +17,14 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P0-03 | U | todo | — | tùy chọn |
 | P1-01 | C | done | main | |
 | P1-02 | X | done | main (e40f898) | local: 33 bảng RLS, 0 quyền ghi client, 58 hàm api definer; 7 cron chạy được. db lint: chỉ cảnh báo (assert_* STABLE gọi raise) |
-| P1-03 | X | doing | codex/P1-03 | effort high; Codex viết test, orchestrator chạy `pnpm db:test` (sandbox không có Docker) |
+| P1-03 | X | done | main | `pnpm db:test`: 1246 assertion, 33 bảng, 58 hàm api |
 | P1-04 | X | done | main (b0dd70c) | 2 lượt; 32 test |
 | P1-05 | X | done | main | CSP Report-Only; trước P6-02: style-src/upgrade-insecure-requests, render động route nonce |
 | P1-06 | G | doing | ag/P1-06-design-system | |
 | P1-07 | X | done | main (368e1a5) | 59 test; cấu hình Supabase Auth (mẫu email token_hash, Turnstile, Google) làm ở P1-02/P1-11 |
 | P1-08 | G | todo | | |
 | P1-09 | G | todo | | |
-| P1-10 | X | todo | | effort low |
+| P1-10 | X | doing | codex/P1-10 | effort low; orchestrator chạy db reset |
 | P1-11 | C | todo | main | |
 
 ## Nhật ký quyết định
