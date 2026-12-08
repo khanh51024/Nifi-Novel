@@ -1,7 +1,12 @@
 -- P1-10. Dữ liệu phát triển local. Thể loại do migration 0005 nạp.
 -- Tài khoản và truy vấn đối chiếu: scripts/seed/README.md.
+-- UUID cố định nhưng hợp lệ RFC 9562 (v4, variant 10xx): z.uuid() ở API từ chối md5(...)::uuid thô.
+create function pg_temp.seed_uuid(p_key text) returns uuid language sql immutable as $$
+  select overlay(overlay(md5(p_key) placing '4' from 13) placing '8' from 17)::uuid
+$$;
+
 with accounts as (
-  select role, md5('p1-10/user/' || role)::uuid as id,
+  select role, pg_temp.seed_uuid('p1-10/user/' || role) as id,
          'seed-' || role || '@example.test' as email
   from unnest(array['reader', 'author', 'moderator', 'admin']) as roles(role)
 ), users as (
@@ -27,7 +32,7 @@ from users;
 
 -- Trigger trên auth.users đã cấp vai trò reader cho cả bốn tài khoản.
 insert into public.user_roles (user_id, role)
-select md5('p1-10/user/' || role)::uuid, role::public.app_role
+select pg_temp.seed_uuid('p1-10/user/' || role), role::public.app_role
 from unnest(array['author', 'moderator', 'admin']) as roles(role);
 
 with sample(slug, title, title_original, lang, moderation, mature, genre, description) as (
@@ -49,8 +54,8 @@ with sample(slug, title, title_original, lang, moderation, mature, genre, descri
     id, slug, title, title_original, uploader_id, source_lang, moderation_status,
     is_mature, description, rights_confirmed_at
   )
-  select md5('p1-10/novel/' || slug)::uuid, 'p110-' || slug, title, title_original,
-         md5('p1-10/user/author')::uuid, lang::public.lang,
+  select pg_temp.seed_uuid('p1-10/novel/' || slug), 'p110-' || slug, title, title_original,
+         pg_temp.seed_uuid('p1-10/user/author'), lang::public.lang,
          moderation::public.moderation_status, mature, description, now()
   from sample
   returning id, slug
@@ -106,26 +111,26 @@ with sample(slug, number, title, content) as (
 insert into public.chapters (novel_id, number, title, content, moderation_status)
 select novels.id, sample.number, sample.title, sample.content, novels.moderation_status
 from sample
-join public.novels as novels on novels.id = md5('p1-10/novel/' || sample.slug)::uuid
+join public.novels as novels on novels.id = pg_temp.seed_uuid('p1-10/novel/' || sample.slug)
 order by sample.slug, sample.number;
 
 insert into public.comments (novel_id, chapter_id, user_id, body)
 values
-  (md5('p1-10/novel/lantern')::uuid, null,
-   md5('p1-10/user/reader')::uuid, 'Mình thích chi tiết chiếc ghế ở bến mới.'),
-  (md5('p1-10/novel/bridge')::uuid, null,
-   md5('p1-10/user/moderator')::uuid, 'Đoạn mượn gió gợi nhớ những chuyện kể bên sông.');
+  (pg_temp.seed_uuid('p1-10/novel/lantern'), null,
+   pg_temp.seed_uuid('p1-10/user/reader'), 'Mình thích chi tiết chiếc ghế ở bến mới.'),
+  (pg_temp.seed_uuid('p1-10/novel/bridge'), null,
+   pg_temp.seed_uuid('p1-10/user/moderator'), 'Đoạn mượn gió gợi nhớ những chuyện kể bên sông.');
 
 insert into public.comments (novel_id, chapter_id, user_id, body)
-select novel_id, id, md5('p1-10/user/reader')::uuid,
+select novel_id, id, pg_temp.seed_uuid('p1-10/user/reader'),
        'Mấy bông cúc trong lớp giấy báo khiến mình nhớ đến những chuyến tàu quê.'
 from public.chapters
-where novel_id = md5('p1-10/novel/station')::uuid and number = 1;
+where novel_id = pg_temp.seed_uuid('p1-10/novel/station') and number = 1;
 
 insert into public.novel_ratings (user_id, novel_id, score, review)
 values
-  (md5('p1-10/user/reader')::uuid, md5('p1-10/novel/lantern')::uuid, 5, 'Kết truyện gọn và ấm áp.'),
-  (md5('p1-10/user/reader')::uuid, md5('p1-10/novel/bridge')::uuid, 4, 'Thích cách truyện tả mùi hoa.');
+  (pg_temp.seed_uuid('p1-10/user/reader'), pg_temp.seed_uuid('p1-10/novel/lantern'), 5, 'Kết truyện gọn và ấm áp.'),
+  (pg_temp.seed_uuid('p1-10/user/reader'), pg_temp.seed_uuid('p1-10/novel/bridge'), 4, 'Thích cách truyện tả mùi hoa.');
 
 -- Trigger tạo sẵn glossary theo truyện cho nguồn EN/ZH.
 with terms(slug, source_term, target_term, term_type) as (
@@ -136,7 +141,7 @@ insert into public.glossary_terms (
   glossary_id, source_term, target_term, term_type, status, proposed_by, decided_by, decided_at
 )
 select glossary.id, terms.source_term, terms.target_term, terms.term_type::public.term_type,
-       'approved', md5('p1-10/user/author')::uuid, md5('p1-10/user/author')::uuid, now()
+       'approved', pg_temp.seed_uuid('p1-10/user/author'), pg_temp.seed_uuid('p1-10/user/author'), now()
 from terms
 join public.glossaries as glossary
-  on glossary.novel_id = md5('p1-10/novel/' || terms.slug)::uuid and glossary.scope = 'novel';
+  on glossary.novel_id = pg_temp.seed_uuid('p1-10/novel/' || terms.slug) and glossary.scope = 'novel';
