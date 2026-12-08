@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P1 — Nền tảng** · Cập nhật: 2026-12-08
 Việc kế tiếp: P1-06 → P1-08/P1-09 (Antigravity); Codex: P1-02 → P1-03 → P1-10 (cần Docker).
-Đang chạy: Codex — (rảnh, chờ Docker) · Antigravity — P1-06 (chờ người dùng dán prompt)
+Đang chạy: Codex — P1-02 viết xong, chờ Docker để db reset · Antigravity — P1-06 (chờ người dùng dán prompt)
 Câu hỏi chờ người dùng: cài Docker Desktop (cho P1-02/P1-03).
 
 <!-- END-SUMMARY -->
@@ -16,7 +16,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P0-02 | U | todo | — | Supabase CLI đã có qua devDependency; thiếu Docker |
 | P0-03 | U | todo | — | tùy chọn |
 | P1-01 | C | done | main | |
-| P1-02 | X | todo | | effort high |
+| P1-02 | X | review | codex/P1-02 | SQL xong (33 bảng, 58 hàm api); chờ Docker: db reset + truy vấn catalog trong file task |
 | P1-03 | X | todo | | effort high |
 | P1-04 | X | done | main (b0dd70c) | 2 lượt; 32 test |
 | P1-05 | X | done | main | CSP Report-Only; trước P6-02: style-src/upgrade-insecure-requests, render động route nonce |
