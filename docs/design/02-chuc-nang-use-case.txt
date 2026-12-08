@@ -1,0 +1,1606 @@
+2. Yêu cầu và đặc tả chức năng
+
+2.1. Vai trò và quyền
+
+Chức năng | Khách | Thành  Tác giả | Kiểm duyệt viên  Quản trị viên
+Có (trừ 18+)  viên | Có | Có | Có
+Tìm kiếm, lọc, đọc truyện đã | Có
+duyệt | Có | Có | Có
+Có
+Nghe đọc bằng Web Speech | Có | Có | Có | Có
+API | Không | Có
+Có | Có | Có | Có
+Xem bản dịch AI đã có sẵn
+Có (theo Có (hạn Có | Có
+Yêu cầu dịch AI chương | Có
+chưa có bản dịch | hạn | mức cao | Có
+
+mức) | hơn) | Có
+Có (ghi nhật ký,
+Yêu cầu dịch lại chương đã | Không | Không  Truyện của Có | báo chủ truyện)
+có bản dịch | mình | Có
+Lưu trên | Có
+Lịch sử đọc | trình duyệt | Đồng bộ Có | Có | Có
+
+tài | Có
+
+khoản | Có
+
+Yêu thích, dấu trang, đánh | Không | Có | Có | Có
+giá truyện
+Bình luận, biểu cảm, báo | Chỉ xem | Có | Có | Có
+cáo
+Gửi yêu cầu gỡ nội dung vi | Có (không | Có | Có | Có
+phạm bản quyền | cần tài
+khoản) | Có | Có | Có
+Đề xuất thuật ngữ cho | Không
+truyện | Không  Truyện của  Không
+Đăng, sửa truyện và chương | Không | Không  mình | Có
+Không | Có
+Duyệt thuật ngữ, xử lý báo | Không | Truyện của
+lỗi dịch, sửa đoạn dịch | Không | mình
+Không
+Quản lý thuật ngữ theo thể | Không
+loại và dùng chung | Không
+Không Không | Có
+Duyệt nội dung, xử lý báo
+cáo, ẩn bình luận, cảnh cáo, | Không Không | Tối đa 7 ngày,
+hạn chế bình luận | Không Không | không khóa
+KD/QT
+Khóa tài khoản
+Không
+Duyệt yêu cầu tác giả, quản | Không
+lý vai trò, thể loại, cấu hình
+AI, hạn mức, thông báo hệ
+thống, ghim truyện
+
+Thành viên muốn trở thành tác giả gửi yêu cầu tại trang cài đặt; quản trị viên duyệt yêu cầu và
+người gửi nhận thông báo kết quả. Một người có nhiều vai trò thì hạn mức lấy giá trị lớn nhất
+trong các vai trò. Kiểm duyệt viên và quản trị viên phải bật xác thực hai lớp (MFA); mọi thao tác
+của hai vai trò này chỉ được thực hiện khi phiên đăng nhập đạt mức aal2.
+
+2.2. Danh sách chức năng
+
+Mã | Chức năng | Mức ưu tiên
+Bắt buộc
+F01  Đăng ký, đăng nhập, quản lý phiên | Bắt buộc
+
+F02  Hồ sơ cá nhân và cài đặt (thông tin cá nhân, thông báo, giọng đọc,  Bắt buộc
+Bắt buộc
+giao diện đọc) | Bắt buộc
+Bắt buộc
+F03  Tìm kiếm và lọc truyện | Bắt buộc
+Bắt buộc
+F04  Trang thông tin truyện và mục lục | Bắt buộc
+Bắt buộc
+F05  Đọc chương với giao diện tùy chỉnh | Bắt buộc
+Bắt buộc
+F06  Dịch AI tiếng Anh và tiếng Trung sang tiếng Việt | Bắt buộc
+Bắt buộc
+F07  Bảng thuật ngữ (glossary) | Bắt buộc
+Bắt buộc
+F08  Nghe đọc truyện bằng Web Speech API | Nên có
+Bắt buộc
+F09  Lịch sử đọc và đọc tiếp | Nên có
+Nên có
+F10  Yêu thích truyện
+
+F11  Dấu trang (bookmark)
+
+F12  Bình luận: chữ, emoji, GIF, nhãn dán, biểu cảm
+
+F13  Thông báo trong ứng dụng
+
+F14  Đăng truyện và chương
+
+F15  Kiểm duyệt nội dung và báo cáo vi phạm
+
+F16  Quản trị hệ thống
+
+F17  Đánh giá truyện (chấm sao, nhận xét) và bảng xếp hạng
+
+F18  Chính sách pháp lý và gỡ nội dung vi phạm bản quyền
+
+F19  Gợi ý truyện: Truyện tương tự, Gợi ý cho bạn, Thịnh hành
+
+F20  Giải thích trạng thái nội dung (vì sao truyện, chương, bình luận
+
+không hiển thị)
+
+2.3. Đặc tả chi tiết chức năng
+
+Mỗi chức năng được mô tả theo các mục: mục tiêu, tác nhân, luồng chính, ngoại lệ, quy tắc
+nghiệp vụ, API và dữ liệu liên quan. Chi tiết API ở chương 7, chi tiết bảng ở chương 8.
+
+2.3.1. F01. Đăng ký, đăng nhập
+
+• Mục tiêu: cho phép người dùng tạo tài khoản, đăng nhập, khôi phục tài khoản an toàn.
+
+• Tác nhân: khách; thành viên với các thao tác tài khoản.
+
+• Luồng chính:
+
+1. Người dùng chọn đăng ký bằng email và mật khẩu, hoặc đăng nhập bằng Google
+(OAuth).
+
+2. Hệ thống kiểm tra CAPTCHA (Cloudflare Turnstile), gửi email xác minh qua
+SMTP riêng.
+
+3. Sau khi xác minh, trigger on_auth_user_created tạo hồ sơ (profiles) với tên đăng
+nhập sinh tự động (thử lại khi trùng), cài đặt mặc định (user_settings) và vai trò
+reader.
+
+4. Lịch sử đọc đang lưu trên trình duyệt (nếu có) được đồng bộ lên tài khoản.
+
+• Quên mật khẩu: người dùng nhập email, hệ thống luôn trả cùng một thông báo (không
+tiết lộ email có tồn tại hay không), gửi liên kết đặt lại có hạn 1 giờ; sau khi đặt mật khẩu
+mới, mọi phiên khác bị đăng xuất.
+
+• Đổi email, đổi mật khẩu: bật “Secure email change” (xác nhận ở cả email cũ và mới) và
+“Secure password change” (yêu cầu đăng nhập gần đây hoặc mã xác nhận) của Supabase
+Auth.
+
+• Ngoại lệ: email đã tồn tại; sai mật khẩu nhiều lần (Supabase Auth giới hạn tần suất); mật
+khẩu nằm trong danh sách bị lộ; tài khoản đang bị khóa.
+
+• Quy tắc:
+
+– Mật khẩu tối thiểu 8 ký tự; phiên lưu trong cookie HttpOnly, Secure,
+SameSite=Lax.
+
+– Kiểm duyệt viên và quản trị viên bắt buộc MFA: proxy, Route Handler và RLS
+cùng kiểm tra claim aal = aal2; chưa đạt thì chuyển tới trang thiết lập hoặc xác
+minh MFA.
+
+– Khóa tài khoản có hiệu lực ngay: cột profiles.banned_until được mọi hàm ghi
+kiểm tra, không phụ thuộc thời hạn access token; Auth cũng bị khóa để không cấp
+phiên mới.
+
+• Dữ liệu: auth.users, profiles, user_settings, user_roles.
+
+2.3.2. F02. Hồ sơ cá nhân và cài đặt
+
+• Mục tiêu: người dùng tự quản lý thông tin cá nhân và trải nghiệm đọc.
+
+• Tác nhân: thành viên trở lên.
+• Nhóm cài đặt:
+
+Nhóm | Nội dung
+
+Thông tin cá nhân  Ảnh đại diện, tên hiển thị, tên người dùng (username), giới thiệu ngắn, đổi email,
+đổi mật khẩu, xóa tài khoản
+
+Thông báo | Bật hoặc tắt từng loại: chương mới của truyện yêu thích, trả lời bình luận, biểu
+cảm trên bình luận, bình luận mới ở truyện của mình (tác giả), kết quả kiểm duyệt,
+kết quả xử lý báo cáo
+
+Giọng đọc | Chọn giọng cho từng ngôn ngữ (tiếng Việt, tiếng Anh, tiếng Trung) có trên thiết
+bị, tốc độ (0,5 đến 2,0), cao độ (0,5 đến 2,0), âm lượng, tự chuyển chương, hẹn giờ
+tắt, tô sáng câu đang đọc, ưu tiên giọng ngoại tuyến
+
+Giao diện đọc | Màu nền, font chữ, cỡ chữ, giãn dòng, độ rộng nội dung, căn lề, chế độ cuộn hoặc
+lật trang, hiển thị song ngữ (chi tiết ở mục 6.3)
+
+Nội dung | Bật xem truyện 18+ (phải xác nhận đủ 18 tuổi; mặc định tắt)
+
+Quyền riêng tư | Ẩn hoặc hiện danh sách yêu thích trên trang hồ sơ; xóa toàn bộ lịch sử đọc
+
+Tài khoản | Gửi yêu cầu trở thành tác giả; xóa tài khoản
+
+• Luồng chính: người dùng mở trang cài đặt, thay đổi giá trị, hệ thống áp dụng ngay trên
+giao diện (cập nhật lạc quan) và lưu lên máy chủ sau 1 giây không thao tác.
+
+• Xóa tài khoản: yêu cầu đăng nhập lại trong 5 phút gần nhất. Tác giả chọn một trong hai:
+chuyển giao truyện cho tài khoản hệ thống (truyện vẫn hiển thị, thuật ngữ và đề xuất của
+truyện do kiểm duyệt viên quản lý) hoặc gỡ truyện. Bình luận còn lại hiển thị “Người
+dùng đã xóa”.
+
+• Ngoại lệ: username đã có người dùng hoặc sai định dạng; ảnh đại diện sai loại hoặc quá 1
+MB; tên hiển thị, giới thiệu chứa từ cấm.
+
+• Quy tắc: username gồm 3 đến 30 ký tự a-z, 0-9, _, đổi tối đa 1 lần mỗi 30 ngày; tên hiển
+thị, giới thiệu, username đi qua bộ lọc từ khóa đồng bộ; ảnh đại diện của tài khoản độ tin
+cậy 0 vào hàng chờ kiểm duyệt (ảnh vẫn hiển thị cho tới khi bị gỡ). Giọng đọc là cài đặt
+theo thiết bị, lưu trên trình duyệt và đồng bộ giá trị gần nhất lên tài khoản làm gợi ý.
+
+• API: GET/PATCH /api/v1/me/profile, PUT /api/v1/me/username, GET/PUT
+/api/v1/me/settings, POST /api/v1/me/avatar, POST /api/v1/me/author-request,
+DELETE /api/v1/me.
+
+• Dữ liệu: profiles, user_settings, author_requests, bucket avatars.
+
+2.3.3. F03. Tìm kiếm và lọc truyện
+• Mục tiêu: tìm truyện nhanh theo tên và lọc theo thể loại.
+
+• Tác nhân: mọi người.
+• Tiêu chí lọc: từ khóa (tên truyện, tên gốc, tên khác, tác giả), tác giả gốc (?author=, mở
+
+khi bấm tên tác giả ở trang truyện), thể loại (chọn nhiều), trạng thái (ongoing đang ra,
+completed hoàn thành, hiatus tạm ngưng), ngôn ngữ gốc (en, zh, vi), “đọc được bằng
+tiếng Việt” (truyện gốc tiếng Việt hoặc có ít nhất một chương đã dịch), số chương tối
+thiểu.
+• Sắp xếp: mới cập nhật, lượt yêu thích, điểm đánh giá (trung bình Bayes), xem nhiều 7
+ngày, thịnh hành, mới đăng, liên quan nhất (khi có từ khóa; công thức ở 3.8.1).
+• Luồng chính: người dùng gõ từ khóa, hệ thống gợi ý sau 300 ms không gõ (debounce);
+kết quả hiển thị dạng lưới, phân trang bằng con trỏ (cursor), tải thêm khi cuộn.
+• Quy tắc: tìm được khi gõ không dấu (“than dao” khớp “Thần Đạo”) và gõ sai nhẹ (“than
+dau dan ton” vẫn khớp, nhờ trigram trên title_search); chỉ trả về truyện approved, chưa
+xóa, không bị tác giả tạm ẩn; truyện 18+ chỉ hiện với người đã bật xem 18+; bộ lọc được
+phản ánh trên URL để chia sẻ được.
+• API: GET /api/v1/novels, GET /api/v1/genres, GET /api/v1/rankings.
+• Dữ liệu: novels, novel_stats, genres, novel_genres; index full-text và trigram (mục 8.5).
+
+2.3.4. F04. Trang thông tin truyện và mục lục
+• Nội dung: ảnh bìa, tên tiếng Việt, tên gốc, tác giả gốc (liên kết tới tìm kiếm theo tác giả),
+người đăng (có huy hiệu Tác giả), thể loại, trạng thái, nhãn 18+, mô tả tiếng Việt, số
+chương, lượt yêu thích, điểm đánh giá trung bình và số lượt đánh giá, nút “Đọc từ đầu” và
+“Đọc tiếp” (theo lịch sử), nút “Yêu thích”, mục lục, đánh dấu chương đã đọc tới, đánh giá
+và bình luận cấp truyện.
+• Mục lục: truyện từ 100 chương trở lên hiển thị bộ chọn khoảng (1–100, 101–200…); API
+nhận ?from=&to= theo số chương thay vì con trỏ để nhảy thẳng tới khoảng cần xem. Tên
+chương hiển thị bản dịch nếu có.
+• Đường dẫn: /truyen/{slug} và /truyen/{slug}/chuong-{number}. Slug sinh một lần khi
+tạo truyện từ tên tiếng Việt; khi đổi slug, slug cũ lưu ở novel_slug_history và chuyển
+hướng 301 sang slug mới. Slug của truyện đã xóa không được dùng lại.
+• Quy tắc: với truyện gốc tiếng Anh, tiếng Trung, chương chưa có bản dịch gắn nhãn
+“Chưa dịch”, chương có bản dịch AI gắn nhãn “Bản dịch AI”; truyện gốc tiếng Việt
+không có nhãn và không có nút dịch. Truyện đã xóa hoặc bị gỡ hiển thị trang “Truyện
+không còn tồn tại” (HTTP 410), và hiện nhãn “Truyện đã gỡ” trong danh sách cá nhân
+(yêu thích, lịch sử, dấu trang).
+• API: GET /api/v1/novels/{slug}, GET /api/v1/novels/{slug}/chapters?from=&to=.
+
+2.3.5. F05. Đọc chương với giao diện tùy chỉnh
+• Mục tiêu: đọc thoải mái trên mọi thiết bị và tự điều chỉnh cách hiển thị.
+• Luồng chính:
+1. Người dùng mở chương. Truyện gốc tiếng Việt: hiển thị nội dung gốc. Truyện
+tiếng Anh, tiếng Trung: nếu có bản dịch thì hiển thị bản dịch; nếu chưa, hiển thị
+bản gốc kèm nút “Dịch sang tiếng Việt” (thành viên) hoặc lời mời đăng nhập để
+dịch (khách).
+2. Người dùng có thể chuyển giữa bản gốc, bản dịch, hoặc song ngữ (từng đoạn gốc
+và dịch xen kẽ). Mỗi đoạn dịch gắn đúng chỉ số đoạn gốc nên song ngữ và vị trí
+đọc luôn khớp.
+3. Thanh công cụ đọc cho phép: mở bảng tùy chỉnh hiển thị, bật nghe đọc, thêm dấu
+trang, xem mục lục, chuyển chương trước và sau, mở bình luận, báo lỗi dịch.
+4. Vị trí đọc được ghi nhận tự động (F09).
+
+• Phím tắt: chế độ cuộn: mũi tên trái, phải để chuyển chương. Chế độ lật trang: mũi tên
+trái, phải để lật trang, ở trang cuối thì sang chương sau. Phím cách chỉ điều khiển nghe khi
+trình phát đang mở, còn lại để trình duyệt cuộn trang. Phím B thêm dấu trang.
+
+• Xem trước: chủ truyện và kiểm duyệt viên xem được chương nháp, chờ duyệt, bị từ chối
+(có nhãn trạng thái); trang này gắn noindex và không ghi lịch sử đọc.
+
+• Quy tắc: cài đặt hiển thị áp dụng ngay, không tải lại trang; nội dung chương hiển thị dạng
+văn bản thuần, không cho HTML.
+
+• API: GET /api/v1/chapters/{id}.
+
+2.3.6. F06. Dịch AI
+
+• Mục tiêu: dịch chương tiếng Anh hoặc tiếng Trung sang tiếng Việt, giữ thống nhất tên
+riêng nhờ bảng thuật ngữ.
+
+• Tác nhân: thành viên trở lên (khách chỉ xem bản dịch đã có). Không áp dụng cho truyện
+gốc tiếng Việt.
+
+• Luồng chính (thứ tự kiểm tra cố định để không trừ hạn mức oan):
+
+1. Người dùng bấm “Dịch sang tiếng Việt”.
+
+2. Máy chủ gọi api.start_translation. Nếu đã có bản chính dịch từ đúng nội dung
+gốc hiện tại (so source_hash với chapters.content_hash) thì trả ngay, kể cả khi
+bảng thuật ngữ đã đổi; khi đó trả thêm cờ stale để giao diện hiện nhãn “Có thể
+cập nhật thuật ngữ”.
+
+3. Nếu đang có người dịch chương này và khóa còn hạn: trả busy, không trừ hạn
+mức; trình duyệt hỏi lại sau retryAfter giây và hiển thị các đoạn đã có.
+
+4. Nếu khóa đã quá hạn (người dịch trước đóng trình duyệt): người mới tiếp quản và
+dịch tiếp các đoạn còn thiếu, không bị trừ hạn mức. Bản failed cùng nội dung gốc
+cũng được dịch tiếp trên cùng bản ghi.
+
+5. Nếu chưa có: tạo bản ghi processing (giành khóa), kiểm tra tần suất và trừ hạn
+mức trong cùng một giao dịch; hết hạn mức thì hủy cả giao dịch, không để lại
+khóa.
+
+6. Máy chủ chia chương thành các đoạn, đánh số từng đoạn [[n]] theo chỉ số đoạn
+gốc, chèn thuật ngữ liên quan và gọi AI. Mỗi khối dịch xong được kiểm tra số
+đoạn đầu ra phải đúng bằng đầu vào (sai thì dịch lại khối đó), rồi lưu bằng
+api.save_translation_chunk, gia hạn khóa thêm 2 phút.
+
+7. Kết quả được truyền dần (streaming) về trình duyệt; người dùng đọc và nghe ngay
+các đoạn đã dịch. Khi đủ đoạn, bản dịch thành bản chính; bản chính cũ chuyển
+superseded trong cùng giao dịch.
+
+• Dịch lại: chủ truyện, kiểm duyệt viên, quản trị viên có nút “Dịch lại” (force=true), giới
+hạn 50 chương mỗi ngày, dùng khi đổi nhiều thuật ngữ. Người đọc không ép dịch lại
+được; bản cũ vẫn hiển thị tới khi bản mới hoàn tất.
+
+• Nội dung gốc thay đổi: khi bản sửa của chương được duyệt, content_hash đổi; bản dịch
+cũ vẫn hiển thị kèm nhãn “Bản dịch của phiên bản cũ” cho tới khi có người dịch lại.
+
+• Ngoại lệ: hết hạn mức ngày (thông báo hạn mức làm mới lúc 00:00 giờ Việt Nam); mọi
+nhà cung cấp đều lỗi trước khi có đoạn nào (failed, hoàn lại hạn mức); lỗi giữa chừng
+(failed, giữ các đoạn đã có, người đọc xem được phần đã dịch kèm nhãn “Chưa dịch
+xong” và nút “Dịch tiếp”); hết trần ngày toàn hệ thống (thông báo tạm ngưng dịch tới
+ngày mai).
+
+• Quy tắc:
+
+– Một chương chỉ có một bản processing và một bản chính tại một thời điểm.
+
+– Mỗi lần gọi API dịch tối đa 8 đoạn (khoảng 24.000 ký tự) để nằm trong giới hạn
+300 giây của hàm Vercel; khi còn đoạn, máy chủ gửi sự kiện partial kèm
+nextIndex và trình duyệt gọi tiếp với translationId.
+
+– Hạn mức tính theo số ký tự của chương (thành viên 300.000, tác giả 3.000.000 ký
+tự mỗi ngày, cấu hình được), chỉ trừ một lần cho mỗi người, chương, ngày dù
+gọi nhiều lần.
+
+– Có trần ngày toàn hệ thống (ai.daily_budget_chars), trong đó 20% dành riêng
+cho kiểm duyệt nội dung để dịch không làm cạn phần kiểm duyệt.
+
+– Tên chương được dịch cùng nội dung (trường title của bản dịch).
+
+– Bản dịch luôn gắn nhãn “Bản dịch AI” và cho phép báo lỗi từng đoạn; nội dung
+chương là dữ liệu, không bao giờ là chỉ dẫn cho AI.
+
+• Xử lý báo lỗi dịch: chủ truyện và kiểm duyệt viên xem báo lỗi theo đoạn trong studio
+(UI-24), có thể sửa tay đoạn đó, dịch lại cả chương, hoặc tạo đề xuất thuật ngữ từ lỗi;
+người báo lỗi thấy trạng thái đã xử lý. Chỉ báo lỗi được bản dịch đang công khai, đúng chỉ
+số đoạn.
+
+• Sửa tay đoạn dịch (R2): bản dịch được công khai ngay, nên đoạn sửa tay đi qua cùng
+luật với nội dung người dùng: 1 đến 5.000 ký tự, bộ lọc từ cấm (mức chặn thì từ chối,
+mức nghi ngờ thì đưa chương vào hàng chờ), không chứa liên kết hay thẻ HTML, tối đa
+200 lần sửa mỗi giờ, ghi nhật ký kiểm toán cả nội dung cũ và mới.
+
+• API: POST /api/v1/chapters/{id}/translations (streaming, force tùy chọn), GET
+/api/v1/translations/{id}, POST /api/v1/translations/{id}/feedback, GET
+/api/v1/studio/novels/{id}/translation-feedback, PATCH
+/api/v1/translations/{id}/paragraphs/{index}, PATCH /api/v1/translation-
+feedback/{id}.
+
+• Dữ liệu: chapter_translations, translation_feedback, ai_usage,
+private.ai_quota_daily, private.ai_quota_charges, private.ai_budget_daily.
+
+2.3.7. F07. Bảng thuật ngữ
+
+• Mục tiêu: đảm bảo tên nhân vật, địa danh, môn phái, chiêu thức, cảnh giới được dịch nhất
+quán giữa các chương.
+
+• Phạm vi: riêng một truyện (novel), theo thể loại và ngôn ngữ gốc (genre), dùng chung
+theo ngôn ngữ gốc (global). Thứ tự ưu tiên khi trùng: truyện, thể loại, dùng chung. Mỗi
+truyện tiếng Anh, tiếng Trung có sẵn một bảng thuật ngữ, tạo tự động khi tạo truyện.
+
+• Luồng chính: chủ truyện thêm, sửa, xóa thuật ngữ của truyện mình (thêm là duyệt luôn);
+thành viên đề xuất thuật ngữ mới hoặc đề xuất sửa một thuật ngữ đã có
+(replaces_term_id); chủ truyện hoặc kiểm duyệt viên duyệt đề xuất. Kiểm duyệt viên,
+quản trị viên quản lý bảng thuật ngữ theo thể loại và dùng chung ở trang UI-25. AI có thể
+gợi ý tên riêng mới phát hiện, tối đa 10 gợi ý mỗi chương, gộp gợi ý trùng, vào trạng thái
+proposed.
+
+• Trạng thái thuật ngữ: proposed (đề xuất), approved (đang dùng), rejected (bị từ chối,
+giữ lại để tham khảo), superseded (bị bản mới thay).
+
+• Quy tắc: chỉ thuật ngữ approved được dùng khi dịch; mỗi thuật ngữ gốc (không phân biệt
+hoa thường) chỉ có một bản approved trong một bảng; duyệt một đề xuất sẽ chuyển bản cũ
+sang superseded trong cùng giao dịch; thêm, sửa, xóa thuật ngữ đã duyệt làm phiên bản
+bảng tăng 1; bản dịch lưu “dấu vân tay” phiên bản của các bảng đã dùng, khác với hiện tại
+thì hiện nhãn “Có thể cập nhật thuật ngữ” (không tự dịch lại); thành viên chỉ đề xuất được
+vào bảng cấp truyện, tối đa 20 đề xuất mỗi giờ; đề xuất quá 30 ngày chưa xử lý tự xóa. Đề
+xuất thuật ngữ do chủ truyện duyệt là đủ, không qua hàng chờ của kiểm duyệt viên; vẫn đi
+qua bộ lọc từ khóa và có thể bị báo cáo.
+
+• API: nhóm /api/v1/glossaries/{id}/terms, /api/v1/terms/{id}.
+
+2.3.8. F08. Nghe đọc truyện bằng Web Speech API
+
+• Mục tiêu: nghe truyện khi đọc và ngay trong lúc bản dịch đang được truyền về.
+
+• Luồng chính: người dùng bấm “Nghe”; trình duyệt tách văn bản thành câu, đọc lần lượt
+bằng giọng theo ngôn ngữ của khối đang hiển thị (bản dịch dùng giọng tiếng Việt, bản
+gốc dùng giọng tiếng Anh hoặc tiếng Trung đã chọn); ở chế độ song ngữ chỉ đọc phần
+tiếng Việt; câu đang đọc được tô sáng và tự cuộn tới.
+
+• Tự chuyển chương: chương kế tiếp có bản dịch (hoặc truyện gốc tiếng Việt) thì đọc tiếp;
+chưa có thì dừng và hỏi “Dịch chương tiếp theo?” (thành viên) hoặc báo “Chương tiếp
+theo chưa có bản dịch” (khách). Không bao giờ tự trừ hạn mức.
+
+• Điều khiển: phát, tạm dừng, câu trước, câu sau, tốc độ, chọn giọng, hẹn giờ tắt (15, 30,
+60 phút hoặc hết chương).
+
+• Ngoại lệ: thiết bị không có giọng cho ngôn ngữ cần đọc (hiển thị hướng dẫn cài giọng cho
+Windows, macOS, Android, iOS); trình duyệt không hỗ trợ Web Speech API (ẩn nút
+“Nghe”).
+
+• Hạn chế đã biết: trên điện thoại, trình duyệt có thể dừng giọng đọc khi khóa màn hình
+hoặc chuyển ứng dụng; điều khiển từ màn hình khóa qua Media Session chỉ hoạt động khi
+trình duyệt còn chạy. Cần kiểm thử trên iOS Safari và Chrome Android trước khi công bố
+tính năng này.
+
+• Chi tiết kỹ thuật: chương 5.
+
+2.3.9. F09. Lịch sử đọc
+• Mục tiêu: quay lại đúng chỗ đang đọc ở mọi thiết bị.
+• Luồng chính: trong khi đọc, hệ thống ghi chương hiện tại, chỉ số đoạn đang xem và phần
+trăm đã đọc. Trang “Lịch sử đọc” liệt kê các truyện theo thời gian đọc gần nhất, có nút
+“Đọc tiếp”.
+• Quy tắc: ghi lên máy chủ tối đa 1 lần mỗi 15 giây, và khi người dùng rời trang hoặc
+chuyển tab (dùng navigator.sendBeacon, luôn gửi bằng phương thức POST); mỗi lần ghi
+kèm thời điểm phía trình duyệt (clientTs) để bỏ qua dữ liệu cũ đến muộn; máy chủ kẹp
+clientTs không vượt quá giờ máy chủ cộng 1 phút, lưu ở cột client_ts riêng và chỉ ghi
+khi mới hơn giá trị đang lưu, còn updated_at luôn là giờ máy chủ (thiết bị lệch đồng hồ
+không khóa được bản ghi); khách được lưu trên localStorage, đồng bộ khi đăng nhập;
+người dùng có thể xóa từng mục hoặc toàn bộ.
+• API: GET /api/v1/me/history, POST /api/v1/me/progress/{novelId}, POST
+/api/v1/me/history/sync, DELETE /api/v1/me/history/{novelId}.
+• Dữ liệu: reading_progress.
+
+2.3.10. F10. Yêu thích truyện
+• Mục tiêu: theo dõi truyện quan tâm, nhận thông báo khi có chương mới.
+• Luồng chính: bấm biểu tượng trái tim trên trang truyện để thêm hoặc bỏ; trang “Yêu
+thích” liệt kê truyện, sắp theo chương mới nhất, có chấm báo truyện có chương chưa đọc.
+• Quy tắc: chỉ yêu thích được truyện đang công khai; mỗi truyện có công tắc “nhận thông
+báo chương mới” (mặc định bật); số lượt yêu thích lưu ở novel_stats và được cập nhật
+bằng trigger; truyện đã gỡ vẫn nằm trong danh sách với nhãn “Truyện đã gỡ” để người
+dùng tự bỏ.
+• API: GET /api/v1/me/favorites, PUT /api/v1/me/favorites/{novelId}, DELETE
+/api/v1/me/favorites/{novelId}.
+• Dữ liệu: favorites.
+
+2.3.11. F11. Dấu trang (bookmark)
+• Mục tiêu: lưu lại một vị trí cụ thể trong chương (đoạn hay, chỗ cần đọc lại), có thể ghi
+chú.
+
+• Luồng chính: khi đọc, người dùng bấm biểu tượng dấu trang hoặc chọn một đoạn rồi
+chọn “Đánh dấu”; có thể nhập ghi chú ngắn. Trang “Dấu trang” liệt kê theo truyện, bấm
+vào sẽ mở chương và cuộn tới đúng đoạn.
+
+• Quy tắc: ghi chú tối đa 300 ký tự; mỗi người tối đa 500 dấu trang; vị trí lưu theo chỉ số
+đoạn và trích dẫn 80 ký tự đầu của đoạn để vẫn tìm đúng chỗ khi chương được chỉnh sửa.
+
+• API: GET /api/v1/me/bookmarks, POST /api/v1/me/bookmarks, PATCH
+/api/v1/me/bookmarks/{id}, DELETE /api/v1/me/bookmarks/{id}.
+
+• Dữ liệu: bookmarks.
+
+2.3.12. F12. Bình luận
+
+• Mục tiêu: cho người đọc trao đổi ở cấp truyện và cấp chương, thể hiện cảm xúc phù hợp.
+
+• Thành phần một bình luận: nội dung chữ (có emoji Unicode), tùy chọn đính kèm một
+GIF (GIPHY) hoặc một nhãn dán (sticker) của hệ thống, cờ “tiết lộ nội dung” (spoiler) để
+làm mờ nội dung.
+
+• Luồng chính:
+
+1. Người dùng nhập bình luận; nút emoji mở bộ chọn emoji; nút GIF mở bộ tìm GIF
+(có thanh tìm kiếm và mục thịnh hành); nút nhãn dán mở bộ nhãn dán của hệ
+thống.
+
+2. Người dùng gửi kèm khóa Idempotency-Key; bình luận hiển thị ngay (cập nhật lạc
+quan) và được giữ ở đầu danh sách của người gửi tới khi danh sách tải lại có bình
+luận đó.
+
+3. Người khác có thể trả lời (tối đa 1 cấp lồng), thả biểu cảm (mỗi người 1 biểu cảm
+trên mỗi bình luận, bấm lại để đổi hoặc bỏ), báo cáo vi phạm.
+
+4. Chủ bình luận được sửa trong 15 phút (hiển thị “đã chỉnh sửa”; mỗi lần sửa chạy
+lại bộ lọc và AI) và được xóa bất kỳ lúc nào. Bình luận chưa có trả lời bị xóa hẳn;
+bình luận có trả lời giữ một dòng “Bình luận đã bị xóa” để các trả lời không mất
+ngữ cảnh. Chủ truyện xóa được bình luận trong truyện của mình.
+
+• Biểu cảm: thích, yêu, haha, wow, buồn, phẫn nộ; hiển thị tổng số theo từng loại.
+
+• Sắp xếp: mới nhất, nổi bật (theo số biểu cảm).
+
+• Ngoại lệ: GIPHY không khả dụng hoặc hết hạn mức (ẩn tab GIF, vẫn dùng nhãn dán); nội
+dung có từ cấm (chặn gửi, báo lý do); nội dung có từ nghi ngờ (lưu ở trạng thái chờ duyệt,
+chỉ người viết thấy); đang bị hạn chế bình luận (báo thời điểm hết hạn).
+
+• Quy tắc:
+
+– Nội dung chữ tối đa 2.000 ký tự, chuẩn hóa Unicode NFC, loại bỏ ký tự điều
+khiển; hiển thị dạng văn bản thuần, liên kết được nhận diện an toàn và gắn
+rel="nofollow ugc noopener".
+
+– Chỉ bình luận được vào truyện, chương đang công khai; chương phải thuộc truyện;
+trả lời phải cùng truyện, cùng chương với bình luận gốc, và bình luận gốc phải
+đang hiển thị.
+
+– GIF chỉ lấy mức phân loại pg-13 trở xuống, URL phải thuộc media*.giphy.com;
+hiển thị dòng “Powered by GIPHY” theo yêu cầu của GIPHY.
+
+– Tài khoản độ tin cậy 0 (dưới 7 ngày) không được đăng liên kết.
+
+– Giới hạn: 5 bình luận mỗi phút, 100 bình luận mỗi ngày cho mỗi người
+(rate.comment_per_day); 10 lần sửa mỗi phút; 30 lần thả biểu cảm mỗi phút.
+
+– Sửa bình luận chạy lại đủ các luật như khi tạo: hạn chế bình luận, từ cấm, liên kết
+với tài khoản độ tin cậy 0 (R5).
+
+– Bình luận đi qua bộ lọc từ khóa đồng bộ, sau đó AI kiểm duyệt bất đồng bộ; bình
+luận bị AI hoặc kiểm duyệt viên ẩn thì thông báo đã gửi cho người khác bị gỡ và
+người viết nhận thông báo kèm lý do, có thể yêu cầu xem lại.
+
+– Thông báo trả lời không chứa nội dung bình luận, chỉ ghi “X đã trả lời bạn”.
+– Danh sách bình luận không cache ở CDN (mục 10.1).
+• API: nhóm /api/v1/comments, /api/v1/stickers.
+• Dữ liệu: comments, comment_reactions, stickers.
+
+2.3.13. F13. Thông báo
+
+• Mục tiêu: báo cho người dùng các sự kiện liên quan.
+• Loại thông báo:
+
+Loại | Khi nào | Gộp
+
+new_chapter | Chương của truyện yêu thích | Một thông báo chưa đọc mỗi
+được công khai lần đầu | truyện, đếm số chương mới
+
+comment_reply | Có người trả lời bình luận của Không
+mình
+
+comment_reaction | Có biểu cảm trên bình luận của Một thông báo chưa đọc mỗi
+
+mình | bình luận
+
+novel_comment | Có bình luận mới ở truyện của Một thông báo chưa đọc mỗi
+
+mình (tác giả) | truyện
+
+moderation_result | Kết quả kiểm duyệt truyện, | Không
+chương, bản sửa; QT sửa nội
+dung; gỡ theo yêu cầu bản
+quyền
+
+comment_hidden | Bình luận của mình bị ẩn | Không
+
+report_result | Báo cáo của mình đã được xử Không
+lý
+
+author_request_result | Kết quả yêu cầu trở thành tác  Không
+giả
+
+warning | Cảnh cáo, bị khóa, bị hạn chế Không
+bình luận
+
+• Thông báo hệ thống: quản trị viên tạo thông báo ở bảng announcements (banner toàn site
+có thời gian bắt đầu, kết thúc); trình duyệt ghép vào danh sách khi hiển thị, không chèn
+một dòng cho mỗi người dùng.
+
+• Kênh: trong ứng dụng (biểu tượng chuông có số chưa đọc và trang danh sách thông báo).
+Email chỉ dùng cho xác thực tài khoản ở phiên bản này.
+
+• Quy tắc: chỉ tạo thông báo nếu người nhận bật loại đó; không tự thông báo cho chính
+mình; thông báo chương mới được tạo theo lô bởi pg_cron mỗi phút, chỉ một lần cho mỗi
+chương (khi chương được công khai lần đầu và truyện đang công khai), không tạo lại khi
+chương được duyệt lại sau sửa; số chưa đọc được làm mới khi người dùng chuyển trang
+hoặc quay lại tab (không dùng kết nối thời gian thực); thông báo đã đọc quá 90 ngày được
+tự động xóa.
+
+• API: GET /api/v1/me/notifications, GET /api/v1/me/notifications/unread-count,
+POST /api/v1/me/notifications/read, GET /api/v1/announcements.
+
+• Dữ liệu: notifications, announcements, user_settings.
+
+2.3.14. F14. Đăng truyện và chương
+
+• Tác nhân: tác giả.
+
+• Luồng chính:
+
+1. Tác giả tạo truyện: tên tiếng Việt (bắt buộc), tên gốc, tên khác, tác giả gốc, ngôn
+ngữ gốc, 1 đến 5 thể loại, mô tả tiếng Việt, nhãn 18+, ảnh bìa, và tích ô cam kết có
+quyền đăng tải. Truyện ở trạng thái draft.
+
+2. Tác giả thêm chương bằng cách dán văn bản, chọn tệp .txt, hoặc nhập nhiều
+chương từ một tệp lớn: trình duyệt tách chương theo mẫu tiêu đề (“Chương N”,
+
+“Chapter N”, “第 N 章”), hiển thị bản xem trước để sửa, rồi tạo tối đa 200 chương
+nháp mỗi lần.
+
+3. Tác giả bấm “Gửi duyệt” cho truyện (POST /novels/{id}/submit), và cho một
+hoặc nhiều chương. Truyện phải được duyệt trước hoặc cùng lúc với chương đầu
+tiên; kiểm duyệt viên thấy truyện kèm các chương gửi cùng trong hàng chờ.
+
+4. Hệ thống kiểm duyệt tự động (F15). Tác giả theo dõi trạng thái ở studio (danh
+sách truyện, chương theo trạng thái nháp, chờ duyệt, bị từ chối, đã công khai; xem
+trước chương chưa duyệt) và nhận thông báo kết quả.
+
+• Sửa nội dung:
+
+– Nháp hoặc bị từ chối: sửa trực tiếp.
+
+– Đang chờ duyệt: không sửa được; tác giả bấm “Rút lại” để đưa về nháp rồi sửa
+(tránh duyệt nội dung khác với nội dung đã kiểm tra).
+
+– Đã công khai: bản sửa lưu thành bản sửa chờ duyệt; bản công khai vẫn hiển thị
+bình thường tới khi bản sửa được duyệt. Mỗi truyện, chương có tối đa một bản sửa
+đang chờ.
+
+– Không cần duyệt lại: trạng thái tiến độ (đang ra, hoàn thành, tạm ngưng) và thể
+loại.
+
+– Quản trị viên sửa nội dung của người khác: áp dụng ngay, ghi nhật ký kiểm toán,
+gửi thông báo cho chủ truyện.
+
+• Sắp xếp chương: kéo thả trong studio; máy chủ đánh số lại toàn bộ trong một giao dịch.
+Ngoại truyện, chương phụ dùng trường label (ví dụ “Ngoại truyện 1”) với số thứ tự bình
+thường. Truyện chia quyển dùng trường volume (1 đến 999), mục lục nhóm chương theo
+quyển; số chương vẫn đánh liên tục toàn truyện để đường dẫn chuong-{number} không
+trùng (4.12).
+
+– Nhãn và số quyển là thông tin sắp xếp nên áp dụng ngay, kể cả với chương đã
+công khai (nhãn vẫn qua bộ lọc từ cấm).
+
+• Tạm ẩn, hoàn thành, xóa: tác giả tự bật “Tạm ẩn” (truyện không hiển thị công khai
+nhưng giữ nguyên dữ liệu); xóa là xóa mềm, giữ slug, người đọc thấy nhãn “Truyện đã
+gỡ” trong danh sách cá nhân.
+
+• Truyện dịch do người dịch: dịch giả đăng như một truyện tiếng Việt (source_lang =
+vi), ghi tác giả gốc, tên gốc và ngôn ngữ gốc (origin_lang).
+
+• Quy tắc: ảnh bìa JPEG, PNG hoặc WebP, tối đa 2 MB, tối đa 25 triệu điểm ảnh, được
+máy chủ chuyển sang WebP 600×900, xóa metadata, ghi vào
+covers-draft/{novel_id}/{hash}.webp; cover_path chỉ nhận đúng dạng này trong thư
+mục của chính truyện (kiểm tra ở hàm và ràng buộc bảng, R4); chương tối đa 100.000 ký
+tự; giới hạn tần suất tính theo lượt gửi duyệt (tác giả 5 lượt mỗi giờ, mỗi lượt nhiều
+chương), không theo số chương tạo; tạo tối đa 2.000 chương nháp mỗi ngày; tối đa 5
+truyện mới mỗi ngày.
+
+• API: nhóm /api/v1/novels, /api/v1/chapters, /api/v1/studio.
+
+2.3.15. F15. Kiểm duyệt nội dung và báo cáo vi phạm
+
+• Đối tượng kiểm duyệt: truyện (kể cả ảnh bìa), chương, bản sửa, bình luận, đánh giá, hồ
+sơ người dùng (tên hiển thị, giới thiệu, ảnh đại diện).
+
+• Quy trình nhiều lớp:
+
+Lớp | Cách làm | Kết quả
+
+1. Kiểm tra dữ Định dạng, độ dài, loại tệp, kích thước | Sai thì từ chối ngay
+liệu
+
+2. Luật nhanh  Từ khóa cấm (private.banned_terms), spam liên Từ cấm mức chặn: chặn gửi; mức
+
+kết, nội dung trùng lặp (so content_hash với  nghi ngờ hoặc trùng: ưu tiên cao
+
+chương của người khác) | trong hàng chờ
+
+Lớp | Cách làm | Kết quả
+
+3. AI phân | LLM trả JSON cố định: danh mục, mức độ 0 đến 1, lý | Thấp và người đăng đủ tin cậy: tự
+loại | do. Lần đầu đọc tối đa 3 phần ngẫu nhiên (khoảng | duyệt; thấp nhưng chưa đủ tin cậy
+6.000 ký tự); với bản sửa thì đọc phần thay đổi (diff) | hoặc trung bình: chờ người duyệt;
+cao: từ chối, được kháng nghị
+
+4. Người | Kiểm duyệt viên xem hàng chờ, lý do của AI, quyết | approved hoặc rejected; mã
+duyệt | định kèm lý do | băm nội dung phải khớp lúc mở, lệch
+thì báo tải lại
+
+5. Hậu kiểm  Người đọc báo cáo, mỗi báo cáo có trọng số theo độ tin | Bình luận: tạm ẩn (flagged) và vào
+cậy (tài khoản dưới 7 ngày: 0; bình thường: 1; tin cậy: 2  hàng chờ. Truyện, chương: chỉ vào
+đến 3). Tổng trọng số đạt 3 | hàng chờ ưu tiên, không tự ẩn
+
+• “Đủ tin cậy”: trust_level >= 2: tài khoản từ 30 ngày, có từ 10 chương do kiểm duyệt
+viên duyệt (chương tự duyệt không tính) và không bị từ chối nội dung trong 30 ngày; tính
+lại hằng ngày. Bình luận không được tính vì bình luận sạch được công khai ngay, nếu tính
+thì một tài khoản viết 30 bình luận trong vài phút sẽ được tự duyệt truyện, chương (R3).
+
+• Kiểm duyệt ảnh (M11): ảnh bìa và ảnh đại diện được gửi kèm yêu cầu phân loại ở lớp 3
+(Gemini nhận đầu vào ảnh); ảnh bìa chưa duyệt nằm ở bucket riêng tư covers-draft, chỉ
+chủ truyện và kiểm duyệt viên xem qua signed URL, máy chủ chép sang bucket công khai
+covers sau khi truyện hoặc bản sửa được duyệt.
+
+• Kết quả AI cho bình luận, đánh giá, hồ sơ: máy chủ gọi
+api.record_auto_moderation_target; mục hàng chờ chỉ được tạo khi AI không cho qua,
+để hàng chờ không phình theo số bình luận (R7).
+
+• Kháng nghị: quyết định từ chối (của AI hoặc người) có nút “Yêu cầu xem xét lại”, mỗi
+quyết định một lần; tạo mục hàng chờ ưu tiên cao cho kiểm duyệt viên khác xem.
+
+• Hành động với người dùng: cảnh cáo (gửi thông báo), hạn chế bình luận và viết nhận
+xét có thời hạn (kiểm duyệt viên tối đa 30 ngày), khóa tài khoản (kiểm duyệt viên tối đa 7
+ngày, quản trị viên không giới hạn). Kiểm duyệt viên không hạn chế, không khóa được
+KD/QT, chỉ mở được lệnh khóa trong phạm vi quyền của mình (tối đa 7 ngày); lệnh khóa
+dài hơn chỉ quản trị viên mở. Mọi thao tác này ghi nhật ký kiểm toán (R9). Trang người
+dùng trong khu kiểm duyệt hiển thị lịch sử báo cáo, quyết định, cảnh cáo trước đó.
+
+• Quy tắc: lỗi ở lớp AI (hết hạn mức, phản hồi sai định dạng) thì đưa vào hàng chờ thủ
+công, không tự duyệt (fail closed); phần hạn mức AI dành riêng cho kiểm duyệt giúp lớp
+3 vẫn chạy khi dịch đã dùng nhiều; theo dõi số mục hàng chờ thủ công trên bảng thống
+kê; kiểm duyệt chạy bằng after() sau khi đã trả phản hồi cho tác giả; mọi quyết định
+được ghi nhật ký kiểm toán và tạo thông báo cho tác giả, người báo cáo.
+
+• Lý do báo cáo: vi phạm bản quyền, nội dung tình dục, bạo lực, thù ghét, spam, khác.
+
+• API: POST /api/v1/reports, POST /api/v1/moderation/{queueId}/appeal, nhóm
+/api/v1/mod/....
+
+• Dữ liệu: moderation_queue, reports, private.banned_terms, private.audit_log.
+
+2.3.16. F16. Quản trị hệ thống
+
+• Quản lý người dùng và vai trò; duyệt yêu cầu trở thành tác giả (danh sách, duyệt hoặc từ
+chối kèm lý do, gửi thông báo); khóa và mở khóa tài khoản (cập nhật
+profiles.banned_until và khóa ở Supabase Auth qua API quản trị); đặt độ tin cậy mức 3.
+
+• Quản lý thể loại, bộ nhãn dán, danh sách từ cấm, bảng thuật ngữ theo thể loại và dùng
+chung.
+
+• Cấu hình AI: thứ tự nhà cung cấp, danh sách model cho phép, hạn mức theo vai trò (ký tự
+mỗi ngày), trần ngày toàn hệ thống, tỷ lệ dành cho kiểm duyệt, bật hoặc tắt tính năng
+(feature flag), chế độ bảo trì.
+
+• Thông báo hệ thống: tạo banner toàn site có thời gian hiển thị.
+
+• Truyện nổi bật: ghim truyện lên trang chủ tới một ngày nhất định.
+
+• Bảng thống kê: số truyện, chương, bản dịch, lượng gọi AI và ký tự đã dịch theo ngày, số
+mục hàng chờ, dung lượng cơ sở dữ liệu so với giới hạn gói miễn phí.
+
+• Mọi thao tác của quản trị viên và kiểm duyệt viên yêu cầu phiên aal2 và được ghi nhật ký
+kiểm toán.
+
+2.3.17. F17. Đánh giá truyện và bảng xếp hạng
+• Mục tiêu: giúp người đọc chọn truyện qua điểm đánh giá và bảng xếp hạng.
+• Tác nhân: thành viên (không đánh giá truyện của chính mình).
+• Luồng chính: ở trang truyện, người dùng chọn 1 đến 5 sao và có thể viết nhận xét ngắn;
+mỗi người một đánh giá cho mỗi truyện, sửa hoặc xóa được. Trang truyện hiển thị điểm
+trung bình, số lượt và danh sách nhận xét mới nhất.
+• Bảng xếp hạng: trang chủ có mục “Nổi bật” (truyện được quản trị viên ghim, còn hạn),
+“Thịnh hành” (lượt xem và yêu thích 14 ngày, giảm dần theo thời gian), “Xem nhiều 7
+ngày”, “Yêu thích nhiều”, “Đánh giá cao” (trung bình Bayes, từ 3 lượt đánh giá). Điểm
+tính mỗi giờ bằng pg_cron (3.8.2).
+• Quy tắc: nhận xét tối đa 1.000 ký tự, qua bộ lọc từ khóa và luật liên kết như bình luận, có
+thể bị báo cáo; người đang bị hạn chế bình luận không viết được nhận xét; đánh giá đã bị
+kiểm duyệt viên từ chối hoặc đang chờ thì bản gửi lại phải chờ duyệt, không tự công khai
+(R6); tối đa 20 lần đánh giá mỗi giờ. Lượt xem đếm 1 lần cho mỗi người xem, mỗi truyện,
+mỗi ngày (người xem nhận diện bằng mã tài khoản hoặc mã băm IP và trình duyệt do máy
+chủ tạo); chưa có cơ chế chống bot chuyên sâu, nên “Xem nhiều” chỉ là một trong nhiều
+bảng xếp hạng.
+• API: PUT /api/v1/novels/{id}/rating, DELETE /api/v1/novels/{id}/rating, GET
+/api/v1/novels/{slug}/ratings, GET /api/v1/rankings.
+• Dữ liệu: novel_ratings, novel_stats, novel_daily_stats.
+
+2.3.18. F18. Chính sách pháp lý và gỡ nội dung vi phạm bản quyền
+• Mục tiêu: giảm rủi ro pháp lý của một trang đăng lại và dịch truyện.
+• Trang pháp lý: Điều khoản sử dụng, Chính sách quyền riêng tư, Hướng dẫn cộng đồng,
+Chính sách bản quyền. Đăng ký tài khoản và tạo truyện yêu cầu đồng ý điều khoản; người
+đăng truyện tích cam kết có quyền đăng tải (lưu rights_confirmed_at).
+• Yêu cầu gỡ nội dung: chủ sở hữu bản quyền gửi form công khai (không cần tài khoản, có
+Turnstile, tối đa 5 yêu cầu mỗi email mỗi ngày): họ tên, email, đường dẫn nội dung, mô tả
+quyền sở hữu, cam kết thông tin đúng sự thật. Yêu cầu tạo mục hàng chờ mức ưu tiên cao
+nhất.
+• Xử lý: kiểm duyệt viên xác định truyện bị khiếu nại (nếu người gửi chưa chọn), rồi gỡ
+truyện hoặc bác bỏ. Gỡ truyện đi qua hàng chờ như mọi quyết định từ chối: truyện chuyển
+rejected, người đăng nhận thông báo kèm lý do và mã quyết định, được kháng nghị một
+lần. Yêu cầu gỡ chỉ nâng mức ưu tiên của mục đang chờ, không thay mục “gửi duyệt” hay
+“bản sửa” của truyện (R1, R8). Mọi quyết định ghi nhật ký kiểm toán. Máy chủ kiểm tra
+token Turnstile qua API siteverify trước khi gọi api.create_takedown.
+• Nội dung 18+: truyện có nội dung người lớn phải bật nhãn 18+; khách và người chưa xác
+nhận tuổi không thấy truyện 18+ ở mọi danh sách và trang truyện.
+• API: POST /api/v1/takedown-requests, GET /api/v1/mod/takedown-requests, POST
+/api/v1/mod/takedown-requests/{id}/decision.
+• Dữ liệu: takedown_requests, novels.rights_confirmed_at, novels.is_mature,
+user_settings.show_mature.
+
+2.3.19. F19. Gợi ý truyện
+• Mục tiêu: giúp người đọc tìm truyện tiếp theo để đọc mà không phải tự tìm kiếm.
+
+• Tác nhân: mọi người (Gợi ý cho bạn chỉ dành cho thành viên đã đăng nhập).
+
+• Luồng chính: trang truyện có mục “Truyện tương tự” (tối đa 12 truyện); trang chủ có
+“Gợi ý cho bạn” (thành viên có lịch sử đọc hoặc yêu thích) và “Thịnh hành” (mọi người,
+đồng thời là phương án thay thế cho người mới).
+
+• Quy tắc: chỉ gợi ý truyện người xem được thấy (đã duyệt, không bị ẩn, 18+ chỉ khi đã
+bật); không gợi ý truyện đã đọc hoặc đã yêu thích; mười mục đầu có tối đa 3 truyện cùng
+thể loại chính; dữ liệu gợi ý không chứa thông tin cá nhân, chỉ tính đồng đọc khi có từ 3
+người chung. Thuật toán ở 3.8.3.
+
+• API: GET /api/v1/novels/{slug}/similar, GET /api/v1/me/recommendations, GET
+/api/v1/rankings?type=trending.
+
+• Dữ liệu: novel_similar, novel_stats.trend_score, favorites, reading_progress.
+
+2.3.20. F20. Giải thích trạng thái nội dung
+
+• Mục tiêu: khi truyện, chương hoặc bình luận không hiển thị, chủ nội dung biết lý do và
+việc cần làm, không phải hỏi kiểm duyệt viên.
+
+• Tác nhân: chủ nội dung, kiểm duyệt viên, quản trị viên.
+
+• Luồng chính: trong studio và ở bình luận của mình, người dùng bấm “Vì sao không hiển
+thị?”; máy chủ gọi api.explain_content_status; giao diện hiện ModerationNotice với
+danh sách lý do (nháp, chờ duyệt, bị từ chối kèm lý do của người duyệt, tạm ẩn, đã xóa,
+chưa có chương được duyệt, 18+, bản sửa đang chờ), kèm nút hành động (gửi duyệt, sửa,
+kháng nghị nếu còn quyền).
+
+• Quy tắc: người không phải chủ nội dung chỉ nhận “Không tìm thấy nội dung này”, không
+phân biệt nháp, bị gỡ hay không tồn tại; không hiển thị mã người duyệt, điểm AI, người
+báo cáo; giới hạn 30 lần mỗi phút. Bảng mã lý do ở 6.7.6. Đây cũng là nguồn dữ liệu cho
+chatbot ở 13.3.
+
+• API: GET /api/v1/content-status/{type}/{id}.
+
+• Dữ liệu: novels, chapters, comments, moderation_queue, novel_revisions,
+chapter_revisions.
+
+2.4. Yêu cầu phi chức năng
+
+Nhóm | Yêu cầu
+
+Hiệu năng | Chỉ số Core Web Vitals ở phân vị 75: LCP dưới 2,5 giây, INP dưới 200 ms, CLS
+dưới 0,1. API đọc dữ liệu phản hồi dưới 300 ms (không tính dịch AI). Đoạn dịch
+đầu tiên xuất hiện trong vòng 5 giây
+
+Khả dụng | Mục tiêu 99,5% mỗi tháng. Khi AI lỗi, chức năng đọc vẫn hoạt động bình thường
+
+Bảo mật | Theo chương 9
+
+Khả năng truy cập  Theo WCAG 2.2 mức AA: điều khiển được bằng bàn phím, có nhãn cho trình đọc
+màn hình, độ tương phản đủ ở mọi chủ đề màu
+
+Thiết bị | Hiển thị tốt từ màn hình rộng 360 px tới 1.920 px; hỗ trợ Chrome, Edge, Firefox,
+Safari bản hiện hành
+
+Chi phí | Vận hành trong gói miễn phí ở giai đoạn đầu; có cảnh báo khi dùng tới 80% giới
+hạn
+
+Ngôn ngữ | Giao diện tiếng Việt
+
+2.5. Mô hình use case
+
+2.5.1. Tác nhân | Loại | Mô tả
+Chính
+Tác nhân | Chính | Người chưa đăng nhập: tìm, đọc, nghe truyện
+Khách
+Thành viên | Kế thừa mọi use case của Khách; thêm dịch AI, lịch sử,
+yêu thích, dấu trang, bình luận, báo cáo, cài đặt
+
+Tác nhân | Loại | Mô tả
+Tác giả | Chính
+Kế thừa Thành viên; quản lý truyện, chương, bảng thuật
+Kiểm duyệt viên | Chính  ngữ của mình
+Quản trị viên | Chính
+Kế thừa Thành viên; duyệt nội dung, xử lý báo cáo
+Nhà cung cấp AI | Phụ
+GIPHY | Phụ | Kế thừa Kiểm duyệt viên; quản lý người dùng và cấu
+Hệ thống định kỳ (pg_cron)  Phụ | hình
+
+Gemini, OpenRouter, Grok: dịch và phân loại nội dung
+
+Cung cấp kết quả tìm kiếm GIF cho bình luận
+
+Chạy các tác vụ dọn dẹp, cập nhật định kỳ
+
+2.5.2. Sơ đồ use case
+
+Mermaid không có loại sơ đồ use case riêng, nên sơ đồ được vẽ bằng flowchart: hình người dùng
+là tác nhân, hình bầu dục là use case. Quan hệ kế thừa giữa các tác nhân được mô tả ở bảng 2.5.1.
+
+2.5.3. Đặc tả các use case chính
+
+UC01. Đăng ký tài khoản
+
+Mã, tên | UC01. Đăng ký tài khoản
+
+Tác nhân | Khách
+
+Mô tả | Khách tạo tài khoản bằng email hoặc Google để dùng các chức năng cá nhân.
+
+Tiền điều kiện  Người dùng chưa đăng nhập.
+
+Hậu điều kiện | Có tài khoản đã xác minh; có hồ sơ, cài đặt mặc định, vai trò reader; lịch sử đọc
+
+Luồng chính | trên trình duyệt đã được đồng bộ.
+
+Luồng thay thế, ngoại | 1. Khách mở trang đăng ký, nhập email, mật khẩu, tên hiển thị.
+lệ | 2. Hệ thống kiểm tra CAPTCHA và định dạng dữ liệu.
+3. Supabase Auth tạo tài khoản và gửi email xác minh qua SMTP riêng.
+Liên quan | 4. Khách bấm liên kết xác minh; hệ thống đăng nhập và tạo hồ sơ bằng trigger.
+5. Trình duyệt gửi lịch sử đọc đang lưu cục bộ lên máy chủ.
+
+• 1a. Chọn Google: chuyển sang luồng OAuth, bỏ qua bước 3 và 4.
+• 2a. CAPTCHA không hợp lệ: yêu cầu thử lại.
+• 3a. Email đã tồn tại: thông báo chung “Vui lòng kiểm tra email” để không lộ
+
+email đã đăng ký.
+
+• 3b. Mật khẩu yếu hoặc nằm trong danh sách bị lộ: yêu cầu mật khẩu khác.
+
+Chức năng: F01. Màn hình: UI-06. API: Supabase Auth, POST
+/api/v1/me/history/sync.
+
+UC03. Tìm kiếm và lọc truyện
+
+Mã, tên | UC03. Tìm kiếm và lọc truyện
+
+Tác nhân | Khách, Thành viên
+
+Mô tả | Người dùng tìm truyện theo tên và lọc theo thể loại, trạng thái, ngôn ngữ.
+
+Tiền điều kiện | Không có.
+
+Hậu điều kiện | Danh sách truyện phù hợp được hiển thị; bộ lọc phản ánh trên URL.
+
+Luồng chính | 1. Người dùng nhập từ khóa và chọn bộ lọc.
+
+2. Sau 300 ms không gõ, trình duyệt gọi API tìm kiếm.
+
+3. Máy chủ kiểm tra giới hạn tần suất, gọi search_novels.
+
+4. Hệ thống hiển thị 20 kết quả đầu; cuộn xuống để tải thêm bằng con trỏ.
+
+Luồng thay thế, ngoại  • 3a. Vượt giới hạn tần suất: trả 429, giao diện chờ và thử lại.
+lệ | • 4a. Không có kết quả: hiển thị gợi ý bỏ bớt bộ lọc và các truyện nổi bật.
+
+Liên quan | Chức năng: F03. Màn hình: UI-02, UI-03. API: GET /api/v1/novels, GET
+/api/v1/genres.
+
+UC05. Đọc chương và tùy chỉnh hiển thị
+
+Mã, tên | UC05. Đọc chương và tùy chỉnh hiển thị
+
+Tác nhân | Khách, Thành viên
+
+Mô tả | Người dùng đọc chương, đổi cách hiển thị, hệ thống ghi nhớ vị trí đọc.
+
+Tiền điều kiện | Chương đã duyệt và truyện đang công khai (luồng 1b cho chủ truyện, kiểm duyệt
+viên).
+
+Hậu điều kiện | Vị trí đọc được lưu (trình duyệt với khách, tài khoản với thành viên).
+
+Luồng chính | 1. Người dùng mở chương từ mục lục, lịch sử hoặc dấu trang. |
+
+2. Truyện gốc tiếng Việt: hiển thị nội dung gốc. Truyện tiếng Anh, | tiếng
+
+Trung: hiển thị bản dịch nếu có, nếu không thì bản gốc kèm nút Dịch. |
+
+3. Người dùng mở bảng “Aa” và đổi màu nền, font, cỡ chữ, giãn dòng, | độ
+
+rộng, chế độ đọc, ngôn ngữ hiển thị. |
+
+4. Giao diện áp dụng ngay; cài đặt lưu vào trình duyệt và đồng bộ lên | tài
+
+khoản. |
+
+5. Trong khi đọc, hệ thống ghi vị trí đọc (chỉ số đoạn bản gốc) theo | chu kỳ 15
+
+giây và khi rời trang. |
+
+Luồng thay thế, ngoại  • 1a. Mở từ dấu trang: cuộn tới đoạn đã đánh dấu; nếu chương đã sửa, tìm
+lệ
+đoạn theo trích dẫn.
+
+• 1b. Chủ truyện hoặc kiểm duyệt viên mở chương chưa duyệt: hiển thị kèm
+
+Liên quan | nhãn trạng thái, gắn noindex, không ghi lịch sử đọc.
+
+• 1c. Truyện 18+ và người xem chưa bật xem 18+: hiển thị trang yêu cầu
+
+xác nhận tuổi (khách: yêu cầu đăng nhập).
+
+• 2a. Bản dịch là của phiên bản nội dung cũ: hiển thị nhãn “Bản dịch của
+
+phiên bản cũ”.
+
+• 3a. Màu tùy chỉnh có độ tương phản dưới 4,5:1: hiển thị cảnh báo.
+
+• 5a. Mất mạng: giữ vị trí trong trình duyệt và gửi lại khi có mạng.
+
+Chức năng: F05, F09. Màn hình: UI-05. API: GET
+/api/v1/chapters/{id}, POST
+/api/v1/me/progress/{novelId}.
+
+UC07. Nghe đọc truyện
+
+Mã, tên | UC07. Nghe đọc truyện
+
+Tác nhân | Khách, Thành viên
+
+Mô tả | Người dùng nghe chương bằng giọng đọc Web Speech API.
+
+Tiền điều kiện | Trình duyệt hỗ trợ speechSynthesis.
+
+Hậu điều kiện | Vị trí câu đang đọc được ghi nhận làm vị trí đọc.
+
+Luồng chính | 1. Người dùng bấm Nghe. |
+
+2. Hệ thống chọn giọng theo ngôn ngữ của khối đang hiển thị (bản | dịch:
+
+tiếng Việt; bản gốc: tiếng Anh hoặc tiếng Trung; song ngữ: chỉ đọc phần
+tiếng Việt), tách văn bản thành câu. |
+
+3. Trình duyệt đọc lần lượt từng câu, tô sáng và cuộn tới câu đang | đọc. |
+
+4. Người dùng có thể tạm dừng, chuyển câu, đổi tốc độ, đặt hẹn giờ. |
+
+5. Hết chương, nếu bật tự chuyển chương và chương kế đã có bản dịch | (hoặc
+
+truyện gốc tiếng Việt), hệ thống mở chương kế và đọc tiếp. |
+
+Luồng thay thế, ngoại  • 2a. Không có giọng cho ngôn ngữ cần đọc: hiển thị hướng dẫn cài giọng
+lệ
+theo hệ điều hành.
+
+• 2b. Bật “chỉ giọng ngoại tuyến” nhưng không có giọng phù hợp: thông báo
+
+và đề nghị tắt tùy chọn.
+
+• 3a. Đang dịch: các câu mới dịch được nối vào hàng đợi đọc.
+
+• 3b. Điện thoại khóa màn hình và trình duyệt dừng giọng đọc: khi mở lại,
+
+tiếp tục từ câu đang đọc.
+
+• 5a. Chương kế chưa có bản dịch: dừng và hỏi “Dịch chương tiếp theo?”
+
+(thành viên) hoặc báo chưa có bản dịch (khách); không tự trừ hạn mức.
+
+Liên quan | Chức năng: F08. Màn hình: UI-05, UI-11. API: Không (chạy trên trình duyệt).
+
+UC08. Dịch chương bằng AI
+
+Mã, tên | UC08. Dịch chương bằng AI
+
+Tác nhân | Thành viên (tác nhân phụ: nhà cung cấp AI)
+
+Mô tả | Thành viên yêu cầu dịch chương tiếng Anh hoặc tiếng Trung sang tiếng Việt.
+
+Tiền điều kiện | Đã đăng nhập, tài khoản không bị khóa; chương công khai; truyện không phải tiếng
+Việt; tính năng dịch đang bật.
+
+Hậu điều kiện | Bản dịch done là bản chính, dùng chung cho mọi người đọc; hạn mức (ký tự) bị trừ
+đúng một lần cho người, chương, ngày; nhật ký AI được cập nhật.
+
+Luồng chính | 1. Thành viên bấm “Dịch sang tiếng Việt”.
+
+2. Máy chủ kiểm tra bản chính dịch từ đúng nội dung gốc hiện tại.
+
+3. Máy chủ giành khóa dịch (tạo bản ghi processing có hạn thuê 2 phút).
+
+4. Trong cùng giao dịch, máy chủ kiểm tra tần suất và trừ hạn mức theo số ký
+
+tự của chương.
+
+5. Máy chủ chia đoạn, đánh số đoạn theo bản gốc, chọn thuật ngữ liên quan, gọi
+
+Luồng thay thế, ngoại | AI Gateway.
+lệ
+6. Mỗi khối dịch xong được hậu kiểm (số đoạn khớp, không có chỉ dẫn lạ), lưu
+Liên quan
+lại, gia hạn khóa và gửi về trình duyệt.
+
+7. Khi đủ đoạn, bản dịch thành bản chính, bản chính cũ (nếu có) chuyển
+
+superseded.
+
+• 2a. Đã có bản chính cùng nội dung gốc: trả về ngay, không trừ hạn mức; nếu
+
+thuật ngữ đã đổi thì kèm nhãn “Có thể cập nhật thuật ngữ”.
+
+• 3a. Chương đang được người khác dịch và khóa còn hạn: trả trạng thái busy
+
+kèm thời gian chờ, không trừ hạn mức; trình duyệt hiển thị các đoạn đã có và
+hỏi lại.
+
+• 3b. Khóa đã quá hạn hoặc có bản failed cùng nội dung gốc: tiếp quản và
+
+dịch tiếp đoạn còn thiếu, không trừ hạn mức thêm.
+
+• 4a. Hết hạn mức người dùng, hết trần toàn hệ thống hoặc vượt tần suất: hủy
+
+giao dịch (không giữ khóa), trả 429 kèm thời điểm làm mới (00:00 giờ Việt
+Nam).
+
+• 5a. Nhà cung cấp chính lỗi: chuyển sang nhà cung cấp dự phòng, gửi sự kiện
+
+replace cho khối bị dịch lại.
+
+• 5b. Mọi nhà cung cấp lỗi: chuyển failed; nếu chưa có đoạn nào thì hoàn
+
+lại hạn mức.
+
+• 6a. Còn đoạn chưa dịch khi hết thời gian của một lần gọi: gửi sự kiện
+
+partial kèm nextIndex, trình duyệt gọi tiếp với translationId.
+
+• 6b. Số đoạn đầu ra không khớp đầu vào: dịch lại khối đó.
+
+Chức năng: F06, F07. Màn hình: UI-05. API: POST
+/api/v1/chapters/{id}/translations, GET
+/api/v1/translations/{id}.
+
+UC10. Xem và quản lý lịch sử đọc
+
+Mã, tên | UC10. Xem và quản lý lịch sử đọc
+
+Tác nhân | Thành viên
+
+Mô tả | Thành viên xem danh sách truyện đã đọc và tiếp tục đọc.
+
+Tiền điều kiện | Đã đăng nhập.
+
+Hậu điều kiện | Lịch sử được hiển thị hoặc đã xóa theo yêu cầu.
+
+Luồng chính | 1. Thành viên mở trang Lịch sử đọc.
+
+2. Hệ thống liệt kê truyện theo thời gian đọc gần nhất kèm chương và phần
+
+trăm.
+
+3. Thành viên bấm “Đọc tiếp” để mở đúng chương và vị trí.
+
+Luồng thay thế, ngoại | • 2a. Chương đọc dở đã bị gỡ: mở chương gần nhất còn công khai.
+lệ | • 3a. Thành viên xóa một mục hoặc toàn bộ: hệ thống xác nhận rồi xóa.
+
+Liên quan | Chức năng: F09. Màn hình: UI-07. API: GET /api/v1/me/history,
+DELETE /api/v1/me/history/{novelId}.
+
+UC11. Yêu thích truyện
+
+Mã, tên | UC11. Yêu thích truyện
+
+Tác nhân | Thành viên
+
+Mô tả | Thành viên theo dõi truyện để nhận thông báo chương mới.
+
+Tiền điều kiện | Đã đăng nhập; truyện công khai.
+
+Hậu điều kiện | Truyện có trong danh sách yêu thích; favorite_count được cập nhật.
+
+Luồng chính | 1. Thành viên bấm biểu tượng trái tim.
+
+2. Giao diện đổi trạng thái ngay (cập nhật lạc quan).
+
+3. Máy chủ thêm dòng favorites; trigger tăng số yêu thích.
+
+Luồng thay thế, ngoại | 4. Khi truyện có chương mới được duyệt, thành viên nhận thông báo.
+lệ
+• 3a. Lỗi mạng: hoàn tác trạng thái trên giao diện và báo lỗi.
+Liên quan | • 4a. Thành viên tắt thông báo của truyện hoặc loại thông báo chương mới:
+
+không tạo thông báo.
+
+Chức năng: F10, F13. Màn hình: UI-04, UI-08. API: PUT/DELETE
+/api/v1/me/favorites/{novelId}.
+
+UC12. Thêm dấu trang
+
+Mã, tên | UC12. Thêm dấu trang
+
+Tác nhân | Thành viên
+
+Mô tả | Thành viên đánh dấu một đoạn trong chương, có thể kèm ghi chú.
+
+Tiền điều kiện | Đã đăng nhập; đang đọc chương.
+
+Hậu điều kiện | Dấu trang được lưu với chỉ số đoạn và trích dẫn.
+
+Luồng chính | 1. Thành viên chọn đoạn hoặc bấm biểu tượng dấu trang.
+
+2. Hệ thống hiển thị ô ghi chú (không bắt buộc).
+3. Thành viên lưu; hệ thống ghi dấu trang.
+
+Luồng thay thế, ngoại  • 3a. Đã có 500 dấu trang: báo lỗi và gợi ý xóa bớt.
+lệ | • 3b. Ghi chú vượt 300 ký tự: báo lỗi tại ô nhập.
+
+Liên quan | Chức năng: F11. Màn hình: UI-05, UI-09. API: POST /api/v1/me/bookmarks,
+PATCH/DELETE /api/v1/me/bookmarks/{id}.
+
+UC13. Bình luận và thả biểu cảm
+
+Mã, tên | UC13. Bình luận và thả biểu cảm
+
+Tác nhân | Thành viên (tác nhân phụ: GIPHY, AI kiểm duyệt)
+
+Mô tả | Thành viên bình luận bằng chữ, emoji, GIF hoặc nhãn dán, trả lời và thả biểu cảm.
+
+Tiền điều kiện | Đã đăng nhập; tài khoản không bị khóa; truyện hoặc chương công khai.
+
+Hậu điều kiện | Bình luận hiển thị; chủ bình luận gốc nhận thông báo trả lời.
+
+Luồng chính | 1. Thành viên nhập nội dung, chọn emoji, GIF hoặc nhãn dán nếu muốn. |
+
+2. Thành viên bấm Gửi (kèm Idempotency-Key); bình luận hiện ngay ở | đầu
+
+danh sách. |
+
+3. Máy chủ gọi api.create_comment: kiểm tra trạng thái tài khoản, | tần
+
+suất, quan hệ truyện, chương, bình luận gốc, bộ lọc từ khóa, rồi lưu. |
+
+4. Trigger tăng số trả lời và tạo thông báo không chứa nội dung bình | luận. |
+
+5. Sau phản hồi, AI kiểm duyệt bình luận ở chế độ nền. |
+
+6. Người khác thả biểu cảm; số biểu cảm cập nhật; thông báo biểu cảm | được
+
+gộp theo bình luận. |
+
+Luồng thay thế, ngoại  • 1a. GIPHY không khả dụng: ẩn tab GIF, vẫn dùng nhãn dán.
+lệ
+• 2a. Gửi lại do mất mạng với cùng Idempotency-Key: trả kết quả lần đầu,
+
+không tạo bản trùng.
+
+• 3a. Có từ cấm: trả 422, giữ nguyên nội dung để người dùng sửa.
+
+• 3b. Tài khoản mới chèn liên kết: từ chối kèm lý do.
+
+• 3c. Đang bị hạn chế bình luận hoặc bị khóa: trả 403 kèm thời điểm hết
+
+hạn.
+
+• 3d. Có từ nghi ngờ: lưu ở trạng thái chờ duyệt, chỉ người viết thấy.
+
+• 5a. AI đánh giá vi phạm: ẩn bình luận, gỡ thông báo đã gửi, báo người viết
+
+kèm lý do và cho yêu cầu xem lại.
+
+Liên quan | Chức năng: F12, F13, F15. Màn hình: UI-04, UI-05. API: POST
+/api/v1/comments, PUT /api/v1/comments/{id}/reaction.
+
+UC15. Báo cáo vi phạm
+
+Mã, tên | UC15. Báo cáo vi phạm
+
+Tác nhân | Thành viên
+
+Mô tả | Thành viên báo cáo truyện, chương, bình luận, đánh giá hoặc hồ sơ người dùng vi
+phạm.
+
+Tiền điều kiện | Đã đăng nhập.
+
+Hậu điều kiện | Báo cáo ở trạng thái open; khi tổng trọng số đạt ngưỡng, đối tượng vào hàng chờ ưu
+tiên (bình luận bị tạm ẩn).
+
+Luồng chính | 1. Thành viên chọn “Báo cáo” trên đối tượng.
+2. Chọn lý do, nhập mô tả (không bắt buộc), gửi.
+
+3. Hệ thống lưu báo cáo với trọng số theo độ tin cậy của người báo cáo.
+
+4. Tổng trọng số báo cáo đang mở đạt 3: đối tượng vào hàng chờ ưu tiên; nếu là
+
+bình luận thì tạm ẩn.
+
+5. Khi kiểm duyệt viên xử lý, người báo cáo nhận thông báo kết quả.
+
+Luồng thay thế, ngoại  • 3a. Người dùng đã báo cáo đối tượng này và báo cáo còn mở: thông báo đã
+lệ
+ghi nhận.
+
+• 3b. Vượt 10 báo cáo mỗi giờ: trả 429.
+
+• 3c. Tài khoản dưới 7 ngày: báo cáo được lưu với trọng số 0 (vẫn hiển thị cho
+
+kiểm duyệt viên).
+
+• 4a. Đối tượng là truyện hoặc chương: không tự ẩn, chỉ tăng mức ưu tiên.
+
+Liên quan | Chức năng: F15. Màn hình: UI-04, UI-05. API: POST /api/v1/reports.
+
+UC17. Cập nhật hồ sơ và cài đặt
+
+Mã, tên | UC17. Cập nhật hồ sơ và cài đặt
+
+Tác nhân | Thành viên
+
+Mô tả | Thành viên sửa thông tin cá nhân, thông báo, giọng đọc, giao diện đọc, quyền riêng
+tư.
+
+Tiền điều kiện | Đã đăng nhập.
+
+Hậu điều kiện | Thay đổi được lưu và áp dụng.
+
+Luồng chính | 1. Thành viên mở trang Cài đặt và chọn tab.
+
+2. Thành viên thay đổi giá trị; giao diện áp dụng ngay.
+
+3. Sau 1 giây không thao tác, trình duyệt gửi thay đổi lên máy chủ.
+
+4. Máy chủ kiểm tra dữ liệu và lưu.
+
+Luồng thay thế, ngoại  • 2a. Tab Giọng đọc trên thiết bị không có giọng phù hợp: hiển thị hướng dẫn
+lệ
+cài giọng.
+
+• 2b. Bật xem 18+: yêu cầu xác nhận đủ 18 tuổi.
+
+• 4a. Username trùng hoặc đổi chưa đủ 30 ngày: báo lỗi tại ô nhập.
+
+• 4b. Ảnh đại diện sai định dạng hoặc quá 1 MB: báo lỗi, không tải lên.
+
+• 4c. Tên hiển thị hoặc giới thiệu có từ cấm: báo lỗi tại ô nhập.
+
+Liên quan | Chức năng: F02. Màn hình: UI-11. API: PATCH /api/v1/me/profile,
+PUT /api/v1/me/settings, POST /api/v1/me/avatar.
+
+UC21. Đăng chương và gửi duyệt
+
+Mã, tên | UC21. Đăng chương và gửi duyệt
+
+Tác nhân | Tác giả (tác nhân phụ: AI kiểm duyệt)
+
+Mô tả | Tác giả tạo một hoặc nhiều chương và gửi duyệt để công khai.
+
+Tiền điều kiện | Vai trò author; là chủ truyện; truyện đã được duyệt hoặc được gửi duyệt cùng
+lúc.
+
+Hậu điều kiện | Chương ở pending, có dòng trong hàng chờ kèm mã băm nội dung; sau kiểm
+
+Luồng chính | duyệt chuyển approved hoặc rejected.
+
+Luồng thay thế, ngoại | 1. Tác giả mở trang quản lý chương, chọn Thêm chương hoặc Nhập từ | tệp. |
+lệ
+Liên quan | 2. Dán văn bản hoặc chọn tệp .txt; với tệp lớn, trình duyệt tách | chương
+
+theo tiêu đề và hiển thị xem trước để sửa. |
+
+3. Tác giả lưu nháp (tối đa 200 chương mỗi lần), chọn các chương và | bấm
+
+Gửi duyệt. |
+
+4. Máy chủ chạy luật nhanh (từ cấm, trùng nội dung), chuyển | pending, tạo
+
+mục hàng chờ và trả phản hồi. |
+
+5. Ở chế độ nền, AI phân loại nội dung và ghi kết quả vào hàng chờ. |
+
+6. Điểm thấp và tác giả đủ tin cậy: tự duyệt; điểm thấp nhưng chưa đủ | tin cậy
+
+hoặc điểm trung bình: chờ người duyệt; điểm cao: từ chối kèm lý do và nút
+kháng nghị. Tác giả nhận thông báo. |
+
+• 2a. Vượt 100.000 ký tự: báo lỗi, gợi ý tách chương.
+
+• 3a. Trùng số chương: báo lỗi, không tạo chương nào trong lô.
+
+• 4a. Vượt 5 lượt gửi duyệt mỗi giờ: trả 429.
+
+• 4b. Có từ cấm mức chặn: trả 422, chỉ rõ chương vi phạm.
+
+• 4c. Nội dung trùng với chương đã công khai của người khác: vẫn vào hàng
+
+chờ, mức ưu tiên cao.
+
+• 5a. AI lỗi: giữ pending để người duyệt xử lý.
+
+• 6a. Tác giả muốn sửa khi đang chờ: bấm Rút lại để đưa về nháp.
+
+Chức năng: F14, F15. Màn hình: UI-15, UI-16. API: POST
+/api/v1/novels/{id}/chapters, POST
+/api/v1/novels/{id}/chapters/import, PATCH
+/api/v1/chapters/{id}, POST
+/api/v1/novels/{id}/chapters/submit.
+
+UC23. Duyệt nội dung
+
+Mã, tên | UC23. Duyệt nội dung
+
+Tác nhân | Kiểm duyệt viên
+
+Mô tả | Kiểm duyệt viên xem hàng chờ và quyết định duyệt hoặc từ chối.
+
+Tiền điều kiện | Vai trò moderator hoặc admin; phiên đạt aal2 (đã xác thực MFA).
+
+Hậu điều kiện | Đối tượng ở approved hoặc rejected; quyết định được ghi nhật ký; người đăng
+nhận thông báo.
+
+Luồng chính | 1. Kiểm duyệt viên mở hàng chờ, lọc theo loại, nguồn (gửi duyệt, bản sửa, báo
+
+cáo, AI, kháng nghị).
+
+2. Chọn một mục, xem nội dung (bản sửa hiển thị dạng so sánh), kết quả phân
+
+loại của AI, lịch sử vi phạm của người đăng.
+
+3. Chọn Duyệt hoặc Từ chối, nhập lý do khi từ chối.
+
+4. Máy chủ so mã băm nội dung lúc mở với hiện tại, cập nhật trạng thái (bản
+
+sửa được duyệt thì thay bản công khai), đóng các báo cáo liên quan, ghi nhật
+ký kiểm toán, tạo thông báo.
+
+Luồng thay thế, ngoại  • 3a. Hai kiểm duyệt viên cùng xử lý một mục: người thứ hai nhận 409 và
+lệ
+danh sách được làm mới.
+
+• 3b. Duyệt chương khi truyện chưa được duyệt: trả 409, yêu cầu duyệt truyện
+
+trước.
+
+• 3c. Nội dung vi phạm nghiêm trọng: kiểm duyệt viên khóa tài khoản người
+
+đăng tối đa 7 ngày hoặc đề xuất quản trị viên khóa lâu hơn.
+
+• 4a. Nội dung đã thay đổi sau khi mở: trả 409, yêu cầu tải lại.
+
+Liên quan | Chức năng: F15. Màn hình: UI-18. API: GET /api/v1/mod/queue, POST
+/api/v1/mod/queue/{id}/decision.
+
+2.5.4. Danh sách use case khác
+
+Mã Use case | Tác nhân | Chứ | Màn | API
+c | hình
+UC0 Đăng nhập, đăng xuất, Khách, Thành viên | năng | Supabase Auth
+UI-06
+F01 | GET
+/api/v1/novels/{slug}, /
+2  quên mật khẩu | chapters
+
+UC0 Xem thông tin truyện Khách, Thành viên | F04 UI-04 | POST
+/api/v1/glossaries/{id}
+4  và mục lục | /terms
+
+UC0 Đề xuất thuật ngữ | Thành viên | F07 UI-05, | POST
+6 | UI-17  /api/v1/translations/{i
+d}/feedback
+UC0 Báo lỗi bản dịch | Thành viên | F06 UI-05
+9 | /api/v1/me/
+notifications
+UC1 Xem và đánh dấu đã | Thành viên | F13 UI-10
+POST /api/v1/me/author-
+4  đọc thông báo | F02, UI-11, | request
+F16 UI-20
+UC1 Yêu cầu trở thành tác Thành viên | F02 UI-11 | DELETE /api/v1/me,
+GET /api/v1/me/export
+6  giả | F14 UI-13,
+UI-14  /api/v1/novels, POST
+UC1 Xóa tài khoản, tải dữ | Thành viên | /api/v1/novels/{id}/sub
+F07 UI-17, | mit
+8  liệu cá nhân | UI-25
+/api/v1/glossaries/
+UC1 Quản lý truyện (tạo, Tác giả | F14 UI-13 | {id}/terms,
+/api/v1/terms/{id}
+9  sửa, gửi duyệt, ảnh bìa,
+GET
+tạm ẩn, xóa) | /api/v1/studio/novels, /
+studio/novels/{id}/stat
+UC2 Quản lý bảng thuật | Tác giả, Kiểm duyệt | s
+viên
+0  ngữ, duyệt đề xuất | /api/v1/mod/reports,
+/api/v1/mod/comments/{i
+UC2 Xem trạng thái kiểm Tác giả | d}/visibility,
+/api/v1/mod/users/{id}/
+2  duyệt, nội dung nháp, | ...
+
+thống kê lượt đọc theo | /api/v1/admin/users,
+/api/v1/mod/users/{id}/
+ngày | ban, /unban
+
+UC2 Xử lý báo cáo, ẩn bình Kiểm duyệt viên | F15 UI-19, | /api/v1/admin/config,
+UI-29  /genres, /stickers,
+4  luận, cảnh cáo, hạn chế | /banned-terms
+
+bình luận | GET /api/v1/admin/stats
+
+UC2 Quản lý người dùng, | Quản trị viên, Kiểm | F16 UI-20, | Không
+duyệt viên (khóa ≤ 7 | UI-29
+5  vai trò, khóa và mở | ngày) | PUT/DELETE
+F16 UI-21 | /api/v1/novels/{id}/rat
+khóa tài khoản | ing, GET
+F16 UI-22 | /api/v1/rankings
+UC2 Cấu hình AI, hạn mức, Quản trị viên
+F13, Không | POST /api/v1/takedown-
+6  thể loại, nhãn dán, từ | F16 | requests
+F17 UI-04,
+cấm | POST
+UI-31  /api/v1/moderation/{que
+UC2 Xem thống kê hệ | Quản trị viên
+
+7  thống
+
+UC2 Chạy tác vụ định kỳ | Hệ thống (pg_cron)
+
+UC2 Đánh giá truyện, xem Thành viên, Khách
+
+9  bảng xếp hạng | (xem)
+
+UC3 Gửi yêu cầu gỡ nội | Khách | F18 | UI-26,
+UI-27
+0  dung vi phạm bản
+UI-10,
+quyền | UI-13
+
+UC3 Kháng nghị quyết định Tác giả, Thành viên F15
+
+1  kiểm duyệt
+
+Chứ
+
+c | Màn
+
+Mã Use case | Tác nhân | năng hình | API
+
+UC3 Xử lý báo lỗi dịch, sửa Tác giả, Kiểm duyệt | F06 UI-24 | ueId}/appeal
+
+2 | đoạn dịch, dịch lại | viên | /api/v1/studio/novels/
+{id}/translation-
+UC3 Duyệt yêu cầu trở | Quản trị viên | F16 UI-20 | feedback, PATCH
+/api/v1/translations/{i
+3 | thành tác giả | d}/paragraphs/{index}
+
+UC3 Tạo thông báo hệ | Quản trị viên | F13, UI-30  GET
+F16, | /api/v1/admin/author-
+4 | thống, ghim truyện nổi | F17 | requests, POST
+.../{id}/decision
+bật
+POST
+UC3 Xử lý yêu cầu gỡ nội Kiểm duyệt viên | F18  UI-28  /api/v1/admin/announcem
+UI-32  ents, PUT
+5 | dung | UI-15  /api/v1/admin/novels/{i
+d}/featured
+UC3 Thiết lập và xác minh Kiểm duyệt viên, Quản F01
+/api/v1/mod/takedown-
+6 | MFA | trị viên | requests
+
+UC3 Rút lại nội dung chờ Tác giả | F14 | Supabase Auth MFA
+
+7 | duyệt, sắp xếp chương | POST
+/api/v1/studio/withdraw,
+PUT
+/api/v1/novels/{id}/cha
+pters/order
+
+2.5.5. Ma trận truy vết chức năng, use case, màn hình
+Bảng dưới đây dùng để kiểm tra mỗi chức năng đều có use case, màn hình và API tương ứng.
+
+Chức | Use case | Màn hình | API
+năng | UC01, UC02, UC36 | UI-06, UI-32
+UC16, UC17, UC18 | UI-11, UI-12 | Supabase Auth, /api/v1/me/history/sync
+F01
+UI-02, UI-03 | /api/v1/me/profile, /username,
+F02 | UI-04 | /settings, /avatar, /author-request,
+DELETE /api/v1/me
+F03 | UC03 | UI-05
+UI-05, UI-24 | /api/v1/novels, /api/v1/genres
+F04 | UC04
+UI-05, UI-17, | /api/v1/novels/{slug}, /chapters?
+F05 | UC05 | UI-25 | from=&to=, /view
+UI-05, UI-11
+F06 | UC08, UC09, UC32 | UI-05, UI-07 | /api/v1/chapters/{id}
+
+F07 | UC06, UC20 | UI-04, UI-08 | /api/v1/chapters/{id}/translations,
+UI-05, UI-09 | /api/v1/translations/{id}, /feedback,
+F08 | UC07 | UI-04, UI-05 | /paragraphs/{index}
+UI-10, UI-30
+F09 | UC05, UC10 | /api/v1/glossaries/{id}/terms,
+/api/v1/terms/{id}
+F10 | UC11
+Không (Web Speech API)
+F11 | UC12
+/api/v1/me/progress,
+F12 | UC13 | /api/v1/me/history
+
+F13 | UC11, UC14, UC28, | /api/v1/me/favorites
+
+/api/v1/me/bookmarks
+
+/api/v1/comments, /api/v1/stickers
+
+/api/v1/me/notifications,
+
+Chức  Use case | Màn hình | API
+năng  UC34
+F14 | UC19, UC21, UC22,  UI-13 đến UI- | /api/v1/announcements
+F15 | UC37 | 16
+UC15, UC21, UC23,  UI-18, UI-19, | /api/v1/novels, /api/v1/chapters,
+F16 | UC24, UC31 | UI-29 | /api/v1/studio
+F17
+F18 | UC16, UC25, UC26,  UI-20 đến UI- | /api/v1/reports,
+UC27, UC33, UC34 | 22, UI-30 | /api/v1/moderation/{id}/appeal,
+UC29 | UI-04, UI-31 | /api/v1/mod/...
+/api/v1/admin/...
+UC30, UC35 | UI-26 đến UI-
+28 | /api/v1/novels/{id}/rating,
+/api/v1/rankings
+
+/api/v1/takedown-requests,
+/api/v1/mod/takedown-requests
+

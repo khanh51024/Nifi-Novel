@@ -1,0 +1,489 @@
+select * into n from public.novels where id = p_id;
+v_novel := p_id;
+elsif p_type = 'chapter' then
+select * into c from public.chapters where id = p_id;
+if found then select * into n from public.novels where id = c.novel_id; v_novel := c.novel_id; end
+if;
+else
+select * into cm from public.comments where id = p_id;
+end if;
+v_public := case p_type
+when 'novel' then private.novel_public(p_id)
+when 'chapter' then c.id is not null and c.moderation_status = 'approved' and c.deleted_at is null
+and private.novel_public(c.novel_id)
+else cm.id is not null and cm.moderation_status = 'approved' and cm.deleted_at is null end;
+
+if p_actor is null or (v_owner is distinct from p_actor and not v_staff) then
+return jsonb_build_object('visible', v_public, 'reasons',
+case when v_public then '[]'::jsonb else '["NOT_AVAILABLE"]'::jsonb end);
+
+end if;
+
+if n.id is not null then
+if n.deleted_at is not null then v_reasons := array_append(v_reasons, 'NOVEL_DELETED'); end if;
+if n.author_hidden then v_reasons := array_append(v_reasons, 'NOVEL_HIDDEN_BY_AUTHOR'); end if;
+if n.moderation_status <> 'approved' then v_reasons := v_reasons || ('NOVEL_' ||
+
+upper(n.moderation_status::text)); end if;
+if n.is_mature then v_reasons := array_append(v_reasons, 'MATURE_ONLY'); end if;
+if p_type = 'novel' and not exists (select 1 from public.chapters x where x.novel_id = n.id
+and x.moderation_status = 'approved' and x.deleted_at is null)
+
+then
+v_reasons := array_append(v_reasons, 'NO_PUBLIC_CHAPTER');
+
+end if;
+if exists (select 1 from public.novel_revisions r where r.novel_id = n.id and r.status = 'pending')
+then
+
+v_reasons := array_append(v_reasons, 'NOVEL_REVISION_PENDING');
+end if;
+end if;
+if p_type = 'chapter' and c.id is not null then
+if c.deleted_at is not null then v_reasons := array_append(v_reasons, 'CHAPTER_DELETED'); end if;
+if c.moderation_status <> 'approved' then v_reasons := v_reasons || ('CHAPTER_' ||
+upper(c.moderation_status::text)); end if;
+if exists (select 1 from public.chapter_revisions r where r.chapter_id = c.id and r.status =
+'pending') then
+
+v_reasons := array_append(v_reasons, 'CHAPTER_REVISION_PENDING');
+end if;
+end if;
+if p_type = 'comment' and cm.id is not null then
+if cm.deleted_at is not null then v_reasons := array_append(v_reasons, 'COMMENT_DELETED'); end if;
+if cm.moderation_status <> 'approved' then v_reasons := v_reasons || ('COMMENT_' ||
+upper(cm.moderation_status::text)); end if;
+end if;
+
+select * into q from public.moderation_queue
+where target_type = p_type and target_id = p_id and status <> 'pending'
+order by decided_at desc nulls last, created_at desc limit 1;
+
+v_pending := exists (select 1 from public.moderation_queue where target_type = p_type and target_id =
+p_id and status = 'pending');
+
+return jsonb_build_object(
+'visible', v_public,
+'reasons', to_jsonb(v_reasons),
+'pendingReview', v_pending,
+'lastDecision', case when q.id is null then null else jsonb_build_object(
+'queueId', q.id, 'status', q.status, 'source', q.source, 'decidedAt', q.decided_at,
+'byHuman', q.reviewer_id is not null,
+'reason', q.decision_reason,
+'category', q.auto_result->>'category') end,
+'canAppeal', q.id is not null and q.status = 'rejected' and q.source <> 'appeal' and not v_pending
+and not exists (select 1 from public.moderation_queue a where a.appeal_of = q.id));
+
+end $$;
+
+revoke all on all functions in schema api from public, anon, authenticated;
+grant execute on all functions in schema api to service_role;
+revoke all on function private.job_refresh_rankings(), private.job_compute_similar(),
+
+private.rl_estimate(text, int) from public, anon, authenticated;
+
+-- Lịch chạy (chỉ khi có pg_cron). 'refresh-views-7d' giữ nguyên lịch, nay gọi job_refresh_rankings.
+do $$
+begin
+
+if exists (select 1 from pg_extension where extname = 'pg_cron') then
+perform cron.schedule('compute-similar', '40 17 * * *', 'select private.job_compute_similar()');
+
+end if;
+end $$;
+
+Phụ lục C. Tài liệu tham khảo
+
+Các nguồn dưới đây là tài liệu chính thức, được kiểm tra ngày 06/12/2026; các nguồn bổ sung ở
+phiên bản 4, 5 và 6 được kiểm tra ngày 07/12/2026. Hạn mức miễn phí, tên model và giá của các
+dịch vụ thay đổi thường xuyên, cần kiểm tra lại trước khi triển khai.
+
+A. Framework và công cụ | Liên kết
+
+Tài liệu | https://nextjs.org/blog/next-16-5
+Next.js 16.5
+Next.js Documentation (App Router) | https://nextjs.org/docs
+Next.js: chỉ thị use cache
+https://nextjs.org/docs/app/api-reference/
+Next.js: hàm after | directives/use-cache
+
+Next.js: Data Security | https://nextjs.org/docs/app/api-reference/
+Next.js: Authentication | functions/after
+Next.js: Content Security Policy
+https://nextjs.org/docs/app/guides/data-security
+Next.js: Environment Variables
+https://nextjs.org/docs/app/guides/authentication
+pnpm
+Tailwind CSS | https://nextjs.org/docs/app/guides/content-
+shadcn/ui | security-policy
+Zod
+TanStack Query | https://nextjs.org/docs/app/guides/environment-
+frimousse (bộ chọn emoji) | variables
+shadcn/ui: Sonner (toast)
+shadcn/ui: Alert Dialog | https://pnpm.io/
+
+Radix UI: Toast | https://tailwindcss.com/docs
+
+TanStack Virtual | https://ui.shadcn.com/
+Vercel Hobby Plan
+Cloudflare Turnstile | https://zod.dev/
+Cloudflare Turnstile: Server-side validation
+(siteverify) | https://tanstack.com/query/latest
+sharp: Constructor (limitInputPixels)
+https://frimousse.liveblocks.io/
+
+https://ui.shadcn.com/docs/components/sonner
+
+https://ui.shadcn.com/docs/components/radix/
+alert-dialog
+
+https://www.radix-ui.com/primitives/docs/
+components/toast
+
+https://tanstack.com/virtual/latest
+
+https://vercel.com/docs/plans/hobby
+
+https://developers.cloudflare.com/turnstile/
+
+https://developers.cloudflare.com/turnstile/get-
+started/server-side-validation/
+
+https://sharp.pixelplumbing.com/api-constructor/
+
+B. Supabase và PostgreSQL | Liên kết
+
+Tài liệu | https://supabase.com/pricing
+Supabase Pricing | https://supabase.com/kb/faqs/platform/free-
+project-pausing
+Supabase: tạm dừng dự án miễn phí
+Tài liệu | Liên kết
+Supabase: Server-Side Auth cho Next.js
+https://supabase.com/docs/guides/auth/server-
+Supabase: API keys | side/nextjs
+
+Supabase: Row Level Security | https://supabase.com/docs/guides/getting-started/
+api-keys
+Supabase: RLS Performance and Best Practices
+https://supabase.com/docs/guides/database/
+Supabase: Column Level Security | postgres/row-level-security
+
+Supabase: Database Functions | https://supabase.com/docs/guides/database/
+postgres/row-level-security-performance
+Supabase: Full Text Search
+https://supabase.com/docs/guides/database/
+Supabase: PGroonga | postgres/column-level-security
+
+Supabase: Cron | https://supabase.com/docs/guides/database/
+Supabase: Using custom schemas (mở schema | functions
+api qua Data API)
+Supabase: Multi-Factor Authentication (claim | https://supabase.com/docs/guides/database/full-
+aal, policy yêu cầu aal2) | text-search
+Supabase: User sessions (thời hạn access token)
+Supabase: JWTs | https://supabase.com/docs/guides/database/
+Supabase: Storage access control | extensions/pgroonga
+
+Supabase: Advisors (Security, Performance) | https://supabase.com/docs/guides/cron
+
+PostgREST: Errors (mã PTxyz trả HTTP status | https://supabase.com/docs/guides/api/using-
+tương ứng) | custom-schemas
+PostgreSQL: Privileges, EXECUTE mặc định cho
+PUBLIC | https://supabase.com/docs/guides/auth/auth-mfa
+PostgreSQL: CREATE TABLE (DEFERRABLE,
+ON DELETE) | https://supabase.com/docs/guides/auth/sessions
+PostgreSQL: INSERT … ON CONFLICT
+https://supabase.com/docs/guides/auth/jwts
+PostgreSQL: CREATE POLICY
+https://supabase.com/docs/guides/storage/
+PostgreSQL: CREATE FUNCTION (SECURITY | security/access-control
+DEFINER, search_path)
+Supabase: Testing your database | https://supabase.com/docs/guides/observability/
+Supabase: Managing user data | advisors
+
+Supabase: Auth CAPTCHA | https://docs.postgrest.org/en/stable/references/
+errors.html
+
+https://www.postgresql.org/docs/current/ddl-
+priv.html
+
+https://www.postgresql.org/docs/current/sql-
+createtable.html
+
+https://www.postgresql.org/docs/current/sql-
+insert.html
+
+https://www.postgresql.org/docs/current/sql-
+createpolicy.html
+
+https://www.postgresql.org/docs/current/sql-
+createfunction.html
+
+https://supabase.com/docs/guides/database/testing
+
+https://supabase.com/docs/guides/auth/managing-
+user-data
+
+https://supabase.com/docs/guides/auth/auth-
+captcha
+
+Tài liệu | Liên kết
+Supabase: Auth rate limits
+Supabase: Send emails with custom SMTP | https://supabase.com/docs/guides/auth/rate-limits
+Supabase: Production Checklist
+https://supabase.com/docs/guides/auth/auth-smtp
+Supabase: Storage Access Control
+https://supabase.com/docs/guides/deployment/
+Supabase: Storage buckets | going-into-prod
+
+Supabase: Advisors | https://supabase.com/docs/guides/storage/
+security/access-control
+Supabase: Database Backups
+https://supabase.com/docs/guides/storage/
+Supabase CLI: db dump | buckets/fundamentals
+
+Supabase: SSL Enforcement | https://supabase.com/docs/guides/observability/
+advisors
+Supabase: Network Restrictions
+https://supabase.com/docs/guides/platform/
+Supabase: Logging | backups
+PostgreSQL: CREATE FUNCTION (viết hàm
+SECURITY DEFINER an toàn) | https://supabase.com/docs/reference/cli/supabase-
+PostgreSQL: CREATE POLICY | db-dump
+
+PostgreSQL: pg_trgm | https://supabase.com/docs/guides/platform/ssl-
+enforcement
+PostgreSQL: unaccent
+https://supabase.com/docs/guides/platform/
+PostgreSQL: Full Text Search | network-restrictions
+
+PostgreSQL: TOAST | https://supabase.com/docs/guides/telemetry/logs
+
+Supabase: Timeouts (statement_timeout | https://www.postgresql.org/docs/current/sql-
+theo vai trò) | createfunction.html
+PostgreSQL: Pattern Matching (regex, LIKE và ký
+tự thoát) | https://www.postgresql.org/docs/current/sql-
+PostgreSQL: Ranking Search Results | createpolicy.html
+(ts_rank_cd, chuẩn hóa)
+PostgreSQL: Bit String Functions (bit_count) | https://www.postgresql.org/docs/current/
+pgtrgm.html
+Supabase: Hybrid search, Semantic search
+Supabase: RAG with Permissions | https://www.postgresql.org/docs/current/
+unaccent.html
+
+https://www.postgresql.org/docs/current/
+textsearch.html
+
+https://www.postgresql.org/docs/current/storage-
+toast.html
+
+https://supabase.com/docs/guides/database/
+postgres/timeouts
+
+https://www.postgresql.org/docs/current/
+functions-matching.html
+
+https://www.postgresql.org/docs/current/
+textsearch-controls.html
+
+https://www.postgresql.org/docs/current/
+functions-bitstring.html
+
+https://supabase.com/docs/guides/ai/hybrid-search
+
+https://supabase.com/docs/guides/ai/rag-with-
+permissions
+
+C. AI, giọng đọc, xử lý ngôn ngữ, GIF
+
+Tài liệu | Liên kết
+
+Gemini API | https://ai.google.dev/gemini-api/docs
+
+Gemini API: Rate limits | https://ai.google.dev/gemini-api/docs/rate-
+limits
+
+Gemini API: Image understanding (kiểm duyệt ảnh)  https://ai.google.dev/gemini-api/docs/image-
+understanding
+
+Gemini API: Context caching | https://ai.google.dev/gemini-api/docs/
+interactions/caching
+
+Gemini API: Thinking (thinking_level) | https://ai.google.dev/gemini-api/docs/thinking
+
+Gemini API: Structured outputs | https://ai.google.dev/gemini-api/docs/
+generate-content/structured-output
+
+Gemini API: Function calling | https://ai.google.dev/gemini-api/docs/
+generate-content/function-calling
+
+xAI Grok API | https://docs.x.ai/overview
+
+OpenRouter: Limits | https://openrouter.ai/docs/api/reference/limits
+
+OpenRouter: model miễn phí | https://openrouter.ai/docs/guides/routing/
+model-variants/free
+
+AI SDK: Tool Calling | https://ai-sdk.dev/docs/ai-sdk-core/tools-and-
+tool-calling
+
+AI SDK: Loop Control (stopWhen) | https://ai-sdk.dev/docs/agents/loop-control
+
+AI SDK: streamText | https://ai-sdk.dev/docs/reference/ai-sdk-core/
+stream-text
+
+AI SDK: Providers and Models | https://ai-sdk.dev/docs/ai-sdk-core/providers-
+and-models
+
+OpenRouter provider cho AI SDK | https://github.com/OpenRouterTeam/ai-sdk-
+provider
+
+MDN: Web Speech API | https://developer.mozilla.org/docs/Web/
+API/Web_Speech_API
+
+MDN: SpeechSynthesis | https://developer.mozilla.org/docs/Web/API/
+SpeechSynthesis
+
+MDN: SpeechSynthesisVoice.localService | https://developer.mozilla.org/docs/Web/API/
+SpeechSynthesisVoice/localService
+
+MDN: Media Session API | https://developer.mozilla.org/docs/Web/
+API/Media_Session_API
+
+MDN: Screen Wake Lock API | https://developer.mozilla.org/docs/Web/API/
+Screen_Wake_Lock_API
+
+MDN: Navigator.sendBeacon | https://developer.mozilla.org/docs/Web/
+API/Navigator/sendBeacon
+
+MDN: Intl.Segmenter | https://developer.mozilla.org/docs/Web/
+JavaScript/Reference/Global_Objects/Intl/
+Segmenter
+
+OpenCC | https://github.com/BYVoid/OpenCC
+
+Unicode Unihan (trường kVietnamese) | https://www.unicode.org/reports/tr38/
+
+Tài liệu | Liên kết
+GIPHY API Documentation
+GIPHY: phí sử dụng API và khóa beta | https://developers.giphy.com/docs/api
+
+Tin ngừng Tenor API ngày 30/06/2026 (9to5Google,  https://support.giphy.com/hc/en-us/articles/
+dẫn thông báo của Google) | 10389869671322-Is-there-a-fee-for-using-
+GIPHY-s-API
+
+https://9to5google.com/2026/06/30/google-
+tenor-api-gif-updates/
+
+D. Bảo mật, tiêu chuẩn, khả năng truy cập
+
+Tài liệu | Liên kết
+
+OWASP Top 10:2025 | https://owasp.org/Top10/2025/
+
+OWASP Top 10 for LLM Applications 2025 | https://genai.owasp.org/llm-top-10/
+
+OWASP LLM01:2025 Prompt Injection | https://genai.owasp.org/llmrisk/llm01-prompt-
+injection/
+
+OWASP LLM Prompt Injection Prevention Cheat | https://cheatsheetseries.owasp.org/cheatsheets/
+Sheet | LLM_Prompt_Injection_Prevention_Cheat_Sheet.
+html
+
+OWASP Cheat Sheet Series | https://cheatsheetseries.owasp.org/
+
+OWASP CSRF Prevention Cheat Sheet | https://cheatsheetseries.owasp.org/cheatsheets/
+Cross-
+Site_Request_Forgery_Prevention_Cheat_Sheet.h
+tml
+
+OWASP HTTP Headers Cheat Sheet | https://cheatsheetseries.owasp.org/cheatsheets/
+HTTP_Headers_Cheat_Sheet.html
+
+OWASP File Upload Cheat Sheet | https://cheatsheetseries.owasp.org/cheatsheets/
+File_Upload_Cheat_Sheet.html
+
+OWASP Secrets Management Cheat Sheet | https://cheatsheetseries.owasp.org/cheatsheets/
+Secrets_Management_Cheat_Sheet.html
+
+OWASP Logging Cheat Sheet | https://cheatsheetseries.owasp.org/cheatsheets/
+Logging_Cheat_Sheet.html
+
+OWASP API4:2023 Unrestricted Resource | https://owasp.org/API-Security/editions/2023/en/
+Consumption | 0xa4-unrestricted-resource-consumption/
+
+OWASP ASVS | https://owasp.org/www-project-application-
+security-verification-standard/
+
+MDN: CORS | https://developer.mozilla.org/en-US/docs/Web/
+HTTP/Guides/CORS
+
+MDN: CSP | https://developer.mozilla.org/en-US/docs/Web/
+HTTP/Guides/CSP
+
+RFC 9457: Problem Details for HTTP APIs | https://www.rfc-editor.org/rfc/rfc9457
+
+RFC 9110: HTTP Semantics | https://www.rfc-editor.org/rfc/rfc9110
+
+WCAG 2.2 | https://www.w3.org/TR/WCAG22/
+
+WAI-ARIA APG: Alert Pattern | https://www.w3.org/WAI/ARIA/apg/patterns/
+alert/
+
+WAI-ARIA APG: Dialog (Modal) Pattern | https://www.w3.org/WAI/ARIA/apg/patterns/
+dialog-modal/
+
+Tài liệu | Liên kết
+MDN: ARIA alert role
+https://developer.mozilla.org/en-US/docs/Web/
+WCAG 2.2 Technique ARIA19: role=alert, live | Accessibility/ARIA/Reference/Roles/alert_role
+region cho lỗi
+MDN: content-visibility | https://www.w3.org/WAI/WCAG22/Techniques/
+aria/ARIA19
+MDN: Intl.DateTimeFormat
+https://developer.mozilla.org/en-US/docs/Web/
+MDN: prefers-reduced-motion | CSS/content-visibility
+
+Mermaid (công cụ vẽ sơ đồ trong tài liệu) | https://developer.mozilla.org/docs/Web/
+web.dev: Core Web Vitals | JavaScript/Reference/Global_Objects/Intl/
+Google Search Essentials: Spam policies | DateTimeFormat
+
+Google Search: Hướng dẫn về nội dung do AI tạo  https://developer.mozilla.org/docs/Web/CSS/
+@media/prefers-reduced-motion
+
+https://mermaid.js.org/
+
+https://web.dev/articles/vitals
+
+https://developers.google.com/search/docs/
+essentials/spam-policies
+
+https://developers.google.com/search/docs/
+fundamentals/using-gen-ai-content
+
+E. Thuật toán (bài báo gốc và tài liệu chính thức)
+
+Tài liệu | Liên kết
+
+Sarwar, Karypis, Konstan, Riedl (2001). Item- | https://doi.org/10.1145/371920.372071
+based collaborative filtering recommendation
+algorithms. WWW 2001
+
+Charikar (2002). Similarity estimation techniques https://doi.org/10.1145/509907.509965
+
+from rounding algorithms (SimHash). STOC
+2002
+
+Broder (1997). On the resemblance and | https://doi.org/10.1109/SEQUEN.1997.666900
+containment of documents (shingling).
+SEQUENCES 1997
+
+IMDb Help: Ratings FAQ (công thức trung bình https://help.imdb.com/article/imdb/track-movies-
+Bayes của Top 250)
+tv/ratings-faq/G67Y87TFYYP6TWAV
+
+AWS Builders’ Library: Timeouts, retries, and | https://aws.amazon.com/builders-library/timeouts-
+backoff with jitter | retries-and-backoff-with-jitter/
+
+PostgreSQL: pg_trgm (word_similarity, | https://www.postgresql.org/docs/current/
+toán tử <%) | pgtrgm.html
+

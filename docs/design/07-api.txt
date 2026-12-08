@@ -1,0 +1,518 @@
+7. Thiết kế API
+
+7.1. Nguyên tắc | Nội dung
+
+Nguyên tắc | Mọi thao tác ghi đi qua REST API /api/v1 (Route Handlers), rồi tới một
+Một cửa cho thao tác ghi | hàm RPC trong schema api của Postgres (mục 8.7). Trình duyệt không có
+quyền ghi bảng qua Data API. Server Components đọc dữ liệu bằng tầng
+Phiên bản | nghiệp vụ, không gọi HTTP nội bộ
+Xác thực
+Tiền tố /api/v1; thay đổi không tương thích thì tạo /api/v2
+Bắt buộc MFA
+Tài khoản bị khóa | Cookie phiên của Supabase (@supabase/ssr); máy chủ xác thực bằng
+Kiểm tra dữ liệu | supabase.auth.getClaims(), không tin userId gửi từ trình duyệt;
+Định dạng | truyền sub của JWT vào tham số p_actor của hàm RPC
+Lỗi
+Route /api/v1/mod/*, /api/v1/admin/* yêu cầu claim aal =
+Định danh trong đường dẫn | aal2; chưa đạt trả 403 mã MFA_REQUIRED
+Phân trang
+Hàm RPC kiểm tra profiles.banned_until trong cùng giao dịch, trả
+Giới hạn tần suất | 403 mã ACCOUNT_BANNED dù access token còn hạn
+Đọc qua Data API ở trình duyệt
+Mọi tham số và body kiểm tra bằng schema Zod; trả 400 khi sai. Hàm RPC
+Chống CSRF | kiểm tra lại các ràng buộc nghiệp vụ
+Cache
+JSON UTF-8, tên trường camelCase, thời gian theo ISO 8601
+Lũy đẳng
+Theo RFC 9457 (Problem Details), kiểu nội dung
+application/problem+json. Mã PT4xx do hàm RPC ném được đổi
+sang mã HTTP và code tương ứng
+
+API đọc công khai dùng slug (truyện) và number (chương); API ghi và
+API cá nhân dùng id
+
+Con trỏ (cursor) mờ mã hóa base64url từ khóa sắp xếp; limit mặc định 20,
+tối đa 100. Riêng mục lục chương dùng khoảng số chương ?from=&to= (tối
+đa 100 chương mỗi lần) để nhảy thẳng tới khoảng cần xem
+
+Vượt giới hạn trả 429 kèm header Retry-After
+
+Chỉ dùng cho dữ liệu của chính người dùng (lịch sử, yêu thích, thông báo,
+Realtime). Trang công khai, tìm kiếm, mục lục đọc qua máy chủ (Server
+Components, /api/v1) để áp dụng cache và giới hạn tần suất ở mục 9.7;
+Data API vẫn bị RLS, statement_timeout (anon 3 giây, authenticated 8
+giây) và “Max rows” 100 giới hạn (R13)
+
+Chỉ chấp nhận thao tác ghi bằng POST, PUT, PATCH, DELETE; kiểm tra
+header Origin trùng với tên miền của ứng dụng
+
+API đọc công khai về truyện, chương, mục lục, thể loại trả Cache-
+Control: public, s-maxage=60, stale-while-
+revalidate=300 và được làm mới bằng revalidateTag khi nội dung
+đổi. Bình luận, đánh giá không cache ở CDN (private, no-store) để
+người gửi thấy ngay bình luận của mình và bình luận bị xóa, bị ẩn biến mất
+ngay. API cá nhân trả private, no-store
+
+PUT và DELETE lũy đẳng; POST tạo bình luận và báo cáo nhận header
+Idempotency-Key (8 đến 100 ký tự), máy chủ lưu kết quả 24 giờ ở
+private.idempotency_keys
+
+Mẫu phản hồi lỗi (tên miền nifinovel.vn trong các ví dụ chỉ là minh họa):
+
+{
+"type": "https://nifinovel.vn/errors/quota-exceeded",
+"title": "Đã hết hạn mức dịch hôm nay",
+"status": 429,
+"detail": "Bạn đã dùng hết 300.000 ký tự dịch trong ngày. Hạn mức được làm mới lúc 00:00 (giờ Việt
+
+Nam).",
+"code": "QUOTA_EXCEEDED"
+
+}
+
+Mã lỗi dùng chung: VALIDATION_FAILED (400), UNAUTHENTICATED (401), FORBIDDEN (403),
+MFA_REQUIRED (403), ACCOUNT_BANNED (403), NOT_FOUND (404), GONE (410, truyện đã gỡ), CONFLICT
+(409), CONTENT_CHANGED (409, nội dung đã đổi khi kiểm duyệt), PENDING_REVIEW (409, đang chờ
+duyệt nên chưa sửa được), CONTENT_BLOCKED (422, vi phạm bộ lọc nội dung), RATE_LIMITED (429),
+QUOTA_EXCEEDED (429), AI_UNAVAILABLE (503), INTERNAL (500).
+
+7.2. Danh sách endpoint
+
+Ký hiệu cột Quyền: C = công khai, TV = thành viên, TG = tác giả, KD = kiểm duyệt viên, QT =
+quản trị viên.
+
+7.2.1. Truyện, chương, tìm kiếm
+
+Phương
+
+thức | Đường dẫn | Mô tả | Quyền | Giới hạn
+C | 60/phút/IP
+GET | /api/v1/novels | Tìm kiếm, lọc, sắp xếp
+truyện | C | 30/phút
+GET | /api/v1/novels/{slug} | 30/phút
+Thông tin truyện (slug cũ  C | 30/phút/IP
+GET | /api/v1/novels/{slug}/ | trả 301, truyện đã gỡ trả | 5/ngày
+410) | C | 5 lượt gửi/giờ
+chapters?from=&to=
+Mục lục theo khoảng số | C, TG, KD
+GET | /api/v1/novels/{slug}/ | chương
+C
+chapters/{number} | Nội dung chương, bản | C
+dịch chính (nếu có),
+GET | /api/v1/chapters/{id} | chương trước, chương sau | C
+
+GET | /api/v1/genres | Chương theo id (xem | TV
+trước cho chủ truyện, KD)
+GET | /api/v1/rankings?type= | Chủ nội
+Danh sách thể loại | dung, KD,
+GET | /api/v1/novels/{slug}/ | QT
+Bảng xếp hạng; type là | C
+similar | trending, views7d,
+favorites, rating | TG
+GET | /api/v1/me/recommendations  hoặc featured
+TG (chủ
+GET | /api/v1/content-status/ | Truyện tương tự (F19), | truyện),
+POST | {type}/{id} | cache s-maxage=3600 | QT
+TG (chủ
+/api/v1/novels/{id}/view | Gợi ý cho bạn (F19), | truyện)
+private, max- | TG (chủ
+POST /api/v1/novels | age=600 | truyện)
+PATCH /api/v1/novels/{id} | TG (chủ
+Giải thích trạng thái | truyện),
+POST /api/v1/novels/{id}/submit | truyện, chương, bình luận  QT
+(F20)
+PUT | /api/v1/novels/{id}/hidden
+Ghi một lượt xem (1 lần
+DELET /api/v1/novels/{id} | mỗi người xem mỗi truyện
+E | mỗi ngày)
+
+Tạo truyện (cần cam kết
+quyền đăng tải)
+
+Sửa truyện; với truyện đã
+công khai tạo bản sửa chờ
+duyệt
+
+Gửi duyệt truyện
+
+Tạm ẩn hoặc hiện lại
+
+Xóa mềm truyện
+
+Phương  Đường dẫn | Mô tả | Quyền | Giới hạn
+thức | /api/v1/novels/{id}/cover | Tải ảnh bìa (multipart) | TG (chủ | 2 MB
+POST | truyện) | 2.000
+POST | /api/v1/novels/{id}/ | Tạo một hoặc nhiều | TG (chủ | chương/ngày
+POST | chapters | chương nháp (tối đa 200) | truyện) | 5 MB
+/api/v1/novels/{id}/ | Tách tệp .txt lớn thành | TG (chủ | 5 lượt gửi/giờ
+POST | chapters/import | chương, trả bản xem trước  truyện)
+PUT | (không lưu) | 20/giờ
+PATCH | /api/v1/novels/{id}/ | Gửi duyệt nhiều chương | TG (chủ | 5/ngày/email
+chapters/submit | truyện)
+DELET | /api/v1/novels/{id}/ | Sắp xếp lại toàn bộ | TG (chủ
+E | chapters/order | chương | truyện)
+POST | /api/v1/chapters/{id} | Sửa chương (đang chờ | TG (chủ
+duyệt trả 409; đã công | truyện),
+GET | /api/v1/chapters/{id} | khai tạo bản sửa) | QT
+Xóa mềm chương | TG (chủ
+GET | /api/v1/studio/withdraw | truyện),
+GET | Rút lại truyện, chương | QT
+POST | /api/v1/studio/novels | hoặc bản sửa đang chờ | TG (chủ
+PUT, | duyệt | truyện)
+DELET | /api/v1/studio/novels/ | Truyện của tôi theo trạng
+E | {id}/chapters?status= | thái, kèm bản sửa đang | TG
+GET | /api/v1/studio/novels/ | chờ
+POST | {id}/stats?from=&to= | Chương mọi trạng thái của  TG (chủ
+/api/v1/moderation/ | truyện | truyện)
+GET | {queueId}/appeal | Lượt xem theo ngày | TG (chủ
+/api/v1/novels/{id}/rating | truyện)
+Kháng nghị quyết định từ | Chủ nội
+/api/v1/novels/{slug}/ | chối (một lần) | dung
+ratings | Chấm sao, nhận xét; xóa | TV
+/api/v1/takedown-requests | đánh giá
+
+/api/v1/announcements | Danh sách đánh giá | C
+
+Yêu cầu gỡ nội dung vi | C
+
+phạm bản quyền
+
+(Turnstile)
+
+Thông báo hệ thống đang C
+hiệu lực
+
+7.2.2. Dịch AI và thuật ngữ | Mô tả | Quyền | Giới hạn
+TV; force: TG | 10/phút; hạn mức ký
+Phươn | Dịch hoặc dịch tiếp | (chủ truyện), KD | tự theo vai trò; dịch
+g thức Đường dẫn | chương, trả kết quả | lại 50/ngày
+dạng stream | C (nếu chương công
+POST /api/v1/chapters/ | NDJSON; | khai) | 20/giờ
+{id}/translations  force=true để | TV
+dịch lại
+GET | /api/v1/
+POST | translations/{id} | Lấy bản dịch hoặc
+trạng thái đang dịch
+/api/v1/
+translations/{id}/ | Báo lỗi một đoạn
+dịch
+
+Phươn | Đường dẫn | Mô tả | Quyền | Giới hạn
+g thức
+feedback | Danh sách báo lỗi | TG (chủ truyện), KD
+GET | dịch của truyện
+/api/v1/studio/
+PATC | novels/{id}/ | Sửa tay một đoạn | TG (chủ truyện), KD
+H | translation-feedback  dịch
+
+PATC | /api/v1/ | Đóng hoặc bác bỏ | TG (chủ truyện), KD
+H | translations/{id}/ | báo lỗi
+GET | paragraphs/{index} | C (đã duyệt), TG, | 20/giờ
+Danh sách thuật ngữ  KD (tất cả)
+POST | /api/v1/translation-
+feedback/{id} | Thêm (chủ truyện, | TV
+KD: duyệt luôn)
+/api/v1/glossaries/ | hoặc đề xuất (thành
+{id}/terms?status= | viên, chỉ bảng cấp
+truyện)
+/api/v1/glossaries/
+{id}/terms | Duyệt hoặc từ chối
+đề xuất
+POST | /api/v1/terms/{id}/ | TG (chủ truyện), KD
+decision | Xóa thuật ngữ hoặc
+DELE | /api/v1/terms/{id} | đề xuất của mình | TG (chủ truyện), | 1.000 dòng/lần
+TE | KD, người đề xuất
+POST | /api/v1/glossaries/ | Nhập thuật ngữ từ
+{id}/import | CSV | TG (chủ truyện), KD
+
+7.2.3. Cá nhân: hồ sơ, cài đặt, lịch sử, yêu thích, dấu trang, thông báo
+
+Phương  Đường dẫn | Mô tả | Quyền
+thức | TV
+
+GET, | /api/v1/me/profile | Xem, sửa hồ sơ (gồm tùy chọn | TV
+PATCH | công khai danh sách yêu thích)
+TV
+PUT | /api/v1/me/username | Đổi tên đăng nhập (30 ngày một | TV
+lần)
+TV
+POST | /api/v1/me/avatar | Tải ảnh đại diện | TV
+
+GET, PUT /api/v1/me/settings | Xem, lưu cài đặt (giao diện đọc, | TV
+giọng đọc, thông báo)
+TV
+GET | /api/v1/me/history | Lịch sử đọc
+TV
+POST | /api/v1/me/progress/{novelId} | Ghi tiến độ đọc (tương thích | TV
+sendBeacon)
+TV
+POST | /api/v1/me/history/sync | Đồng bộ lịch sử từ trình duyệt khi  TV
+đăng nhập
+TV
+DELETE /api/v1/me/history/{novelId} | Xóa một mục lịch sử (all để xóa | TV
+hết)
+TV
+GET | /api/v1/me/favorites | Danh sách yêu thích
+
+PUT | /api/v1/me/favorites/{novelId} | Thêm yêu thích, đổi công tắc
+
+thông báo
+
+DELETE /api/v1/me/favorites/{novelId} | Bỏ yêu thích
+
+GET | /api/v1/me/bookmarks | Danh sách dấu trang (lọc theo
+truyện)
+
+POST | /api/v1/me/bookmarks | Thêm dấu trang
+
+PATCH,  /api/v1/me/bookmarks/{id} | Sửa ghi chú, xóa dấu trang
+DELETE
+
+GET | /api/v1/me/notifications | Danh sách thông báo
+
+Phương | Đường dẫn | Mô tả | Quyền
+thức | /api/v1/me/notifications/unread- | Số thông báo chưa đọc | TV
+GET | count
+/api/v1/me/notifications/read | Đánh dấu đã đọc (danh sách mã TV
+POST | hoặc tất cả)
+/api/v1/me/author-request
+POST | /api/v1/me/export | Yêu cầu trở thành tác giả | TV
+GET | /api/v1/me?novels=
+DELETE | Tải dữ liệu cá nhân | TV
+
+Xóa tài khoản (yêu cầu đăng nhập TV
+
+lại gần đây). Tác giả chọn
+novels=transfer (chuyển
+giao) hoặc novels=remove (gỡ
+
+truyện); máy chủ xóa tệp Storage
+
+rồi xóa người dùng bằng API quản
+
+trị của Supabase Auth
+
+7.2.4. Bình luận, biểu cảm, nhãn dán, báo cáo
+
+Phương
+
+thức | Đường dẫn | Mô tả | Quyền | Giới hạn
+C
+GET | /api/v1/comments? | Danh sách bình luận gốc | 5/phút,
+C | 100/ngày
+novelId=&chapterId=&sort | 30/phút
+TV
+=&cursor= | 10/giờ
+TV (chủ bình luận)
+GET | /api/v1/comments/{id}/ | Danh sách trả lời | TV (chủ bình luận),
+POST | replies | TG (chủ truyện),
+Tạo bình luận hoặc trả | KD
+/api/v1/comments | lời | TV
+Sửa (trong 15 phút)
+PATCH /api/v1/comments/{id} | TV
+
+DELET /api/v1/comments/{id} | Xóa (chưa có trả lời thì  C
+E | xóa hẳn) | TV
+
+PUT | /api/v1/comments/{id}/ | Thả hoặc đổi biểu cảm
+(chỉ bình luận đang hiển
+reaction | thị)
+Bỏ biểu cảm
+DELET | /api/v1/comments/{id}/
+E | reaction | Bộ nhãn dán
+GET | /api/v1/stickers | Báo cáo vi phạm
+
+POST | /api/v1/reports
+
+7.2.5. Kiểm duyệt và quản trị
+Mọi endpoint trong bảng yêu cầu phiên aal2.
+
+Phương thức  Đường dẫn | Mô tả | Quyền
+GET | /api/v1/mod/queue?type=&source= | KD
+Hàng chờ kiểm duyệt (kèm
+POST | /api/v1/mod/queue/{id}/decision | contentHash của từng mục) | KD
+
+GET | /api/v1/mod/reports | Duyệt hoặc từ chối kèm lý do; | KD
+PUT | /api/v1/mod/comments/{id}/ | body gồm contentHash lúc | KD
+visibility | mở
+GET | /api/v1/mod/users/{id} | KD
+POST | /api/v1/mod/users/{id}/warn | Danh sách báo cáo | KD
+
+Ẩn hoặc hiện lại bình luận kèm
+lý do
+
+Hồ sơ vi phạm của người dùng
+
+Cảnh cáo
+
+Phương thức  Đường dẫn | Mô tả | Quyền
+POST | /api/v1/mod/users/{id}/mute | KD
+Hạn chế bình luận, nhận xét có
+POST | /api/v1/mod/users/{id}/ban | thời hạn (KD tối đa 30 ngày) | KD, QT
+
+POST | /api/v1/mod/users/{id}/unban | Khóa tài khoản (KD tối đa 7 | KD, QT
+GET | ngày, không khóa KD/QT) | KD
+POST | /api/v1/mod/takedown-requests | KD
+Mở khóa
+/api/v1/mod/takedown-requests/ | KD
+{id}/decision | Yêu cầu gỡ nội dung
+
+GET, POST, | /api/v1/mod/glossaries/... | Gỡ truyện hoặc bác bỏ; nhận
+PATCH, | novelId khi người gửi chưa
+DELETE | /api/v1/admin/users | chọn truyện
+GET | /api/v1/admin/users/{id}/roles
+PUT | /api/v1/admin/author-requests?  Thuật ngữ theo thể loại và dùng
+GET | status=pending | chung
+/api/v1/admin/author-requests/
+POST | {id}/decision | Tìm người dùng | QT
+/api/v1/admin/config
+GET, PUT | Đổi vai trò | QT
+
+Danh sách yêu cầu tác giả | QT
+
+Duyệt hoặc từ chối kèm lý do QT
+
+Cấu hình AI, hạn mức, trần | QT
+
+ngày, tính năng, bảo trì
+
+POST, | /api/v1/admin/genres, | Quản lý thể loại, nhãn dán, từ QT
+PATCH, | /api/v1/admin/stickers, | cấm
+DELETE | /api/v1/admin/banned-terms
+POST, PATCH | Thông báo hệ thống | QT
+PUT | /api/v1/admin/announcements
+Ghim truyện nổi bật tới một | QT
+GET | /api/v1/admin/novels/{id}/
+featured | ngày
+
+/api/v1/admin/stats | Thống kê | QT
+
+7.3. Chi tiết một số endpoint
+
+7.3.1. Tìm kiếm truyện
+
+GET /api/v1/novels?q=than%20dao&genres=tien-hiep,huyen-
+huyen&status=ongoing&lang=zh&sort=updated&limit=20
+
+{
+"items": [
+{
+"id": "6f1c...",
+"slug": "than-dao-dan-ton",
+"title": "Thần Đạo Đan Tôn",
+"titleOriginal": "神道丹尊",
+"coverUrl": "https://<project>.supabase.co/storage/v1/object/public/covers/...",
+"genres": ["tien-hiep"],
+"status": "ongoing",
+"sourceLang": "zh",
+"chapterCount": 1250,
+"favoriteCount": 3400,
+"ratingAvg": 4.6,
+"isMature": false,
+"hasVietnamese": true,
+"updatedAt": "2026-12-05T10:20:00Z"
+}
+],
+"nextCursor": "eyJ1IjoiMjAyNi0xMi0wNVQxMDoyMDowMFoiLCJpIjoiNmYxYyJ9"
+
+}
+
+7.3.2. Dịch chương (streaming)
+
+POST /api/v1/chapters/{id}/translations với body { "translationId": null, "force":
+false }. Lần gọi tiếp theo của cùng chương gửi translationId đã nhận. Phản hồi có kiểu
+application/x-ndjson, mỗi dòng là một sự kiện:
+
+{"type":"meta","translationId":"9a2e...","status":"started","totalParagraphs":42,"nextIndex":0,"stale":f
+alse}
+{"type":"title","text":"Chương 1: Thức tỉnh"}
+{"type":"paragraph","index":0,"text":"Lâm Động mở mắt..."}
+{"type":"paragraph","index":1,"text":"..."}
+{"type":"replace","index":1,"text":"..."}
+{"type":"partial","translationId":"9a2e...","nextIndex":17}
+
+Sự kiện | Ý nghĩa
+
+meta | status là cached (đã có bản chính; kèm toàn bộ đoạn và cờ stale),
+started, resumed (tiếp quản hoặc dịch tiếp, có nextIndex) hoặc
+busy (người khác đang dịch; kèm retryAfter và các đoạn đã có)
+
+paragraph  Một đoạn đã dịch; index là chỉ số đoạn bản gốc
+
+replace | Đoạn phải dịch lại ở nhà cung cấp dự phòng
+
+partial | Hết thời gian của một lần gọi nhưng còn đoạn; trình duyệt gọi tiếp với
+translationId, không bị trừ hạn mức lại
+
+done | Đủ đoạn, bản dịch đã là bản chính
+
+error | Ví dụ
+{"type":"error","code":"AI_UNAVAILABLE","retryable
+":true}; các đoạn đã có vẫn được giữ
+
+7.3.3. Tạo bình luận
+
+POST /api/v1/comments với header Idempotency-Key: 2f6c...
+
+{
+"novelId": "6f1c...",
+"chapterId": "a81b...",
+
+������ "parentId": null,
+
+"body": "Chương này hay quá ",
+"gif": { "provider": "giphy", "id": "3o7abKhOpu0NwenH3O", "url": "https://media.giphy.com/...",
+"width": 200, "height": 150 },
+"stickerId": null,
+"isSpoiler": false
+}
+
+Chỉ một trong gif và stickerId được có giá trị. Phản hồi 201 trả về bình luận đầy đủ kèm
+moderationStatus (approved, hoặc pending khi có từ nghi ngờ). Từ cấm trả 422 mã
+CONTENT_BLOCKED; chương không thuộc truyện, trả lời khác đích trả 400; đang bị hạn chế bình
+luận trả 403.
+
+7.3.4. Ghi tiến độ đọc
+
+POST /api/v1/me/progress/{novelId} với body { "chapterId": "a81b...", "paragraphIndex":
+42, "percent": 0.37, "clientTs": "2026-12-06T08:15:30Z" }. Trả 204. Endpoint dùng phương
+thức POST vì navigator.sendBeacon chỉ gửi được POST; body gửi dạng text/plain chứa JSON
+để tránh preflight. Máy chủ kẹp clientTs không vượt quá giờ máy chủ cộng 1 phút, rồi chỉ ghi
+nếu mới hơn client_ts đang lưu, nên các yêu cầu đến không đúng thứ tự không ghi đè dữ liệu
+mới và thiết bị lệch đồng hồ không khóa được bản ghi.
+
+7.3.5. Trường hợp đang có người dịch cùng chương
+
+Nếu chương đang ở processing và khóa còn hạn, API trả 202 với sự kiện meta có status:
+"busy", retryAfter (giây) và các đoạn đã dịch. Trình duyệt hiển thị các đoạn đã có, gọi GET
+/api/v1/translations/{translationId} sau retryAfter giây (tối đa 5 phút). Nếu khóa đã hết
+
+hạn (người dịch trước đã rời đi), lần gọi kế tiếp nhận status: "resumed" và tự dịch tiếp phần còn
+thiếu, không bị trừ hạn mức.
+
+7.4. Hàm RPC của Supabase
+
+Có hai nhóm hàm trong Postgres:
+
+Nhóm | Ví dụ | Ai gọi | Bảo mật
+Hàm đọc công khai | Tầng nghiệp vụ, Server  SECURITY
+public.search_novels(... | Components | INVOKER: RLS áp
+Hàm ghi dữ liệu và  ) (tìm, lọc, sắp xếp, phân trang con | dụng như truy vấn
+hàm nội bộ cho máy  trỏ, điểm liên quan); | Route Handler bằng | thường
+chủ | public.get_chapter_with_ | secret key, truyền
+nav(slug, number) (chương, | p_actor | SECURITY
+bản dịch chính, chương trước và | DEFINER,
+sau trong một lượt); | search_path =
+public.get_similar_novel | '', chỉ
+s(novel, limit); | service_role có
+public.recommend_for_me( | EXECUTE
+limit) (chỉ authenticated)
+
+58 hàm trong schema api, ví dụ
+api.create_comment,
+api.start_translation,
+api.decide_moderation,
+api.ai_reserve_capacity
+
+Danh sách đầy đủ hàm api kèm tham số, quyền và chức năng ở mục 8.7; mã nguồn ở Phụ lục B.
+

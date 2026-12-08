@@ -39,3 +39,17 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# secrets (không bao giờ commit)
+docs/key.txt
+*.key
+
+# agent runtime
+.agent-runs/
+.claude/settings.local.json
+supabase/.temp/
+supabase/.branches/
+
+# test output
+/playwright-report/
+/test-results/

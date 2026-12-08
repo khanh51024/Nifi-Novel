@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "20000",
+    "MAX_MCP_OUTPUT_TOKENS": "12000",
+    "NEXT_TELEMETRY_DISABLED": "1"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(pnpm lint*)",
+      "Bash(pnpm typecheck*)",
+      "Bash(pnpm test*)",
+      "Bash(pnpm build*)",
+      "Bash(pnpm exec vitest*)",
+      "Bash(pnpm exec playwright test*)",
+      "Bash(pnpm exec eslint*)",
+      "Bash(pnpm exec tsc*)",
+      "Bash(pnpm list*)",
+      "Bash(pnpm why*)",
+      "Bash(pnpm audit*)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git branch)",
+      "Bash(git branch --list*)",
+      "Bash(git worktree list*)",
+      "Bash(git rev-parse*)",
+      "Bash(bash scripts/codex-task.sh*)",
+      "Bash(bash scripts/extract-design.sh*)",
+      "Bash(supabase status*)",
+      "Bash(supabase test db*)",
+      "Bash(supabase migration list*)",
+      "Bash(codex --version)",
+      "Read(./docs/**)",
+      "Read(./src/**)",
+      "Read(./supabase/**)",
+      "Read(./tests/**)",
+      "Read(./node_modules/next/dist/docs/**)"
+    ],
+    "ask": [
+      "Bash(git push*)",
+      "Bash(git merge*)",
+      "Bash(git rebase*)",
+      "Bash(pnpm add*)",
+      "Bash(pnpm install*)",
+      "Bash(pnpm remove*)",
+      "Bash(pnpm dlx*)",
+      "Bash(npx *)",
+      "Bash(supabase db reset*)",
+      "Bash(supabase start*)",
+      "Bash(supabase stop*)",
+      "Bash(codex exec*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.*.local)",
+      "Read(./.env.production)",
+      "Read(./.env.development)",
+      "Read(./docs/key.txt)",
+      "Read(**/*.pem)",
+      "Edit(./.env)",
+      "Edit(./.env.local)",
+      "Edit(./docs/key.txt)",
+      "Read(./node_modules/.pnpm/**)",
+      "Read(./.next/**)",
+      "Read(./pnpm-lock.yaml)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean -f*)",
+      "Bash(supabase db push*)",
+      "Bash(supabase link*)",
+      "Bash(vercel*)",
+      "Bash(pnpm publish*)",
+      "Bash(npm publish*)"
+    ]
+  },
+  "enableAllProjectMcpServers": false,
+  "enabledMcpjsonServers": ["next-devtools"],
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-status.mjs\"", "timeout": 10 }]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep",
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.mjs\"", "timeout": 10 }]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/lint-file.mjs\"", "timeout": 90 }]
+      }
+    ]
+  }
+}

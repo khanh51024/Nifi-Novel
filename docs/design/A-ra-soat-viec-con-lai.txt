@@ -1,0 +1,851 @@
+• Thẻ truyện, nút hành động được dựng từ kết quả công cụ, không từ văn bản model; liên
+kết chỉ nhận đường dẫn nội bộ theo danh sách cho phép (/truyen/{slug}, /studio/...,
+/tro-giup/...).
+
+• Bộ định tuyến luật (từ khóa như “vì sao”, “bị ẩn”, “từ chối”, “giống”, “tương tự”) xử lý
+các câu hỏi phổ biến mà không gọi AI; AI chỉ dùng khi luật không khớp.
+
+13.3.4. Bảo mật theo OWASP Top 10 cho ứng dụng LLM
+
+Mã | Rủi ro trong chatbot | Biện pháp
+
+LLM01 | Chèn chỉ dẫn trực tiếp (người hỏi) và  Kết quả công cụ đặt trong khối phân tách, khai báo là dữ
+gián tiếp (tên, mô tả truyện do người  liệu; system prompt cố định ở máy chủ. Lớp phòng thủ
+khác viết, nằm trong kết quả công cụ)  chính là kiến trúc: công cụ chỉ đọc và chỉ thấy những gì
+người hỏi vốn được thấy, nên bị chèn chỉ dẫn cũng không
+lộ dữ liệu hay gây thao tác. Bộ kiểm thử có các mô tả
+truyện chứa câu chèn chỉ dẫn
+
+LLM02 | Lộ thông tin nhạy cảm | Không đưa email, vai trò, dữ liệu kiểm duyệt nội bộ (mã
+
+người duyệt, điểm AI, người báo cáo) vào ngữ cảnh;
+explain_content_status đã lọc ở SQL (kiểm thử
+
+W8)
+
+LLM05 | Xử lý đầu ra sai | Hiển thị văn bản thuần với Markdown giới hạn đã làm
+sạch; không HTML; liên kết theo danh sách cho phép
+
+LLM06 | Trao quyền quá mức | Không có công cụ ghi; tối đa 3 bước gọi công cụ mỗi câu
+hỏi (stopWhen của AI SDK)
+
+LLM07 | Lộ system prompt | Prompt không chứa bí mật hay luật phân quyền; phân
+quyền nằm ở RLS và hàm SQL
+
+LLM08 | Điểm yếu vector, embedding | Không dùng vector ở phiên bản đầu; tìm trợ giúp bằng
+full-text. Nếu thêm pgvector thì bảng vector phải có RLS
+theo hướng dẫn “RAG with Permissions” của Supabase
+
+LLM09 | Thông tin sai lệch | Câu trả lời về truyện chỉ dựa trên kết quả công cụ; không
+có kết quả thì nói không tìm thấy; ghi rõ “Trợ lý AI có
+thể nhầm”
+
+LLM10 | Tiêu thụ không giới hạn | Thành viên 20 câu hỏi mỗi ngày, khách chỉ dùng trợ giúp
+không AI; câu hỏi tối đa 500 ký tự, giữ 6 lượt gần nhất,
+đầu ra tối đa 600 token, model nhỏ, mức suy luận thấp
+nhất; dùng api.ai_reserve_capacity với phần
+hạn mức riêng (ví dụ 10% ngân sách ngày); hết hạn mức
+thì chuyển về tìm kiếm thường
+
+Dữ liệu: không lưu nội dung hội thoại mặc định (chỉ lưu số lượt, token vào ai_usage với tính
+năng mới assistant); nếu sau này lưu để cải thiện chất lượng thì phải có thông báo và tùy chọn
+tắt trong cài đặt.
+
+13.3.5. Phần cần làm khi triển khai chatbot
+
+Hạng mục | Nội dung
+
+Cơ sở dữ liệu  Bảng help_articles (đọc công khai, có search_vector); thêm giá trị assistant
+
+vào enum ai_feature; khóa cấu hình rate.assistant_per_day,
+ai.assistant_reserve_pct
+
+Máy chủ | Route Handler streaming /api/v1/assistant; module định tuyến luật; định nghĩa 5
+công cụ bằng AI SDK với schema Zod
+
+Giao diện | AssistantWidget dùng các component ở 6.7 (Sheet trên điện thoại, NovelCard,
+ModerationNotice, InlineAlert cho cảnh báo “Trợ lý AI có thể nhầm”)
+
+Kiểm thử | Bộ câu hỏi mẫu cho từng nhóm; bộ câu chèn chỉ dẫn (trực tiếp và qua mô tả truyện); kiểm
+tra người khác không xem được trạng thái nội dung của mình; kiểm tra giới hạn lượt
+
+Phụ lục A. Kết quả xử lý các mục rà soát
+
+Phụ lục này liệt kê kết quả xử lý các lượt rà soát. Mục A.1, A.2 là hai báo cáo rà soát bản 3 (rà
+soát chức năng và logic; rà soát cơ sở dữ liệu), cách xử lý ở bản 4 (cập nhật trạng thái ở bản 5) và
+vị trí sửa. Mục A.3 là lượt rà soát độc lập bản 4, sửa ở bản 5. Trạng thái: Đã sửa (đã thiết kế và,
+với phần CSDL, đã kiểm thử); Một phần (đã sửa phần chính, còn phần nêu ở cột Cách xử lý);
+Chưa sửa (có lý do).
+
+Tổng hợp: rà soát chức năng có 64 mục (12 Cao, 21 lỗi logic TB, 19 chức năng thiếu, 12 làm rõ):
+đến bản 5 có 60 đã sửa, 2 sửa một phần (L10, T4), 2 chưa sửa (M8 ngoài phạm vi, T10 chấp nhận
+rủi ro). Rà soát CSDL có 7 lỗi tái hiện bằng kiểm thử, 15 nhóm vấn đề và 11 bảng/cột còn thiếu:
+đến bản 5 tất cả đã sửa (4.12, 4.13 hoàn tất ở bản 5). Rà soát bản 4 có 23 mục, tất cả đã sửa ở bản
+5 (mục A.3).
+
+A.1. Rà soát chức năng và logic
+
+M Mứ | Cách xử lý ở bản 4 | Vị trí | Trạng thái
+ã c Vấn đề | 2.3.14, 3.6, 8.4, | Đã sửa
+api.update_novel,
+C1 Cao Sửa truyện, | Bản sửa chờ duyệt | api.update_chapter  Đã sửa
+chương đã duyệt | (novel_revisions, | Đã sửa
+làm ẩn cả truyện  chapter_revisions), | 2.3.14, UC23,
+api.decide_moderat  Đã sửa
+bản công khai giữ nguyên; | ion | Đã sửa
+2.3.6, 4.2 | Đã sửa
+trạng thái tiến độ, thể loại
+2.3.6, UC08, 7.2.2  Đã sửa
+đổi trực tiếp | Đã sửa
+3.7.4,
+C2 Cao Sửa nội dung khi | Đang chờ thì trả 409, phải | private.promote_tr
+đang chờ duyệt | rút lại; hàng chờ lưu mã | anslation
+băm nội dung, quyết định | 2.3.6, 7.3.2, 8.10
+phải gửi đúng mã băm
+UC08, 4.2,
+C3 Cao Bản dịch không bị chapters.content_h | api.start_translat
+ion
+vô hiệu khi | ash,
+1.3, 4.2, 9.5
+chương gốc đổi chapter_translatio
+
+ns.source_hash; khác
+
+nhau thì hiện nhãn “Bản
+
+dịch của phiên bản cũ” và
+
+cho dịch lại
+
+C4 Cao Mâu thuẫn dịch lại Luôn trả bản chính cùng nội
+khi thuật ngữ đổi dung gốc, kèm cờ stale;
+thêm force=true cho
+
+chủ truyện, KD
+
+C5 Cao  Sơ đồ trạng thái | Dịch lại tạo bản ghi mới;
+
+bản dịch mâu | thêm trạng thái
+superseded; đổi bản
+thuẫn với
+is_canonical | chính trong một giao dịch
+
+C6 Cao Khóa dịch kẹt | lease_until gia hạn sau
+vĩnh viễn
+mỗi khối; quá hạn thì tiếp
+
+quản; pg_cron chuyển
+failed; sự kiện
+partial với
+nextIndex
+
+C7 Cao Thứ tự kiểm tra | Thứ tự: bản dịch hợp lệ,
+sai, trừ hạn mức  giành khóa, tần suất và hạn
+oan | mức cùng giao dịch; hoàn
+hạn mức khi lỗi toàn bộ;
+tiếp quản không trừ thêm
+
+C8 Cao Đoạn dịch không Đánh số [[n]], hậu kiểm
+
+M Mứ | Vấn đề | Cách xử lý ở bản 4 | Vị trí | Trạng thái
+ãc | khớp đoạn gốc | Đã sửa
+số đoạn; paragraphs | 2.3.3 đến 2.3.5,
+C9 Cao  Truyện tiếng Việt | khóa theo chỉ số đoạn gốc | api.start_translat | Đã sửa
+bị xử lý như | ion
+C1 Cao  truyện cần dịch | Ẩn nút dịch, nhãn, song | 2.3.8, UC07, 5.2 | Đã sửa
+0 | ngữ; bộ lọc “đọc được bằng
+C1 Cao  Giọng tiếng Việt | tiếng Việt”; hàm dịch từ | 2.3.1, 8.1, | Đã sửa
+1 | đọc bản gốc | chối truyện vi | private.assert_act
+C1 Cao | ive | Đã sửa
+2 | Tài khoản bị khóa | Chọn giọng theo lang của | 2.3.1, 7.1, 8.8
+L1 TB | vẫn thao tác được | khối; song ngữ chỉ đọc tiếng | Đã sửa
+Việt; tự chuyển chương chỉ | 2.3.14, 7.2.1,
+L2 TB | MFA chưa được | khi chương kế có bản dịch | api.submit_novel | Đã sửa
+cưỡng chế | Đã sửa
+L3 TB | profiles.banned_un | 2.3.15, 3.7.1, UC21  Đã sửa
+L4 TB | Thiếu luồng gửi | til kiểm tra trong mọi
+L5 TB | duyệt truyện | hàm ghi; trigger đồng bộ từ | 2.3.15, api.appeal | Đã sửa
+Auth | Đã sửa
+L6 TB | Bỏ sót nhánh | 2.3.15
+L7 TB | “điểm thấp nhưng | Kiểm tra aal2 ở proxy, | Đã sửa
+chưa đủ tin cậy” | API, và RLS | 2.3.15, | Đã sửa
+L8 TB | (private.is_staff_s | private.tg_report_ | Một phần (chọn
+L9 TB | Tự động từ chối | ession) | after | phương án đơn
+L1 TB | không có kháng | 2.3.12, 3.7.2 | giản)
+0 | nghị | POST | Đã sửa
+L1 TB | AI chỉ đọc 3 mẫu | /novels/{id}/submi
+cố định | t; duyệt chương yêu cầu
+truyện đã duyệt
+3 báo cáo ẩn cả
+truyện | Chỉ tự duyệt khi
+trust_level >= 2;
+Thông báo trả lời | định nghĩa độ tin cậy; sửa
+có trước khi AI | UC21
+kiểm duyệt
+Thông báo | Kháng nghị một lần cho
+chương mới bắn | mỗi quyết định, hàng chờ
+lại, tạo hàng loạt  ưu tiên
+đồng bộ
+Mâu thuẫn quyền | Lần đầu chọn mẫu ngẫu
+khóa tài khoản | nhiên; bản sửa đọc phần
+thay đổi
+Báo lỗi dịch
+không có người | Trọng số theo độ tin cậy, tài
+xử lý | khoản mới trọng số 0;
+Chưa có luồng | truyện, chương chỉ vào
+bản dịch do người | hàng chờ
+dịch
+Thông báo không chứa nội
+Tên, mô tả, tên | dung; bị ẩn thì gỡ thông báo
+
+Chỉ khi công khai lần đầu; | 2.3.13, 8.10
+pg_cron theo lô, gộp theo
+truyện
+
+KD khóa tối đa 7 ngày, | 2.1, 7.2.5,
+không khóa KD/QT; thêm | api.ban_user
+mở khóa | 2.3.6, 6.2, 7.2.2
+
+UI-24, sửa tay đoạn dịch, | 1.1, 2.3.14
+đóng báo lỗi, API tương
+ứng | 2.3.14, 4.2
+
+Chọn phương án (a): dịch
+giả đăng truyện vi kèm
+origin_lang, tác giả
+gốc; luồng (b) để sau
+
+Tên, mô tả tiếng Việt bắt
+
+M Mứ | Cách xử lý ở bản 4 | Vị trí | Trạng thái
+ã c Vấn đề | Đã sửa
+
+1 | chương không | buộc; tên chương dịch cùng | Đã sửa
+Đã sửa
+được dịch | nội dung | Đã sửa
+Đã sửa
+L1 TB  Mục lục 100 | Khoảng số chương ? | 2.3.4, 7.1 | Đã sửa
+2 | chương/trang | from=&to= | Đã sửa
+không làm được | Đã sửa
+với con trỏ | Đã sửa
+Đã sửa
+L1 TB  clientTs quyết | Kẹp <= now() + 1 | 2.3.9, 7.3.4,
+3 | định bản ghi | phút, cột client_ts | api.save_progress  Đã sửa
+
+riêng | Đã sửa
+
+L1 TB Bình luận bị cache Không cache bình luận, | 7.1, 10.1 | Đã sửa
+Đã sửa
+4 | CDN | đánh giá ở CDN | Đã sửa
+Đã sửa
+L1 TB Trạng thái kiểm | Thêm rút lại, gửi lại, kháng 3.6 | Đã sửa
+nghị; “ẩn” = rejected;
+5 | duyệt thiếu cạnh | deleted_at độc lập
+
+L1 TB Không có trần | Hạn mức theo ký tự; | 2.3.6, 9.7
+ai.daily_budget_ch
+6 | toàn hệ thống | ars; giờ Việt Nam
+
+L1 TB  Kiểm duyệt và | 20% ngân sách dành cho | 4.1, 11.3
+7 | dịch dùng chung | kiểm duyệt; theo dõi hàng
+hạn mức | chờ thủ công
+
+L1 TB Lộ trình sai thứ tự Dữ liệu mẫu ở giai đoạn 1; 13
+
+8 | hàng chờ tối thiểu ở giai
+
+đoạn 4
+
+L1 TB Người bình luận | Thông báo | 2.3.12, 2.3.13
+comment_hidden kèm
+9 | không biết bị ẩn
+lý do, yêu cầu xem lại
+
+L2 TB  Chưa kiểm tra | Kiểm tra trong | 2.3.12, 7.3.3
+0 | quan hệ khi tạo | api.create_comment
+bình luận
+và trigger
+
+L2 TB  Sắp xếp chương vi  Ràng buộc deferrable, | 2.3.14, 8.4
+1 | phạm unique | api.reorder_chapte
+rs; bỏ
+chapter_number lưu
+
+trùng; chương phụ dùng
+label
+
+M TB Pháp lý, gỡ bản | F18, | 2.3.18
+takedown_requests,
+1 | quyền
+cam kết quyền đăng, UI-26
+
+đến UI-28
+
+M TB Nội dung 18+ | is_mature, | 2.3.18, 8.8
+2 | show_mature có xác
+
+nhận tuổi; RLS ẩn với
+
+khách
+
+M TB SEO | Mục 6.6 | 6.6
+
+M TB Slug, đường dẫn | chuong-{number}, lịch 2.3.4, 7.1
+sử slug, 301, 410
+4 | chương
+
+M TB Studio thiếu danh API /studio/..., xem 2.3.5, 7.2.1
+
+5 | sách, xem trước trước có nhãn
+
+M TB Duyệt yêu cầu tác API, thông báo kết quả | 2.3.16, 7.2.5
+
+6 | giả
+
+M TB Nhập nhiều | Tách tệp lớn, tạo 200 | 2.3.14
+chương mỗi lần, giới hạn
+7 | chương
+
+M Mứ | Cách xử lý ở bản 4 | Vị trí | Trạng thái
+ã c Vấn đề | Chưa sửa (ngoài
+phạm vi)
+theo lượt gửi | Đã sửa
+Đã sửa
+M Thấ Lên lịch đăng | Ghi ngoài phạm vi; cột | 1.1, 13 | Đã sửa (bản 5)
+8 p chương | published_at sẵn sàng
+Đã sửa
+cho mở rộng | Đã sửa
+Đã sửa
+M TB Đánh giá truyện | F17, novel_ratings | 2.3.17 | Đã sửa
+9 | Đã sửa
+
+M Thấ Bảng xếp hạng, | featured_until, | 2.3.17 | Đã sửa
+10 p nổi bật | views_7d, UI-31
+Đã sửa
+M TB Kiểm duyệt ảnh | Ảnh bìa đi cùng bản sửa, | 2.3.2, 2.3.15, 8.9  Đã sửa
+11 | hàng chờ; ảnh đại diện tài | Đã sửa
+khoản mới vào hàng chờ;
+báo cáo hồ sơ. Bản 5: ảnh | Đã sửa
+gửi kèm yêu cầu phân loại | Đã sửa
+AI đa phương thức (Gemini | Một phần (cần
+nhận ảnh) ở lớp 3; ảnh bìa | kiểm thử thiết bị)
+chưa duyệt ở bucket riêng | Đã sửa
+tư | Đã sửa
+Đã sửa
+M Thấ Lọc tên hiển thị, | Bộ lọc từ khóa trong | 2.3.2 | Đã sửa
+12 p giới thiệu
+api.update_profile
+
+M TB Thuật ngữ thể | UI-25, API | 2.3.7
+
+13 | loại, dùng chung /mod/glossaries
+
+M Thấ Thông báo bình | Loại novel_comment, | 2.3.13
+14 p luận cho tác giả | gộp theo truyện
+
+M Thấ Tạm ẩn, xóa | author_hidden, nhãn | 2.3.14
+15 p truyện | “Truyện đã gỡ”, giữ slug
+
+M TB | Xác thực lại trước  Secure email/password | 2.3.1, 6.4
+16 | thao tác nhạy cảm | change, đăng nhập lại khi
+xóa tài khoản
+
+M Thấ Lựa chọn khi xóa Chuyển giao hoặc gỡ | 2.3.2,
+17 p tài khoản tác giả
+api.prepare_accoun
+t_deletion
+
+M Thấ Thông báo hệ | announcements, UI-30 2.3.13
+18 p thống
+
+M Thấ Lịch sử vi phạm, | UI-29, api.warn_user, 2.3.15
+19 p cảnh cáo | api.mute_user
+
+T1 Thấ Hạn mức khi | Lấy giá trị lớn nhất | 2.1
+p nhiều vai trò
+(private.role_limit
+
+)
+
+T2 Thấ QT sửa truyện | Áp dụng ngay, ghi kiểm | 2.3.14
+p người khác | toán, báo chủ truyện
+
+T3 Thấ Phím tắt xung đột Theo chế độ đọc | 2.3.5
+
+p
+
+T4 Thấ Web Speech trên | Ghi rõ hạn chế, tiếp tục khi  2.3.8, 5.2
+p điện thoại | trang hiển thị lại, kiểm thử
+thiết bị thật
+
+T5 Thấ Bản failed một Cho xem phần đã dịch, nút 2.3.6
+
+p phần | “Dịch tiếp”
+
+T6 Thấ Gợi ý thuật ngữ | Tối đa 10 mỗi chương, tự | 2.3.7, job_cleanup
+p tràn hàng chờ | xóa sau 30 ngày
+
+T7 Thấ Hai luồng duyệt Chủ truyện duyệt là đủ | 2.3.7
+
+p thuật ngữ
+
+T8 Thấ Xem trước | Luồng 1b của UC05 | UC05
+
+M Mứ | Cách xử lý ở bản 4 | Vị trí | Trạng thái
+ã c Vấn đề
+?author= | 2.3.3 | Đã sửa
+p chương chưa | Chưa sửa (chấp
+duyệt | Đếm ở máy chủ 1 lần mỗi | 2.3.17, 10.3 | nhận rủi ro ở giai
+người xem mỗi ngày; chấp | đoạn đầu)
+T9 Thấ Tìm theo tác giả | nhận, chưa chống bot | 2.3.12, | Đã sửa
+p gốc | chuyên sâu | api.edit_comment  Đã sửa
+Lọc lại khi sửa | 2.3.1
+T1 Thấ Lượt xem dễ bị
+0 p thổi | Bổ sung vào F01
+
+T1 Thấ Sửa bình luận
+1 p không lọc lại
+T1 Thấ Thiếu quên mật
+2 p khẩu, đổi email
+
+A.2. Rà soát cơ sở dữ liệu
+
+Ưu | Cách xử lý ở bản 4 | Kiểm thử (8.12) | Trạng
+Mã tiên Vấn đề | Toàn bộ DDL chạy  thái
+Mục 8.4 đặc tả 39 bảng sinh từ | trên PG16 | Đã
+Đặc tả P0  Các bảng chưa có đặc | catalog; Phụ lục B có DDL đầy đủ | 7 | sửa
+bảng | tả chi tiết, chưa có | 2
+DDL đầy đủ | So p_units > v_limit trước | Đã
+khi ghi | 2 | sửa
+DB- P0 | Hạn mức lần đầu | Đã
+T1 | không so với giới hạn | Thu hồi mọi quyền ghi của | 4 | sửa
+authenticated; số liệu ở | 2, 10
+DB- P0 | Chủ truyện tự sửa cột | novel_stats | 10 | Đã
+T2 | đếm, trạng thái | 1 | sửa
+alter default | 6, 7
+DB- P0 | Hàm mới trong | privileges ... revoke | 2 | Đã
+T3 | private mặc định | execute; chỉ cấp 5 hàm dùng | 3, 16 | sửa
+trong RLS | Đã
+gọi được | 4, 13 | sửa
+Tính lại bằng count(*) khi | Đã
+DB- P1 | chapter_count sai | chèn, đổi trạng thái, xóa mềm, xóa  5 | sửa
+T4 | 6, 7 | Đã
+Chèn bình luận kèm | Không có quyền ghi; trigger ép cột | sửa
+DB- P0 | cột đếm giả | đếm về mặc định | Đã
+T5 | sửa
+Biểu cảm lên bình luận  Kiểm tra trong | Đã
+DB- P1 | bị ẩn | api.set_reaction | sửa
+T6 | Đã
+Username trùng làm | Sinh hậu tố ngẫu nhiên, thử lại 5 | sửa
+DB- P2 | hỏng đăng ký | lần
+T7 | Đã
+current_date theo | private.vn_today() cho | sửa
+Múi P2 | UTC | mọi hạn mức theo ngày
+giờ | Đã
+Ghi thẳng qua Data | Chọn phương án (a) cho mọi bảng: | sửa
+4.1  P0 | API | chỉ đọc, ghi qua api.* | Đã
+sửa
+4.2  P0 | Trigger dựa vào | app.actor_id qua
+auth.uid() hỏng | private.actor(); kiểm duyệt
+với secret key | AI gọi
+api.record_auto_moderat
+4.3  P1 Cột đếm làm truyện về | ion
+
+pending, đổi | Tách novel_stats; không còn
+trigger so cả dòng
+updated_at
+Bản sửa chờ duyệt
+4.4  P1 Sửa nội dung làm
+Dấu vân tay thuật ngữ,
+chương biến mất | source_hash,
+
+4.5  P1 Phiên bản thuật ngữ,
+
+source_hash, trừ
+
+Ưu | Cách xử lý ở bản 4 | Kiểm thử (8.12)  Trạng
+Mã tiên Vấn đề | thái
+
+hạn mức một lần, đếm  ai_quota_charges, đếm
+trùng, segments dư | count(distinct),
+promote_translation, dịch
+tiếp trên dòng failed, chỉ lưu
+paragraphs, ràng buộc truyện
+vi không có bảng thuật ngữ
+
+4.6  P1 Bình luận: FK nhãn | sticker_id FK, gif check | 10 | Đã
+
+dán, kích thước GIF, kích thước và miền; unique một | sửa
+
+gộp thông báo, cài đặt phần; kiểm tra notify; xóa cứng
+
+thông báo, xóa | khi không có trả lời
+
+4.7  P1 Thuật ngữ: unique theo Unique một phần theo phạm vi; | 9 | Đã
+
+phạm vi, trạng thái,  rejected, superseded; | sửa
+
+hoa thường, phiên bản lower(source_term); trigger
+
+khi xóa | bắt cả DELETE; tạo bảng thuật
+
+ngữ khi tạo truyện
+
+4.8  P2 Lạm dụng báo cáo; | Trọng số; profile trong | 11 | Đã
+
+báo cáo hồ sơ | target_type; dọn báo cáo khi | sửa
+
+xóa cứng; unique một mục chờ
+
+4.9  P1 clientTs, FK | Kẹp thời gian; FK ghép; | 13 | Đã
+
+chương thuộc truyện, pg_advisory_xact_lock; | sửa
+
+giới hạn dấu trang | chỉ truyện công khai
+
+đồng thời, yêu thích
+
+truyện nháp
+
+4.10 P0 FK chặn xóa tài khoản; on delete set null; ghi rõ 22, 24 | Đã
+
+tài khoản hệ thống; tệp tài khoản hệ thống; | sửa
+
+Storage; token còn hạn prepare_account_deletio
+
+n trả danh sách tệp;
+
+banned_until
+
+4.11 P0 Hàm | Schema api được mở, chỉ | 2, 25 | Đã
+
+service_role | service_role có EXECUTE; | sửa
+
+không gọi được qua bỏ hàm SECURITY DEFINER
+
+supabase-js | trong public; thêm
+
+get_chapter_with_nav
+
+4.12 P2 Đổi số chương hàng Ràng buộc deferrable, check 15, 40 | Đã
+
+loạt; cột quyển | number > 0; label cho | sửa
+
+chương phụ; bản 5 thêm | (bản
+
+chapters.volume | 5)
+
+4.13 P2  Đường dẫn Storage, | {novel_id}/{hash}.webp 26 (đường dẫn); | Đã
+liệt kê tệp
+có ràng buộc ở bảng và hàm; | Storage kiểm thử trên sửa
+
+không policy SELECT cho anon; dự án thật | (bản
+
+bản 5: ảnh chưa duyệt ở bucket | 5)
+
+riêng tư covers-draft, máy
+
+chủ chép sang covers sau khi
+
+duyệt
+
+4.14 P2 Index còn thiếu | Index cho mọi FK (kiểm tra bằng Truy vấn catalog | Đã
+
+truy vấn catalog), index “mới | sửa
+
+đăng”, số chương, unique một
+
+phần
+
+4.15 P2 is_staff chưa định Đã định nghĩa; trigger gồm tên | 3, 17 | Đã
+
+nghĩa, | khác, tác giả, tên gốc; trigger đặt | sửa
+
+search_vector | published_at; check <>
+
+thiếu trường, | 'draft'; policy công khai vai
+
+published_at, | trò tác giả; quyền theo cột; chỉ
+
+draft với bình luận, dùng app_config; policy cho
+
+huy hiệu, cột nhạy cảm mọi bảng
+
+của profiles, hai
+
+Ưu  Vấn đề | Cách xử lý ở bản 4 | Kiểm thử (8.12) | Trạng
+Mã tiên | 10, 23, 24 | thái
+nguồn hạn mức, RLS | Đã thêm đủ:
+Mục 6 P1 | thiếu bảng | idempotency_keys, | Đã
+banned_terms, | sửa
+Thiếu bảng: | content_hash,
+idempotency, từ cấm, | novel_daily_stats,
+băm nội dung, thống | ai_usage_daily,
+kê ngày, AI theo ngày, | chapter_revisions,
+bản sửa chương, thay | replaces_term_id,
+thế thuật ngữ, trạng | request_status, rejected
+thái yêu cầu tác giả, ẩn | cho bình luận, announcements,
+bình luận, thông báo | muted_until; thêm đánh giá
+hệ thống, hạn chế bình | truyện
+luận
+
+A.3. Rà soát độc lập bản 4 (sửa ở bản 5)
+
+Báo cáo đầy đủ: design/review-v4.md. Có 23 mục: 4 Cao, 10 TB, 9 Thấp; tất cả đã sửa ở bản 5.
+14 mục được tái hiện bằng kiểm thử trên DDL bản 4 (thất bại) và đạt trên bản 5; các mục còn lại
+là lỗi tài liệu hoặc lỗi đọc mã.
+
+Mã Mức Vấn đề | Cách xử lý ở bản 5 | Kiểm thử  Trạng
+(8.12) | thái
+Đã sửa
+R1 Cao Gộp mục hàng chờ ghi Unique theo đối tượng và bản sửa; | 27, 28
+Đã sửa
+đè nguồn và xóa | nguồn gửi duyệt, bản sửa, kháng nghị | Đã sửa
+Đã sửa
+revision_id: yêu cầu thắng báo cáo; báo cáo đi qua | Đã sửa
+enqueue; rút lại không xóa mục báo | Đã sửa
+gỡ bản quyền ẩn danh
+Đã sửa
+làm truyện kẹt | cáo | Đã sửa
+
+pending, bản sửa mồ | Đã sửa
+
+côi
+
+R2 Cao Sửa tay đoạn dịch là | Lọc từ cấm, chặn liên kết và HTML, 32
+đường vòng qua kiểm | giới hạn độ dài và tần suất, ghi kiểm
+duyệt | toán
+
+R3 Cao Độ tin cậy mức 2 (tự | Cần 30 ngày tuổi và 10 chương do KD 33
+
+duyệt) đạt được bằng 30 duyệt
+
+bình luận
+
+R4 Cao cover_path không | Ràng buộc đường dẫn; bucket | 26
+
+kiểm tra; ảnh bìa nháp covers-draft riêng tư
+
+công khai
+
+R5 TB | Sửa bình luận bỏ qua luật Chạy đủ luật như khi tạo | 31
+
+liên kết, hạn chế, tần suất
+
+R6 TB | Gửi lại đánh giá bị từ | Bản gửi lại phải chờ duyệt; chặn khi bị  30, 31
+chối tự được duyệt; | hạn chế
+người bị hạn chế vẫn viết
+nhận xét
+
+R7 TB | Không có đường ghi kết | api.record_auto_moderation 37
+quả AI cho bình luận | _target
+sạch
+
+R8 TB | Gỡ theo yêu cầu bản | Gỡ qua hàng chờ, tham số p_novel 29
+
+quyền không kháng nghị
+
+được, không gán được
+
+truyện
+
+R9 TB | KD mở lệnh khóa của | KD mở khóa ≤ 7 ngày, hạn chế ≤ 30 | 34
+QT; hạn chế bình luận
+không giới hạn | ngày, không áp lên KD/QT; kiểm toán
+
+Mã Mức Vấn đề | Cách xử lý ở bản 5 | Kiểm thử | Trạng
+(8.12) | thái
+R10 TB | RLS lộ thuật ngữ truyện | Sửa hai policy
+nháp, bình luận chương | 36 | Đã sửa
+không công khai
+
+R11 TB | Báo cáo đối tượng không Kiểm tra đối tượng đang hiển thị | 35 | Đã sửa
+tồn tại tạo mục hàng chờ
+rác
+
+R12 TB | Một từ cấm có ký tự | Thoát ký tự; kiểm tra regex khi thêm  39 | Đã sửa
+regex làm hỏng mọi bộ
+lọc
+
+R13 TB | Data API vượt giới hạn | Đọc công khai qua máy chủ; cắt truy | 41, 42 | Đã sửa
+tần suất; truy vấn tìm | vấn; statement_timeout; Max
+kiếm không giới hạn
+rows
+
+R14 TB | CSP trang cache “kèm | SRI của Next.js hoặc dựng động có | Kiểm tra bằng  Đã sửa
+mã băm” không làm | nonce | Report-Only | (tài
+được với App Router | liệu)
+R15 Thấp Thiếu giới hạn 100 bình rate.comment_per_day | Đã sửa
+luận/ngày
+
+R16 Thấp Thiếu Turnstile secret ở TURNSTILE_SECRET_KEY, | Không áp | Đã sửa
+máy chủ cho form gỡ bản siteverify | dụng | (tài
+liệu)
+quyền | 24
+Đã sửa
+R17 Thấp Xóa tài khoản khi thiếu Báo 409; trả covers
+tài khoản hệ thống; thiếu
+ảnh bìa trong danh sách
+xóa
+
+R18 Thấp Kháng nghị khi đã có | Trả 409 | Đọc mã | Đã sửa
+mục chờ gây lỗi 500 | 23 | Đã sửa
+Không áp | Đã sửa
+R19 Thấp Báo lỗi dịch cho bản dịch Kiểm tra bản dịch, chỉ số đoạn | dụng | (tài
+không công khai | Đọc mã | liệu)
+Đã sửa
+R20 Thấp Thiếu LLM08; ảnh “bom Bổ sung 9.5; limitInputPixels | 13
+giải nén” | Đã sửa
+R21 Thấp Chú thích huy hiệu | Giữ policy, sửa chú thích | Đã sửa
+KD/QT không khớp | Kiểm tra truyện công khai
+policy | Nhãn, số quyển áp dụng ngay
+
+R22 Thấp Dấu trang vào chương
+của truyện không công
+khai
+
+R23 Thấp Sửa nhãn chương đã
+duyệt bị bỏ qua
+
+A.4. Rà soát thuật toán, tối ưu AI và giao diện (bản 6)
+
+Rà soát ngày 07/12/2026 theo yêu cầu: kiểm tra từng phần đã có thuật toán phù hợp chưa, kỹ
+thuật dùng AI hiệu quả, quy định component dùng chung, đánh giá chatbot AI. Kết quả kiểm
+chứng bằng 09_tests_v6.sql (W1 đến W8).
+
+Mã Phần  Phát hiện ở bản 5 | Xử lý ở bản 6 | Kiểm thử
+
+S1  Tìm kiếm Đặc tả F03 hứa “gõ sai nhẹ Cột title_search có index trigram, W1
+
+vẫn tìm được” nhưng chỉ điều kiện word_similarity; điểm
+
+có trigram trên tên gốc; tên liên quan tổng hợp (3.8.1)
+
+tiếng Việt gõ sai không
+
+khớp; điểm liên quan chỉ
+
+dùng ts_rank
+
+Mã Phần | Phát hiện ở bản 5 | Xử lý ở bản 6 | Kiểm thử
+
+S2 | Đánh giá Trung bình cộng với | Trung bình Bayes, ngưỡng 3 lượt (3.8.2) W2
+
+cao | ngưỡng cứng 10 lượt:
+
+truyện 9 lượt không bao
+
+giờ lên bảng, truyện 10
+
+lượt 5 sao xếp trên truyện
+
+500 lượt 4,8
+
+S3 | Xếp hạng Chỉ có “Xem nhiều 7 | Bảng “Thịnh hành” giảm dần theo hàm W2
+
+ngày” đếm phẳng, truyện mũ, gồm cả lượt yêu thích (3.8.2)
+
+mới nổi khó lên
+
+S4 | Gợi ý | Chưa có chức năng gợi ý | F19: truyện tương tự (lọc cộng tác theo | W3, W4
+truyện + Jaccard thể loại), gợi ý cá nhân,
+truyện | có RLS (3.8.3)
+
+S5 | Giới hạn Cửa sổ cố định cho phép Cửa sổ trượt ước lượng, giữ chữ ký hàm W5, kịch bản cũ
+
+tần suất  dồn gấp đôi quanh ranh | (3.8.4)
+
+giới
+
+S6 | Hạn mức Chỉ biết nhà cung cấp hết api.ai_reserve_capacity dùng W6
+
+AI | hạn mức khi nhận 429 rồi chung qua Postgres, chọn nhà cung cấp
+
+thử lại, người đọc phải | khác ngay (4.4)
+
+chờ; hàm serverless không
+
+chia sẻ trạng thái
+
+S7 | Chống | Chỉ chặn được trùng thao SHA-256 và SimHash 64 bit chia 4 dải, W7
+tác, chưa phát hiện đăng lại kết quả buộc người duyệt xem (3.8.5)
+trùng | nội dung của người khác
+
+S8 | Dịch AI Bước “tóm tắt khối trước” Ngữ cảnh bằng 2 đoạn cuối, khối đầu | Unit test khi viết
+
+tốn thêm một lượt gọi mỗi nhỏ, max_output_tokens và | mã
+
+khối; khối đầu lớn làm | thinking_level thấp, hủy khi rời
+
+đoạn đầu hiện chậm; chưa trang, bỏ đoạn không cần dịch (4.2, 4.4)
+
+giới hạn mức suy luận
+
+S9 | Giao diện Có nguyên tắc chung | Mục 6.7: danh sách component, quy định Kiểm thử E2E,
+
+nhưng chưa quy định | Toast, FormField, ConfirmDialog, trạng a11y khi viết mã
+
+component dùng chung, | thái rỗng, lỗi, đang tải
+
+mẫu thông báo, mẫu ô
+
+nhập
+
+S10 Giải thích Tác giả chỉ biết lý do từ | F20 và | W8
+
+sự cố | chối qua thông báo; không api.explain_content_status,
+
+có nơi tổng hợp vì sao nội không lộ dữ liệu kiểm duyệt nội bộ
+
+dung không hiển thị
+
+S11 Danh sách Mục lục hơn 1.000 chương Ảo hóa danh sách, content- | Đo INP khi viết
+mã
+dài | dựng toàn bộ | visibility (3.8.6)
+
+S12 Chatbot AI Yêu cầu mới | Đánh giá khả thi, kiến trúc chỉ đọc, bảo | Kế hoạch kiểm
+mật theo OWASP LLM, đặt ở Hướng | thử ở 13.3.5
+phát triển (13.3)
+
+Các phần đã có thuật toán phù hợp, giữ nguyên: Aho-Corasick cho thuật ngữ, Intl.Segmenter
+tách câu, phân trang keyset, khóa có hạn thuê cho dịch, Cache-Aside bản dịch, trọng số báo cáo,
+idempotency key, đếm lượt xem một lần mỗi ngày.
+
+A.5. Việc còn lại trước khi viết mã
+
+Việc | Lý do
+
+Đo thực tế hệ số ký tự trên token, thời gian tới đoạn đầu, tỉ  Giá trị trong app_config là giá trị mẫu (4.4.3)
+lệ dùng lại bản dịch; đặt ai.limits.* theo trang hạn
+
+mức chính thức
+
+Kiểm thử chất lượng gợi ý khi có dữ liệu thật (tỉ lệ bấm, đa Trọng số hiện tại là giá trị khởi đầu hợp lý, chưa có
+
+dạng thể loại), chỉnh trọng số 0,6, 0,3, 0,1 | dữ liệu
+
+Chuyển 06_tests.sql, 07_tests_v5.sql, | Môi trường thử chỉ có PostgreSQL 16 với lớp giả
+
+Việc | Lý do
+09_tests_v6.sql sang pgTAP, chạy bằng supabase
+test db trên dự án phát triển | lập Supabase, không có pg_cron, Storage, Auth
+Kiểm thử giọng đọc trên iOS Safari và Chrome Android | thật
+
+Thử prompt dịch giữ dấu [[n]] với từng model trong danh | Hành vi speechSynthesis khi khóa màn hình
+sách | phụ thuộc thiết bị
+Đo hiệu năng search_novels với dữ liệu lớn
+Mức tuân thủ định dạng khác nhau giữa các model;
+Kiểm thử luồng ảnh bìa covers-draft → covers và | cần đo tỷ lệ phải dịch lại khối
+signed URL trên Supabase Storage thật
+Thử Subresource Integrity (experimental.sri) của | Sắp xếp theo biểu thức tính toán chưa tận dụng hết
+Next.js trên trang công khai | index; có thể tách hàm theo từng kiểu sắp xếp nếu
+Còn mở từ bản 3: L10 phương án (b), M8 lên lịch đăng, T10  chậm
+chống bot lượt xem, T4 kiểm thử thiết bị
+Môi trường thử không có Storage
+
+Tính năng đang thử nghiệm; nếu lỗi thì chuyển
+trang sang dựng động có nonce
+
+Ngoài phạm vi hoặc chấp nhận rủi ro ở giai đoạn
+đầu
+

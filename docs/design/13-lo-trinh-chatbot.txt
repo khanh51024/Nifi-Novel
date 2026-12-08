@@ -1,0 +1,163 @@
+• Ngày giờ và số được định dạng bằng Intl.DateTimeFormat và Intl.NumberFormat với
+locale vi-VN (ví dụ 1.250 chương, 06/12/2026).
+
+• Thời gian tương đối (“5 phút trước”) dùng Intl.RelativeTimeFormat.
+• Mọi văn bản lưu dạng Unicode NFC; tìm kiếm chuẩn hóa không dấu bằng unaccent.
+• Font đọc phải hỗ trợ đầy đủ dấu tiếng Việt và chữ Hán (khi xem bản gốc hoặc song ngữ).
+
+13. Lộ trình triển khai và hướng phát triển
+
+13.1. Lộ trình triển khai
+
+Giai đoạn | Nội dung | Kết quả
+Đăng nhập, phân quyền chạy được, có
+1. Nền tảng | Dự án Next.js, Supabase, migration | truyện mẫu để phát triển
+0001 đến 0006 (Phụ lục B), Auth,
+MFA, vai trò, RLS, bộ component | Người dùng đọc và khám phá được
+dùng chung (6.7), giao diện khung, | truyện mẫu
+script nạp dữ liệu mẫu (thể loại,
+truyện, chương, bình luận mẫu), trang | Dịch và nghe song song, đoạn đầu
+pháp lý | hiện nhanh
+
+2. Đọc truyện | Tìm kiếm có điểm liên quan và gõ sai | Tương tác giữa người đọc có kiểm
+nhẹ, lọc, trang truyện, trang đọc với | duyệt
+tùy chỉnh hiển thị, lịch sử đọc, yêu | Tác giả tự đăng truyện và tự hiểu được
+thích, dấu trang, SEO; bảng Thịnh | trạng thái nội dung
+hành, Đánh giá cao, Truyện tương
+tự, Gợi ý cho bạn | Sẵn sàng phát hành
+
+3. Dịch AI và giọng đọc | AI Gateway có kiểm tra hạn mức
+theo nhà cung cấp, khối đầu nhỏ,
+giới hạn token, hủy khi rời trang
+(4.4), dịch streaming có khóa thuê, hạn
+mức ký tự, bảng thuật ngữ, Web
+Speech API, báo lỗi dịch
+
+4. Cộng đồng và kiểm duyệt  Bình luận (emoji, GIF, nhãn dán, biểu
+tối thiểu | cảm), thông báo, báo cáo, hàng chờ
+kiểm duyệt và xử lý báo cáo (UI-18,
+UI-19), đánh giá truyện
+
+5. Đăng truyện | Studio tác giả (nhập nhiều chương,
+bản sửa chờ duyệt, rút lại, sắp xếp),
+kiểm duyệt bằng AI, dấu vân tay
+SimHash chống đăng trùng, trang
+“Vì sao nội dung không hiển thị”
+(F20), kháng nghị, yêu cầu gỡ bản
+quyền, trang quản trị
+
+6. Hoàn thiện | Kiểm thử bảo mật, tối ưu hiệu năng,
+giám sát (gồm chỉ số AI ở 4.4.1), sao
+lưu, kiểm thử giọng đọc trên iOS và
+Android
+
+13.2. Hướng phát triển
+
+Các hướng mở rộng sau phiên bản này, xếp theo mức ưu tiên đề xuất:
+
+Ưu tiên | Hướng phát triển | Ghi chú
+1 | Làm khi có thời gian, sau khi có số liệu dùng
+Chatbot AI hỗ trợ tìm truyện, gợi ý, hướng dẫn  hạn mức AI thực tế
+2 | sử dụng, giải thích sự cố (13.3) | Khi lượng bình luận làm cạn phần hạn mức
+kiểm duyệt
+3 | Gom kiểm duyệt bình luận theo lô (4.4.2, kỹ
+4 | thuật 18) | Cần dịch vụ trả phí hoặc máy chủ riêng
+
+5 | Thông báo đẩy (Web Push) và email | Cần hàng đợi, vượt phạm vi gói miễn phí
+Giọng đọc AI trên máy chủ qua giao diện
+TtsEngine
+
+Dịch hàng loạt chạy nền bằng hàng đợi
+
+Lên lịch đăng chương, chặn người dùng, thẻ tự
+do
+
+Ưu tiên | Hướng phát triển | Ghi chú
+7 | Phương án (b) của L10
+8 | Luồng nộp bản dịch của người dịch | Đánh giá lại LLM08 khi dùng vector
+
+9 | Tìm kiếm toàn văn tiếng Trung bằng
+PGroonga; tìm kiếm ngữ nghĩa bằng pgvector
+Ứng dụng di động dùng chung API /api/v1
+
+13.3. Chatbot AI hỗ trợ người dùng (đánh giá khả thi)
+
+13.3.1. Phạm vi
+
+Một cửa sổ trò chuyện nhỏ ở góc màn hình, trả lời bốn nhóm câu hỏi:
+
+Nhóm | Ví dụ câu hỏi | Nguồn dữ liệu
+Tìm truyện | public.search_novels
+“Tìm truyện tu tiên đã hoàn thành, có
+Gợi ý truyện | bản tiếng Việt” | public.get_similar_novels,
+public.recommend_for_me
+Hướng dẫn sử | “Truyện nào giống Thần Đạo Đan | Bài trợ giúp tĩnh (bảng help_articles có tìm kiếm
+dụng | Tôn?”, “Gợi ý cho tôi” | toàn văn)
+Giải thích sự | api.explain_content_status (6.7.6, 3.8, đã có
+cố | “Làm sao để nghe truyện khi tắt màn | ở bản 6)
+hình?”, “Sao tôi hết lượt dịch?”
+
+“Vì sao truyện của tôi không hiện?”,
+“Sao bình luận của tôi bị ẩn?”
+
+Chatbot chỉ đọc: không đăng, sửa, xóa, gửi duyệt hay kháng nghị thay người dùng. Khi cần hành
+động, chatbot trả nút dẫn tới đúng màn hình.
+
+13.3.2. Kết luận khả thi
+
+Tiêu chí | Đánh giá | Lý do
+
+Kỹ thuật | Khả thi cao | Mọi “công cụ” chatbot cần đã có sẵn dưới dạng hàm SQL có RLS;
+Vercel AI SDK hỗ trợ gọi công cụ (tool calling) với Gemini và
+Kiến trúc | Giữ gọn | OpenRouter qua cùng một giao diện
+
+Chi phí | Trung bình, là rủi ro  Thêm một Route Handler /api/v1/assistant, một module
+Bảo mật | chính | src/server/assistant, một component; không thêm dịch
+vụ, không thêm cơ sở dữ liệu vector
+Kiểm soát được
+Mỗi câu hỏi tốn khoảng 2 lượt gọi (chọn công cụ, viết câu trả lời),
+Giá trị | Trung bình | dùng chung hạn mức miễn phí với dịch và kiểm duyệt
+
+Công cụ chỉ đọc, chạy bằng quyền của chính người hỏi, nên
+prompt injection không thể làm lộ dữ liệu hay thực hiện thao tác
+(13.3.4)
+
+Phần lớn nhu cầu đã được đáp ứng bằng bộ lọc, gợi ý và trang giải
+thích trạng thái; chatbot chủ yếu tiện hơn cho người mới
+
+Khuyến nghị: làm theo hai bước. Bước 1 (đã nằm trong bản 6, không dùng AI): trang Trợ giúp,
+ModerationNotice và trang “Vì sao nội dung không hiển thị” dùng explain_content_status; phần
+giải thích sự cố vì vậy đã chính xác mà không tốn hạn mức. Bước 2 (khi có thời gian): chatbot
+dùng lại đúng các hàm đó. Điều kiện bắt đầu bước 2: các giai đoạn 1 đến 5 đã chạy ổn định, phần
+hạn mức AI thực dùng dưới 60% trong 2 tuần, có từ 20 bài trợ giúp.
+
+13.3.3. Kiến trúc đề xuất
+
+Công cụ | Tham số (schema | Hàm gọi | Phạm vi dữ liệu
+searchNovels | Zod) | public.search_novels | Như khách hoặc người
+q, genres[], | đang đăng nhập thấy
+similarNovels | status, lang, | public.get_similar_novel  trên trang tìm kiếm
+recommendForMe  viOnly, sort, tối đa  s
+10 kết quả | public.recommend_for_me | Chỉ truyện người hỏi
+searchHelp | slug | được thấy
+explainStatus | Tìm toàn văn trong | Lịch sử của chính
+không | help_articles | người hỏi; khách
+api.explain_content_stat  không có công cụ này
+q | us(p_actor = người hỏi) | Bài trợ giúp công khai
+
+type, id hoặc slug | Chủ nội dung thấy mã
+chọn từ danh sách | lý do và quyết định;
+“Nội dung của tôi” | người khác chỉ thấy
+NOT_AVAILABLE
+
+Nguyên tắc:
+
+• Hàm đọc chạy bằng Supabase client tạo từ access token của người hỏi, nên RLS áp dụng
+y như khi họ tự mở trang. explainStatus gọi hàm api với p_actor lấy từ phiên đăng nhập,
+không bao giờ từ tham số do model sinh ra. Mã đối tượng do model đưa vào được kiểm
+tra định dạng, quyền được kiểm tra lại trong SQL.
+
+• Câu giải thích lý do lấy từ bảng ánh xạ mã ở 6.7.6 (xác định, không do AI viết); lý do của
+kiểm duyệt viên hiển thị nguyên văn trong thẻ. Model chỉ được diễn đạt lại, không suy
+đoán ngoài các mã nhận được.
+

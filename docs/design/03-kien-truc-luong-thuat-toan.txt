@@ -1,0 +1,427 @@
+3. Kiến trúc hệ thống
+
+3.1. Kiến trúc đề xuất
+
+Hệ thống dùng kiến trúc 3 tầng logic triển khai dạng modular monolith: một ứng dụng
+Next.js đảm nhận cả tầng trình bày và tầng nghiệp vụ, Supabase là tầng dữ liệu. So với kiến trúc
+3 tầng truyền thống có máy chủ API riêng, cách này bớt một thành phần cần triển khai và vận
+hành, mà vẫn giữ ranh giới rõ ràng giữa các tầng.
+
+Tầng | Thành phần | Trách nhiệm
+Trình bày
+React Server Components, Client | Hiển thị, tương tác, đọc giọng nói trên trình
+Nghiệp vụ  Components, Web Speech API | duyệt
+
+Dữ liệu | Route Handlers /api/v1, các module | Xác thực, phân quyền, kiểm tra dữ liệu, gọi
+nghiệp vụ trong src/server | AI, kiểm duyệt, giới hạn tần suất
+
+Supabase Postgres (RLS), Auth, Storage,  Lưu trữ, phân quyền theo dòng, tác vụ định
+pg_cron | kỳ
+
+Những thành phần được lược bỏ so với bản thiết kế trước, kèm lý do:
+
+Thành phần bỏ | Lý do | Thay bằng
+Hàng đợi (Supabase Queues) và  Không còn dịch hàng loạt và sinh | after() của Next.js cho việc
+worker Edge Functions | audio trên máy chủ | chạy sau phản hồi; pg_cron cho việc
+định kỳ
+Dịch vụ giọng đọc máy chủ | Chỉ dùng Web Speech API | Giọng đọc trên trình duyệt, chi phí
+(Gemini TTS, Azure) và bucket | bằng 0
+audio | Thêm một dịch vụ cần quản lý
+Redis (Upstash) | Gói miễn phí giới hạn 200 kết nối  Hàm đếm trong Postgres
+Supabase Realtime | đồng thời | Làm mới dữ liệu khi chuyển trang
+Dự án một ứng dụng, một nhóm | hoặc quay lại tab
+Monorepo nhiều package | Một dự án Next.js, chia module
+theo thư mục
+
+3.2. Sơ đồ tổng thể
+
+3.3. Công nghệ sử dụng
+
+Hạng mục | Lựa chọn | Ghi chú
+Bản mới nhất tại thời điểm viết:
+Framework | Next.js 16 (App Router), React, TypeScript chế độ  16.5
+strict | Commit pnpm-lock.yaml
+Thành phần dễ tiếp cận, mã nằm
+Quản lý gói | pnpm | trong dự án
+Dùng chung cho form, API và đầu
+Giao diện | Tailwind CSS, shadcn/ui (dựa trên Radix UI) | ra JSON của AI
+Cache, tải thêm khi cuộn, cập nhật
+Kiểm tra dữ liệu | Zod | lạc quan
+Trình phát giọng đọc, cài đặt đọc
+Truy vấn phía trình | TanStack Query
+duyệt | Zustand | Cookie phiên theo chuẩn của
+@supabase/ssr, @supabase/supabase-js
+Trạng thái phía trình
+duyệt
+
+Kết nối Supabase
+
+Hạng mục | Lựa chọn | Ghi chú
+Supabase
+AI SDK | Vercel AI SDK (ai, @ai-sdk/google, | Một giao diện lập trình cho nhiều
+@openrouter/ai-sdk-provider, @ai- | nhà cung cấp, hỗ trợ streaming
+Xử lý ngôn ngữ  sdk/xai)
+Emoji | Intl.Segmenter, opencc-js, thuật toán | Tách câu, chuyển Phồn sang Giản,
+GIF | Aho-Corasick | khớp thuật ngữ
+CAPTCHA | frimousse (bộ chọn emoji cho React)
+Xử lý ảnh | Dữ liệu Emojibase, tải khi cần và
+Kiểm thử | GIPHY API (gọi trực tiếp từ trình duyệt theo hướng  cache tại trình duyệt
+CI | dẫn của GIPHY) | Có bộ nhãn dán nội bộ làm dự
+Cloudflare Turnstile | phòng
+sharp | Tích hợp sẵn với Supabase Auth
+Chuyển ảnh bìa và ảnh đại diện
+Vitest, Playwright, pgTAP | sang WebP khi tải lên
+GitHub Actions | Unit, end-to-end, kiểm thử RLS
+Kiểm tra mã, kiểm thử, sao lưu cơ
+sở dữ liệu hằng ngày
+
+3.4. Gói miễn phí và giới hạn cần lưu ý
+
+Dịch vụ | Giới hạn chính của gói miễn | Ảnh hưởng và cách xử lý
+phí | Nén ảnh, không lưu audio; theo dõi dung lượng;
+sao lưu bằng pg_dump qua GitHub Actions;
+Supabase Free | Cơ sở dữ liệu 500 MB, Storage 1 | nâng cấp gói Pro khi có người dùng thật
+GB, băng thông 5 GB, 50.000
+người dùng hoạt động mỗi tháng, | Đủ cho giai đoạn thử nghiệm; khi thương mại
+tối đa 2 dự án; tạm dừng sau 1 | hóa chuyển sang gói Pro hoặc tự triển khai bằng
+tuần không hoạt động; không có | Docker
+sao lưu tự động
+Cache bản dịch, hạn mức theo ký tự cho từng
+Vercel Hobby | 1 triệu lượt gọi hàm, 100 GB | người, trần ngày toàn hệ thống
+băng thông, 4 giờ CPU mỗi | (ai.daily_budget_chars) có 20% dành
+tháng; hàm chạy tối đa 300 giây; | cho kiểm duyệt, chuyển sang OpenRouter khi bị
+chỉ dành cho mục đích cá nhân, | giới hạn
+phi thương mại | Chỉ dùng làm dự phòng; chỉ liệt kê model miễn
+phí để không phát sinh phí
+Gemini API | Có free tier; giới hạn theo số yêu
+cầu mỗi phút, token mỗi phút, | Dùng khóa beta khi phát triển; xin khóa
+yêu cầu mỗi ngày, tính theo dự | production trước khi ra mắt
+án
+Không
+OpenRouter (model | 20 yêu cầu mỗi phút; 50 yêu cầu | Bắt buộc cấu hình SMTP riêng (chọn nhà cung
+:free) | mỗi ngày (1.000 nếu tài khoản | cấp có gói miễn phí) trước khi cho người dùng
+đã nạp từ 10 credit) | đăng ký; cấu hình SPF, DKIM, DMARC
+GIPHY
+Khóa beta miễn phí 100 lượt gọi
+Cloudflare Turnstile | mỗi giờ; khóa production cần
+Email của Supabase Auth  đăng ký
+
+Miễn phí
+
+Dịch vụ email mặc định chỉ gửi
+tới thành viên trong nhóm dự án,
+khoảng 2 email mỗi giờ, không
+cam kết
+
+Các hạn mức trên thay đổi theo thời gian; giá trị cụ thể được đặt trong cấu hình và kiểm tra lại
+trên trang chính thức trước khi triển khai.
+
+3.5. Cấu trúc thư mục
+
+nifi-novel/
+src/
+app/
+
+(public)/ | trang chủ, tìm kiếm, truyện, đọc chương
+(auth)/ | đăng nhập, đăng ký
+me/ | lịch sử, yêu thích, dấu trang, thông báo, cài đặt
+studio/ | khu vực tác giả
+mod/ | khu vực kiểm duyệt
+admin/ | khu vực quản trị
+api/v1/ | Route Handlers
+components/ | thành phần giao diện dùng chung (shadcn/ui)
+features/ | thành phần theo chức năng: reader, comments, tts, search
+server/ | tầng nghiệp vụ (chỉ chạy trên máy chủ, dùng gói server-only)
+ai/ | AI Gateway, adapter từng nhà cung cấp, prompt
+glossary/ | khớp thuật ngữ, Hán Việt
+moderation/ | luật nhanh, phân loại AI
+services/ | novels, chapters, comments, notifications...
+db/ | Supabase client, repository
+lib/ | tiện ích dùng chung, schema Zod
+supabase/
+migrations/ | tệp SQL theo thứ tự thời gian
+tests/ | kiểm thửpgTAP
+
+3.6. Design pattern áp dụng
+
+Pattern | Áp dụng | Lợi ích
+Dễ bảo trì, dễ kiểm thử
+Layered Architecture | Trình bày, nghiệp vụ, dữ liệu tách theo thư mục;
+giao diện không gọi thẳng nhà cung cấp AI | Đổi nhà cung cấp không ảnh
+hưởng nghiệp vụ
+Ports and Adapters | Giao diện TranslationProvider,
+ModerationClassifier; adapter cho | Thêm chính sách mới không sửa
+mã cũ
+Gemini, OpenRouter, Grok | Mỗi mắt xích tự xử lý hoặc
+chuyển tiếp
+Strategy | Chọn nhà cung cấp và model theo vai trò người | Không dồn yêu cầu vào nhà
+dùng, ngôn ngữ nguồn | cung cấp đang lỗi
+Mỗi bước nhỏ, kiểm thử riêng
+Chain of Responsibility  Chuỗi dự phòng Gemini, OpenRouter, Grok;
+chuỗi kiểm duyệt luật nhanh, AI, người duyệt | Giảm chi phí AI và tải cơ sở dữ
+liệu
+Circuit Breaker và Retry Bọc từng adapter AI | Tách SQL khỏi nghiệp vụ
+Chặn chuyển trạng thái sai
+Pipeline | Tiền xử lý, chia đoạn, áp thuật ngữ, dịch, hậu
+Cache-Aside | kiểm, lưu | Kiểm tra quyền, tần suất, dữ liệu
+ở một nơi; không ghi thẳng vào
+Bản dịch, trang công khai | bảng
+Không bị kẹt khi người dịch
+Repository | Truy cập Supabase qua repository | đóng trình duyệt
+State Machine | Bản công khai không biến mất
+Trạng thái kiểm duyệt, bản sửa, bản dịch; chỉ | khi đang chờ duyệt bản sửa
+Command (RPC) | hàm api được chuyển trạng thái | Nghiệp vụ phát sinh không rải
+khắp mã, không làm chậm thao
+Mỗi thao tác ghi là một hàm trong schema api, | tác duyệt
+chạy trong một giao dịch | Phản hồi tức thì
+Không gọi AI trùng
+Lease (khóa có hạn) | Khóa dịch chương có lease_until, gia hạn
+Revision (bản sửa) | sau mỗi khối | Chặn dồn yêu cầu, tránh 429 từ
+nhà cung cấp AI
+novel_revisions, chapter_revisions | Trang chủ đọc nhanh, không tính
+lại mỗi lượt xem
+Observer (qua trigger và Trigger tạo thông báo trả lời, biểu cảm; pg_cron
+Giao diện thống nhất, sửa một
+pg_cron) | gửi thông báo chương mới theo lô | nơi
+
+Optimistic UI | Bình luận, biểu cảm, yêu thích, cài đặt
+Single-flight
+Khóa dịch chương, người đến sau chờ kết quả
+Rate Limiter (cửa sổ | của người đầu
+trượt)
+Materialized Ranking | private.check_rate_limit,
+api.ai_reserve_capacity
+Design System
+(component dùng chung) | novel_stats.trend_score,
+rating_score, novel_similar do
+pg_cron tính sẵn
+
+src/components/ui,
+src/components/common (6.7)
+
+Sơ đồ trạng thái kiểm duyệt của truyện và chương:
+
+Sơ đồ trạng thái của bản sửa (novel_revisions, chapter_revisions), song song với trạng thái
+approved của bản công khai:
+
+Sơ đồ trạng thái của bình luận và đánh giá (không có draft):
+Quy tắc hiển thị:
+• Truyện hiển thị công khai khi approved, chưa xóa (deleted_at), không bị tác giả tạm ẩn
+(author_hidden), và không 18+ hoặc người xem đã bật xem 18+. Chương hiển thị khi
+chương approved, chưa xóa và truyện hiển thị. Xóa mềm độc lập với trạng thái kiểm
+duyệt.
+• Truyện, chương bị báo cáo không tự ẩn; chỉ bình luận bị tạm ẩn (flagged) khi đủ
+ngưỡng.
+• “Ẩn bình luận” của kiểm duyệt viên là chuyển rejected kèm lý do; “Hiện lại” là chuyển
+về approved.
+• Trạng thái tiến độ và thể loại của truyện đổi trực tiếp, không qua bản sửa.
+
+3.7. Các luồng xử lý chính
+
+Luồng dịch chương được mô tả ở mục 4.2. Phần này bổ sung các luồng còn lại có nhiều bước
+giữa các thành phần.
+
+3.7.1. Đăng chương và kiểm duyệt tự động
+3.7.2. Bình luận có GIF và thông báo trả lời
+3.7.3. Đồng bộ lịch sử đọc khi đăng nhập
+
+3.7.4. Trạng thái bản dịch và báo cáo
+
+Mỗi lần dịch lại (do chủ truyện yêu cầu, hoặc nội dung gốc đã thay đổi) tạo một bản ghi mới ở
+processing; bản chính cũ vẫn hiển thị cho tới khi bản mới chuyển done, sau đó bản cũ chuyển
+superseded trong cùng giao dịch. Khóa đang dịch có hạn thuê (lease_until): quá hạn thì người
+khác được tiếp quản ngay, còn pg_cron chuyển các bản bị bỏ quá 10 phút sang failed.
+
+3.8. Thuật toán áp dụng
+
+Bản 6 rà soát toàn bộ thiết kế để xác định mỗi bài toán đã có thuật toán phù hợp hay chưa.
+Nguyên tắc chọn: thuật toán đơn giản, chạy được trong Postgres hoặc trong mã TypeScript của
+máy chủ, không thêm dịch vụ mới, chi phí tính toán nằm trong gói miễn phí.
+
+Bài toán | Thuật toán | Nơi áp dụng | Chi phí | Trạng
+public.search_novels | thái
+Tìm truyện  Full-text search (tsvector | Index GIN, gộp kết
+theo từ | có trọng số A, B, C) kết hợp | 47 | quả bằng | Bổ
+khóa | trigram | BitmapOr | sung ở
+word_similarity trên | bản 6
+tên đã bỏ dấu; điểm liên quan
+tổng hợp (3.8.1)
+Bài toán | Thuật toán | Nơi áp dụng | Chi phí | Trạng
+Gõ không | Trigger tg_novel_before | Tính một lần khi | thái
+dấu | unaccent khi lập chỉ mục | ghi | Đã có
+và khi tìm | Mọi danh sách | Không phụ thuộc | Đã có
+Phân trang | số trang | Mới
+danh sách | Phân trang con trỏ (keyset) | job_refresh_rankings mỗi | O(N) với N là số
+theo (sort_value, id) | giờ | truyện | Mới
+Bảng
+“Đánh giá | Trung bình Bayes (3.8.2) | O(N × 14 ngày) | Mới
+cao”
+Bảng | Điểm giảm dần theo hàm mũ, job_refresh_rankings mỗi | O(Σ k²) với k ≤ | Mới
+“Thịnh | 200 truyện mỗi
+hành” | nửa đời 2 ngày (3.8.2) | giờ | người | Bổ
+Truyện | sung ở
+tương tự | Lọc cộng tác theo truyện | job_compute_similar mỗi | Đọc tối đa 30 × 12  bản 6
+(item-based), cosine trên tập | đêm | dòng | Đã có
+Gợi ý cho | người đọc, cộng hệ số Jaccard | Đã có
+bạn | thể loại (3.8.3) | public.recommend_for_me | O(số đoạn)
+Đã có
+Chia | Tổng có trọng số từ truyện đã | AI Gateway | Tuyến tính theo độ
+chương để | tương tác, giảm theo thời gian | dài văn bản | Đã có
+dịch | (3.8.3) | Tạo prompt dịch | Tuyến tính | Thay
+Áp thuật | Trình phát, chia khối | cửa sổ
+ngữ | Gom tham lam theo ngân | Một dòng khóa | cố định
+Tách câu | sách token, khối đầu nhỏ | mỗi chương | Mới
+cho giọng | (4.4)
+đọc | Không gọi AI lần | Bổ
+Chống | Aho-Corasick, ưu tiên khớp | hai | sung
+dịch trùng | dài nhất | O(1), một dòng | jitter
+mỗi khóa mỗi cửa | Mới
+Dùng lại | Intl.Segmenter | sổ
+bản dịch | O(1) | Đã có
+Giới hạn | Khóa có hạn thuê (lease), | api.start_translation
+tần suất | người đến sau chờ kết quả | Không đáng kể | Đã có
+(single-flight) | Bản dịch chính | Đã có
+Hạn mức | private.check_rate_limi | O(độ dài chương) | Mới
+nhà cung | Cache-Aside theo | t | ở máy chủ; tra 4
+cấp AI | source_hash | index
+Thử lại khi | Một dòng mỗi
+lỗi | Cửa sổ trượt ước lượng từ hai | khóa
+cửa sổ cố định (3.8.4)
+Chống | Một dòng mỗi
+đăng trùng | Cùng thuật toán cửa sổ trượt, | api.ai_reserve_capacity | khóa
+nội dung | kiểm tra trước, chỉ trừ khi đủ  AI Gateway | O(1)
+Chống gửi | chỗ
+trùng thao | Chỉ dựng phần
+tác | Giãn cách theo hàm mũ có | đang thấy
+Đếm lượt | jitter đầy đủ, circuit breaker
+xem
+Báo cáo vi | SHA-256 (trùng hoàn toàn) | api.set_chapter_fingerp
+phạm | và SimHash 64 bit chia 4 dải | rint
+Danh sách | (gần trùng) (3.8.5)
+rất dài | Bình luận, báo cáo, hàng chờ
+Idempotency key, unique
+index một phần
+
+Một lượt mỗi người xem, mỗi | api.record_view
+truyện, mỗi ngày | api.create_report
+Mục lục, bình luận, trang đọc
+Tổng trọng số theo độ tin cậy,
+ngưỡng cấu hình
+
+Ảo hóa danh sách,
+content-visibility
+(3.8.6)
+
+3.8.1. Tìm kiếm và điểm liên quan
+Mỗi truyện có hai trường phục vụ tìm kiếm, đều do trigger tính khi ghi:
+
+• search_vector: vector toàn văn, tên truyện và tên khác trọng số A, tác giả B, mô tả C, đã
+bỏ dấu.
+
+• title_search (mới): tên, tên gốc, tên khác viết thường và bỏ dấu, có index GIN trigram.
+Một truyện khớp từ khóa khi thỏa một trong ba điều kiện: vector toàn văn khớp; từ khóa gần
+đúng với một phần tên (từ_khóa <% title_search, toán tử word_similarity của pg_trgm, cho
+phép gõ sai một vài ký tự như “than dau dan ton”); hoặc trigram khớp tên gốc (tên Hán tự). Khi
+sắp xếp theo liên quan:
+
+điểm = 0,6 × ts_rank_cd(search_vector, truy_vấn, 32)
++ 0,3 × word_similarity(từ_khóa, title_search)
++ 0,1 × min(ln(1 + lượt_yêu_thích) / ln(10.001), 1)
+
+Chuẩn hóa 32 của ts_rank_cd đưa điểm về khoảng 0 đến 1; thành phần độ phổ biến bị chặn ở
+10% để truyện nổi tiếng không lấn át truyện khớp tên chính xác. Kiểm thử W1 xác nhận truyện
+khớp tên đứng trước truyện chỉ khớp ở mô tả.
+Gợi ý khi gõ: trình duyệt chờ 300 ms không gõ (debounce), chỉ gửi khi có từ 2 ký tự, hủy yêu cầu
+cũ bằng AbortController, TanStack Query giữ kết quả theo từ khóa trong 60 giây. Khi tác giả tạo
+truyện mới, máy chủ tìm tên tương tự (similarity từ 0,7) để hiện cảnh báo “Có thể truyện này đã
+có trên Nifi Novel”, không chặn.
+
+3.8.2. Bảng xếp hạng
+Đánh giá cao dùng trung bình Bayes, cùng công thức IMDb mô tả cho bảng Top 250:
+
+điểm = (v × R + m × C) / (v + m)
+v: sốlượt đánh giá của truyện, R: điểm trung bình của truyện
+C: điểm trung bình toàn hệ thống, m: sốlượt "ảo" (rank.rating_prior_votes = 10)
+
+Truyện ít lượt bị kéo về gần C, nên 3 lượt 5 sao không vượt được 200 lượt trung bình 4,7 (kiểm
+thử W2). Truyện dưới rank.rating_min_votes (3) lượt có điểm 0. Điều kiện cũ “từ 10 lượt” được
+thay bằng công thức này nên truyện mới vẫn có cơ hội lên bảng.
+Thịnh hành cộng lượt xem và lượt yêu thích 14 ngày gần nhất, mỗi ngày tuổi làm trọng số giảm
+theo hàm mũ:
+
+điểm = Σ lượt_xem(ngày d) × 0,5^(d / h) + w × Σ lượt_yêu_thích × 0,5^(tuổi / h)
+h = rank.trend_half_life_days (2 ngày), w = rank.trend_favorite_weight (3)
+
+Ví dụ: 100 lượt xem hôm nay được 100 điểm; 100 lượt xem cách đây 10 ngày chỉ còn 100 ×
+0,5^5 ≈ 3 điểm. Lượt xem đã được giới hạn một lần mỗi người mỗi truyện mỗi ngày nên một
+người không đẩy được truyện lên bảng. Cả hai điểm được job mỗi giờ ghi vào
+novel_stats.trend_score, novel_stats.rating_score (chỉ ghi dòng thay đổi), có index riêng.
+
+3.8.3. Gợi ý truyện
+
+Truyện tương tự (trang truyện) dùng lọc cộng tác theo truyện (item-based collaborative filtering,
+Sarwar và cộng sự, 2001): hai truyện giống nhau khi có nhiều người cùng yêu thích hoặc cùng
+đọc.
+
+đồng_đọc(a, b) = |U(a) ∩ U(b)| / sqrt(|U(a)| × |U(b)|)  (chỉ tính khi |U(a) ∩ U(b)| ≥ 3)
+
+thể_loại(a, b) = |G(a) ∩ G(b)| / |G(a) ∪ G(b)| | (Jaccard)
+
+điểm(a, b) = 0,6 × đồng_đọc + 0,3 × thể_loại + 0,1 × [cùng ngôn ngữ gốc]
+
+Job job_compute_similar chạy mỗi đêm, giữ 12 truyện điểm cao nhất cho mỗi truyện trong bảng
+novel_similar. Để chi phí không tăng theo bình phương số truyện: mỗi người chỉ tính 200 truyện
+gần nhất, và phần thể loại chỉ ghép với 200 truyện có điểm thịnh hành cao nhất của mỗi thể loại.
+
+Gợi ý cho bạn (trang chủ, người đã đăng nhập) cộng điểm tương tự từ tối đa 30 truyện người
+dùng tương tác gần nhất, trọng số giảm một nửa sau 30 ngày, bỏ truyện đã đọc hoặc đã yêu thích.
+Trường hợp chưa có dữ liệu (cold start): người mới thấy “Thịnh hành” và có thể chọn thể loại yêu
+thích; truyện mới chưa có người đọc vẫn được gợi ý nhờ phần thể loại. Giao diện sắp lại để mười
+mục đầu có tối đa 3 truyện cùng thể loại chính, tránh danh sách một màu.
+
+Quyền riêng tư: novel_similar chỉ chứa cặp truyện và điểm, không chứa người dùng; ngưỡng 3
+người chung giúp không suy ra được lịch sử đọc của một cá nhân. Policy RLS chỉ trả cặp mà cả
+hai truyện người xem được thấy (truyện ẩn, 18+ chưa bật không lộ qua gợi ý). recommend_for_me
+chạy bằng quyền người gọi, chỉ đọc lịch sử của chính họ, khách không gọi được.
+
+3.8.4. Giới hạn tần suất cửa sổ trượt
+
+Cửa sổ cố định cho phép dồn gấp đôi giới hạn quanh ranh giới (ví dụ 5 bình luận ở giây 59 và 5
+bình luận ở giây 61). Bản 6 đổi private.check_rate_limit sang cửa sổ trượt ước lượng, vẫn chỉ
+lưu một dòng mỗi khóa mỗi cửa sổ:
+
+ước_lượng = số_lần(cửa sổtrước) × (1 − phần đã trôi của cửa sổhiện tại) + số_lần(cửa sổhiện tại)
+cho qua khi ước_lượng + 1 ≤ giới_hạn
+
+Hàm giữ nguyên chữ ký nên mọi hàm api.* dùng được ngay. Cùng thuật toán được dùng cho hạn
+mức nhà cung cấp AI ở 4.4, với khác biệt: kiểm tra cả RPM, TPM, RPD trước rồi mới cộng, nên
+yêu cầu bị từ chối không tiêu hạn mức.
+
+3.8.5. Chống đăng trùng nội dung
+
+Hai lớp, đều chạy khi tác giả gửi duyệt chương:
+
+1. Trùng hoàn toàn: so content_hash (SHA-256 của nội dung đã chuẩn hóa).
+2. Gần trùng (đổi vài chữ, thêm lời tác giả): máy chủ tính SimHash 64 bit (Charikar, 2002).
+
+Nội dung được chuẩn hóa (NFC, chữ thường, bỏ khoảng trắng và dấu câu), cắt thành các
+đoạn 5 ký tự chồng nhau (shingle, Broder, 1997; dùng được cho cả tiếng Việt và tiếng
+Trung), mỗi shingle băm 64 bit, mỗi bit của kết quả là bit đa số. Hai chương có khoảng
+cách Hamming từ 3 trở xuống được coi là gần trùng.
+
+Để không phải so với mọi chương, 64 bit được chia thành 4 dải 16 bit lưu ở 4 cột có index. Theo
+nguyên lý chuồng bồ câu, hai dấu vân tay lệch tối đa 3 bit chắc chắn trùng ít nhất một dải, nên chỉ
+cần tra 4 index rồi tính Hamming trên số ít ứng viên. api.set_chapter_fingerprint chỉ trả các
+chương thuộc truyện của người đăng khác; máy chủ ghi kết quả vào auto_result.duplicate của
+mục hàng chờ, khiến chương không được AI tự duyệt mà phải qua kiểm duyệt viên. Tác giả chỉ
+thấy “Chương đang chờ kiểm duyệt viên xem”, không thấy mã chương của người khác.
+
+3.8.6. Hiển thị danh sách và nội dung dài
+• Mục lục trên 200 chương và danh sách bình luận dùng ảo hóa danh sách (TanStack
+Virtual): chỉ dựng các dòng đang thấy cộng vài dòng đệm.
+• Mỗi đoạn văn ở trang đọc dùng content-visibility: auto kèm contain-intrinsic-size
+để trình duyệt bỏ qua dựng phần ngoài màn hình mà không nhảy thanh cuộn.
+• Khi bản dịch truyền về, các đoạn mới được gom và cập nhật giao diện một lần mỗi khung
+hình (requestAnimationFrame), mỗi đoạn là một thành phần có key theo chỉ số đoạn gốc
+nên đoạn cũ không dựng lại.
+

@@ -1,0 +1,65 @@
+5. Nghe đọc bằng Web Speech API
+
+5.1. Lựa chọn công nghệ
+
+Phiên bản này chỉ dùng Web Speech API, cụ thể là giao diện SpeechSynthesis của trình duyệt.
+Ưu điểm: miễn phí, không cần máy chủ, độ trễ thấp, đọc được ngay từng câu khi bản dịch đang
+truyền về. Hạn chế: danh sách giọng và chất lượng phụ thuộc hệ điều hành và trình duyệt; một số
+thiết bị không có giọng tiếng Việt.
+
+Giao diện TtsEngine được định nghĩa sẵn để sau này có thể bổ sung giọng đọc trên máy chủ mà
+không sửa trình phát:
+
+export interface TtsEngine {
+listVoices(lang: string): Promise<VoiceInfo[]>;
+speak(sentence: string, opts: { voiceId: string; rate: number; pitch: number; volume: number }):
+
+Promise<void>;
+pause(): void;
+resume(): void;
+cancel(): void;
+
+}
+
+5.2. Thiết kế trình phát | Cách xử lý
+
+Vấn đề | Gọi speechSynthesis.getVoices() và lắng nghe sự kiện
+Danh sách giọng tải không đồng bộ | voiceschanged
+Chọn giọng theo ngôn ngữ
+Mỗi khối nội dung có thuộc tính lang (vi, en, zh); lọc giọng có
+Câu dài bị dừng giữa chừng trên một số trình  lang bắt đầu bằng mã tương ứng; ưu tiên giọng người dùng đã
+duyệt | chọn cho ngôn ngữ đó, sau đó giọng có localService =
+Tô sáng câu đang đọc | true (đọc ngoại tuyến). Chế độ song ngữ chỉ đọc các khối tiếng
+Đọc trong lúc đang dịch | Việt
+Điều khiển từ màn hình khóa, tai nghe
+Tách văn bản thành câu bằng Intl.Segmenter, câu quá dài
+Hẹn giờ tắt, tự chuyển chương | tách tiếp theo dấu phẩy; mỗi câu là một
+SpeechSynthesisUtterance
+Tạm dừng không ổn định trên một số trình
+duyệt | Sự kiện start và end của từng câu; sự kiện boundary (nếu
+Không có giọng cho ngôn ngữ cần đọc | trình duyệt hỗ trợ) để tô sáng từ
+Quyền riêng tư
+Mỗi đoạn dịch về được tách câu và nối vào hàng đợi phát
+
+Media Session API: tiêu đề chương, nút phát, tạm dừng, câu
+trước, câu sau. Hạn chế: trên điện thoại, trình duyệt có thể dừng
+speechSynthesis khi khóa màn hình hoặc chuyển ứng dụng;
+trình phát ghi lại câu đang đọc và tiếp tục khi trang hiển thị lại
+(visibilitychange). Kiểm thử trên iOS Safari và Chrome
+Android trước khi công bố
+
+Bộ đếm trên trình duyệt; khi đọc tới 80% chương đã tải trước dữ
+liệu chương kế (không tự dịch); khi hết chương: có bản dịch (hoặc
+truyện gốc tiếng Việt) thì đọc tiếp, chưa có thì dừng và hỏi người
+dùng; không tự gọi dịch
+
+Khi tạm dừng, ghi lại chỉ số câu; khi phát lại, gọi cancel() rồi
+đọc lại từ đầu câu đó thay vì phụ thuộc hoàn toàn vào pause()
+và resume()
+
+Hiển thị hướng dẫn cài giọng theo hệ điều hành
+
+Giọng có localService = false có thể gửi văn bản tới
+dịch vụ trực tuyến của nhà cung cấp trình duyệt; giao diện ghi chú
+điều này và có tùy chọn “chỉ dùng giọng ngoại tuyến”
+

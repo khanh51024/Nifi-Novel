@@ -1,0 +1,264 @@
+Thông tin tài liệu | Nội dung
+Tài liệu thiết kế hệ thống Nifi Novel
+Mục | 6.0
+Tên tài liệu | 07/12/2026
+Phiên bản | Nifi
+Ngày cập nhật | Bản thảo chờ duyệt
+Người yêu cầu
+Trạng thái
+
+Phiên bản  Ngày | Nội dung thay đổi
+1.0 | 06/12/2026
+Bản đầu tiên gồm 3 phần: công nghệ, bảo mật, cơ sở dữ
+2.0 | 06/12/2026  liệu
+
+3.0 | 06/12/2026  Hợp nhất thành một tài liệu; thống nhất thuật ngữ và
+trạng thái; rút gọn kiến trúc, ưu tiên gói miễn phí; chỉ
+4.0 | 07/12/2026  dùng Web Speech API cho giọng đọc; bổ sung đặc tả
+chức năng chi tiết, bình luận (chữ, emoji, GIF, nhãn dán,
+5.0 | 07/12/2026  biểu cảm), lịch sử đọc, yêu thích, dấu trang, thông báo,
+cài đặt; thêm danh sách màn hình, thiết kế API, chương
+6.0 | 07/12/2026  hiệu năng; cập nhật cơ sở dữ liệu và RLS
+
+Thêm mô hình use case (tác nhân, sơ đồ, đặc tả 13 use
+case chính, ma trận truy vết); thêm sơ đồ tuần tự và sơ
+đồ trạng thái cho các luồng chính, sơ đồ triển khai,
+chương chất lượng (xử lý lỗi, kiểm thử, khả năng truy
+cập, đa ngôn ngữ); sửa các điểm chưa nhất quán giữa
+API, cơ sở dữ liệu và RLS
+
+Sửa các lỗi trong hai báo cáo rà soát bản 3 (Phụ lục A);
+chặn ghi trực tiếp qua Data API, mọi thao tác ghi đi qua
+hàm api.* chạy bằng service role; bổ sung chức năng cơ
+bản còn thiếu (đánh giá truyện, gỡ nội dung theo yêu cầu
+pháp lý, khóa và tắt tiếng tài khoản, thông báo hệ thống,
+nội dung 18+, SEO); đặc tả chi tiết 39 bảng; DDL đầy đủ
+đã kiểm thử trên PostgreSQL (Phụ lục B)
+
+Rà soát độc lập bản 4 và sửa 23 vấn đề (Phụ lục A.3):
+hàng chờ kiểm duyệt bị ghi đè, sửa tay bản dịch vượt
+kiểm duyệt, tiêu chí độ tin cậy, kiểm tra đường dẫn và
+bucket riêng cho ảnh bìa chưa duyệt, luật khi sửa bình
+luận và đánh giá, đường ghi kết quả AI cho bình luận,
+quyền mở khóa và hạn chế bình luận, RLS thuật ngữ và
+bình luận, bộ lọc từ cấm, CSP trang cache, Data API;
+thêm cột quyển, kiểm duyệt ảnh bằng AI; 42 kịch bản
+kiểm thử đều đạt
+
+Rà soát thuật toán và bổ sung (Phụ lục A.4): tìm kiếm
+gần đúng và điểm liên quan, trung bình Bayes, bảng
+Thịnh hành, gợi ý truyện (F19), giới hạn tần suất cửa sổ
+trượt, chống đăng trùng bằng SimHash, giải thích trạng
+thái nội dung (F20); chương tối ưu sử dụng AI (4.4) với
+hạn mức theo nhà cung cấp; chuẩn component dùng
+chung (6.7); đánh giá khả thi chatbot AI trong Hướng
+phát triển (13.3); migration 0006 và 8 kịch bản kiểm thử
+mới, 50/50 kịch bản đạt
+
+1. Giới thiệu
+
+1.1. Mục đích và phạm vi
+
+Tài liệu này mô tả thiết kế tổng thể của Nifi Novel, một ứng dụng web cho phép người dùng đọc
+truyện, dịch truyện bằng trí tuệ nhân tạo (AI) từ tiếng Anh và tiếng Trung sang tiếng Việt, và
+nghe truyện bằng giọng đọc của trình duyệt. Người dùng có thể đăng truyện của mình; mọi nội
+dung đăng tải đều qua kiểm duyệt tự động và thủ công trước khi công khai.
+
+Tài liệu dành cho nhóm phát triển, người kiểm thử và người vận hành. Nội dung bao gồm: đặc tả
+chức năng, kiến trúc, giao diện, API, cơ sở dữ liệu, bảo mật, hiệu năng và vận hành.
+
+Ngoài phạm vi của phiên bản này (có thể bổ sung sau mà không phải đổi kiến trúc): ứng dụng di
+động riêng; thanh toán; giọng đọc AI trên máy chủ; dịch hàng loạt cả bộ truyện chạy nền; lên lịch
+đăng chương; chặn người dùng khác; thẻ (tag) tự do ngoài thể loại; luồng nộp bản dịch của người
+dịch cho một chương gốc (dịch giả đăng truyện dịch như một truyện tiếng Việt, ghi rõ tác giả gốc
+và ngôn ngữ gốc, xem F14).
+
+Phiên bản 4 của tài liệu sửa toàn bộ lỗi mức Cao và Trung bình trong hai báo cáo rà soát bản 3,
+bổ sung các chức năng cơ bản còn thiếu, viết lại chương cơ sở dữ liệu với đặc tả chi tiết từng
+bảng và bộ DDL đã chạy thử. Danh sách đầy đủ các mục đã sửa và chưa sửa ở Phụ lục A.
+
+Phiên bản 5 sửa 23 vấn đề tìm được trong lượt rà soát độc lập bản 4 (4 mức Cao: hàng chờ kiểm
+duyệt bị ghi đè làm truyện kẹt ở trạng thái chờ, sửa tay bản dịch vượt qua kiểm duyệt, độ tin cậy
+tự duyệt đạt được chỉ bằng bình luận, đường dẫn ảnh bìa không được kiểm tra), hoàn tất các mục
+còn dở về cột quyển, ảnh bìa chưa duyệt và kiểm duyệt ảnh, và bổ sung 17 kịch bản kiểm thử
+(Phụ lục A, mục A.3).
+
+1.2. Định hướng thiết kế
+
+Định hướng | Nội dung
+
+Gọn nhẹ | Một ứng dụng Next.js duy nhất kết hợp Supabase. Không dùng máy chủ backend
+riêng, hàng đợi, Redis hay dịch vụ giọng đọc trên máy chủ ở giai đoạn đầu
+
+Ưu tiên miễn phí  Dùng gói miễn phí của Supabase, Vercel, Gemini API, OpenRouter (model miễn
+phí), GIPHY và Cloudflare Turnstile. Giọng đọc chỉ dùng Web Speech API có sẵn
+trong trình duyệt
+
+Hiệu năng | Bản dịch được lưu lại để dùng chung cho mọi người đọc; trang công khai được
+cache; truy vấn có index phù hợp; giảm số lần ghi dữ liệu từ trình duyệt
+
+An toàn | Áp dụng OWASP Top 10, OWASP Top 10 cho ứng dụng LLM, RLS trên mọi
+bảng, khóa bí mật chỉ nằm ở máy chủ
+
+Dễ mở rộng | Tầng nghiệp vụ tách khỏi giao diện và nhà cung cấp, cho phép thêm hàng đợi,
+giọng đọc máy chủ hoặc ứng dụng di động sau này mà không phải viết lại
+
+1.3. Thuật ngữ và quy ước thống nhất
+
+Các tên gọi dưới đây được dùng nhất quán trong toàn bộ tài liệu, giao diện, API và cơ sở dữ liệu.
+
+Thuật ngữ | Tên trong hệ thống | Giải thích
+Khách | guest
+Thành viên | reader | Người chưa đăng nhập
+
+Tác giả | author | Người đã đăng ký tài khoản, vai trò
+mặc định
+
+Thành viên được cấp quyền đăng
+truyện (dịch giả cũng dùng vai trò
+
+Thuật ngữ | Tên trong hệ thống | Giải thích
+
+Kiểm duyệt viên  moderator | này)
+
+Quản trị viên | admin | Người duyệt nội dung và xử lý báo
+cáo
+Truyện | novel
+Chương | chapter | Người quản lý hệ thống, vai trò, cấu
+Bản dịch | translation | hình
+
+Bản sửa chờ duyệt revision | Một bộ truyện gồm nhiều chương
+
+Bản chính | is_canonical | Nội dung gốc của một chương
+glossary
+Bảng thuật ngữ | favorite | Bản tiếng Việt của một chương do AI
+bookmark | dịch; chủ truyện và kiểm duyệt viên
+Yêu thích | reading_progress | được sửa tay từng đoạn
+comment
+Dấu trang | reaction | Nội dung mới của truyện hoặc chương
+(bookmark) | moderation_status | đã công khai, chờ duyệt; bản công
+Lịch sử đọc | khai giữ nguyên tới khi bản sửa được
+duyệt
+Bình luận
+Bản dịch đang được hiển thị cho mọi
+Biểu cảm | người của một chương
+
+Trạng thái kiểm | Danh sách cặp từ gốc và từ dịch chuẩn
+duyệt | (tên nhân vật, địa danh, chiêu thức)
+
+Trạng thái bản dịch translation_status  Truyện người dùng theo dõi; nhận
+thông báo khi có chương mới
+Độ tin cậy | trust_level
+Một vị trí cụ thể trong một chương, có
+thể kèm ghi chú
+
+Chương và vị trí đọc gần nhất của
+từng truyện
+
+Bình luận dạng chữ, emoji, GIF hoặc
+nhãn dán (sticker)
+
+Phản hồi nhanh trên bình luận: thích,
+yêu, haha, wow, buồn, phẫn nộ
+
+draft (nháp), pending (chờ
+duyệt), approved (đã duyệt, công
+khai), rejected (bị từ chối hoặc bị
+gỡ, bị ẩn), flagged (bình luận bị
+báo cáo đủ ngưỡng, tạm ẩn chờ xem
+lại)
+
+processing (đang dịch), done
+(hoàn tất), failed (lỗi, có thể dịch
+tiếp), superseded (đã được bản
+mới thay)
+
+0 (tài khoản dưới 7 ngày), 1 (bình
+thường), 2 (tin cậy: tài khoản từ 30
+ngày, có từ 10 chương do kiểm duyệt
+viên duyệt và không vi phạm 30
+ngày), 3 (do quản trị viên đặt)
+
+Quy ước khác:
+
+• Mã chức năng có dạng F01, F02…; mã màn hình có dạng UI-01, UI-02…
+• API có tiền tố /api/v1. Tên trường JSON dùng camelCase, tên cột cơ sở dữ liệu dùng
+
+snake_case.
+• Thời gian lưu dạng timestamptz (UTC), hiển thị theo múi giờ của người dùng (mặc định
+
+Asia/Ho_Chi_Minh).
+• Mọi hạn mức và thống kê theo ngày được tính theo ngày giờ Việt Nam, làm mới lúc
+
+00:00 (Asia/Ho_Chi_Minh).
+
+• paragraphIndex luôn là chỉ số đoạn của bản gốc, bắt đầu từ 0; đoạn là khối văn bản phân
+cách bằng một dòng trống.
+
+1.4. Tóm tắt các quyết định chính
+
+Hạng mục | Quyết định | Lý do
+Một lần triển khai, ít thành phần,
+Kiến trúc | Modular monolith trên Next.js (3 tầng | đủ cho giai đoạn đầu
+logic) | Server Components, streaming,
+Route Handlers trong cùng dự án
+Ngôn ngữ, framework | TypeScript, Next.js 16 (App Router), | Nhanh, tiết kiệm dung lượng,
+React | lockfile chặt chẽ
+Có sẵn RLS, Auth và Storage
+Quản lý gói | pnpm | trong gói miễn phí
+Tận dụng free tier, có dự phòng
+Dữ liệu, xác thực, lưu file | Supabase (Postgres, Auth, Storage) | khi hết hạn mức
+
+AI dịch | Gemini (chính), OpenRouter model | Miễn phí, chạy trên trình duyệt,
+miễn phí (dự phòng), Grok (tùy chọn khi | không tốn tài nguyên máy chủ
+Giọng đọc | cần chất lượng cao, trả phí) | Tenor API đã ngừng cung cấp
+GIF trong bình luận | cho bên thứ ba từ 30/06/2026
+Emoji | Web Speech API | Không cần lưu ảnh, hiển thị theo
+(SpeechSynthesis) | font hệ thống
+Không cần hàng đợi hay worker
+GIPHY API, kèm bộ nhãn dán nội bộ | riêng
+làm dự phòng | Dịch vụ email mặc định của
+Supabase chỉ dùng để thử nghiệm
+Emoji Unicode, bộ chọn emoji frimousse | Không cần Redis
+Không thể vượt qua bộ lọc, giới
+Việc nền | after() của Next.js và pg_cron của | hạn tần suất bằng cách ghi thẳng
+Email xác thực | Supabase | vào bảng
+Giới hạn tần suất | Sửa lỗi chính tả không làm
+Ghi dữ liệu | SMTP riêng cấu hình trong Supabase | truyện, chương biến mất
+Auth | Không có đường vòng qua kiểm
+Sửa nội dung đã công khai | duyệt
+Sửa nội dung công khai ngay | Bảng đếm và hàm trong Postgres | Bám sát chi phí thật, tránh vài
+(bình luận, đoạn dịch, đánh giá) | người dùng hết hạn mức chung
+Hạn mức dịch | Trình duyệt chỉ đọc qua Data API; mọi
+thao tác ghi đi qua /api/v1 rồi tới | Kết quả tốt hơn mà không cần
+Thuật toán xếp hạng, gợi ý | hàm RPC trong schema api | dịch vụ tìm kiếm hay gợi ý riêng
+
+Tối ưu AI | Lưu thành bản sửa chờ duyệt, bản công | Đoạn đầu hiện nhanh, ít lỗi 429,
+khai giữ nguyên | dùng hạn mức miễn phí hiệu quả
+Component dùng chung
+Chạy cùng bộ luật với lúc tạo: từ cấm, | Giao diện thống nhất, dễ tiếp cận,
+Chatbot AI | liên kết, hạn chế, tần suất, kiểm toán | ít mã lặp
+
+Tính theo ký tự, trừ một lần cho mỗi | Giữ hạn mức AI cho dịch; giải
+người, chương, ngày; có trần toàn hệ | thích sự cố chính xác, không phụ
+thống và phần dành riêng cho kiểm | thuộc AI
+duyệt
+
+Điểm liên quan tổng hợp, trung bình
+Bayes, điểm thịnh hành giảm theo thời
+gian, lọc cộng tác theo truyện; tính bằng
+SQL và pg_cron (3.8)
+
+Kiểm tra hạn mức theo nhà cung cấp
+trước khi gọi, khối đầu nhỏ, giới hạn
+token, hủy khi rời trang, không gửi song
+song dự phòng (4.4)
+
+Bộ component duy nhất dựa trên
+shadcn/ui, mẫu thông báo, ô nhập, hộp
+thoại, trạng thái (6.7)
+
+Đặt ở Hướng phát triển; bản 6 làm trước
+phần không dùng AI (trang trợ giúp, giải
+thích trạng thái) (13.3)
+

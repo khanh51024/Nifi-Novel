@@ -1,0 +1,2620 @@
+8. Thiết kế cơ sở dữ liệu
+
+8.1. Nguyên tắc | Cách áp dụng
+
+Nguyên tắc | anon và authenticated chỉ có quyền SELECT. Không bảng
+Trình duyệt chỉ đọc | nào cấp INSERT, UPDATE, DELETE cho hai vai trò này, nên
+không thể ghi thẳng qua Data API bằng publishable key để vượt
+Mọi thao tác ghi qua RPC | qua bộ lọc, giới hạn tần suất hay khóa lũy đẳng
+
+Biết ai thực hiện | 55 hàm trong schema api (mục 8.7), SECURITY DEFINER, chỉ
+RLS cho mọi bảng public | service_role được gọi. Route Handler /api/v1 xác minh
+Quyền theo cột | JWT rồi gọi hàm với p_actor là người dùng; hàm tự kiểm tra
+KD/QT phải có MFA | quyền, trạng thái khóa, tần suất trong cùng giao dịch
+
+Khóa tài khoản có hiệu lực ngay | Hàm api đặt app.actor_id bằng set_config(...,
+Hàm đặc quyền an toàn | true); trigger kiểm toán đọc qua private.actor(), nên thao
+tác bằng secret key vẫn ghi đúng người thực hiện
+Đếm bằng trigger, tính lại thay vì cộng dồn
+Nội dung đã công khai không biến mất khi | Bật RLS ở mọi bảng; mọi policy là FOR SELECT; dùng
+sửa | (select auth.uid()) và ghi rõ to anon hoặc to
+Ngày theo giờ Việt Nam | authenticated
+Mã lỗi thống nhất
+Xóa mềm | Cột nội bộ (độ tin cậy, trạng thái khóa, mã băm, khóa thuê dịch)
+không được cấp quyền đọc
+
+Policy đọc dữ liệu kiểm duyệt gọi
+private.is_staff_session(): có vai trò KD/QT và JWT
+có aal = aal2. Máy chủ kiểm tra aal2 trước khi gọi các hàm
+api dành cho KD/QT
+
+profiles.banned_until được kiểm tra trong mọi hàm ghi
+(private.assert_active), không phụ thuộc thời hạn access
+token
+
+search_path = '', gọi tên đầy đủ schema.đối_tượng;
+alter default privileges ... revoke
+execute ... from public cho public, private, api
+để hàm mới không tự động gọi được
+
+Số chương, số chương đã dịch, số đánh giá, số biểu cảm được tính
+lại từ dữ liệu nguồn; số liệu nằm ở bảng novel_stats riêng để
+lượt xem, yêu thích không ghi đè dòng novels
+
+Bản sửa của truyện, chương nằm ở novel_revisions,
+chapter_revisions; bản công khai giữ nguyên tới khi bản
+sửa được duyệt
+
+Mọi hạn mức, thống kê theo ngày dùng private.vn_today()
+(Asia/Ho_Chi_Minh)
+
+Hàm ném PT400, PT401, PT403, PT404, PT409, PT422,
+PT429; PostgREST trả đúng mã HTTP, máy chủ đổi sang định
+dạng RFC 9457
+
+Truyện, chương, bình luận có deleted_at; bình luận chưa có trả
+lời thì xóa cứng
+
+Các schema:
+
+• public: bảng nghiệp vụ, mở qua Data API, chỉ đọc với trình duyệt.
+
+• api: hàm ghi dữ liệu. Thêm vào “Exposed schemas” của Data API để máy chủ gọi bằng
+supabase.schema('api').rpc(); chỉ service_role có EXECUTE.
+
+• private: hàm tiện ích và bảng nội bộ (hạn mức, giới hạn tần suất, khóa lũy đẳng, từ cấm,
+nhật ký kiểm toán). Không mở qua API.
+
+• extensions: pg_trgm, unaccent, citext, pgcrypto, pg_cron.
+• auth, storage: do Supabase quản lý; chỉ thêm trigger trên auth.users.
+Tổng quan: 39 bảng (32 bảng public, 7 bảng private), 23 kiểu enum, 25 trigger, 32 policy, 55
+hàm api. Toàn bộ DDL ở Phụ lục B, đã chạy và kiểm thử trên PostgreSQL 16 (mục 8.12).
+
+8.2. Sơ đồ quan hệ thực thể
+
+Sơ đồ được chia theo nhóm để dễ đọc. Mỗi thực thể chỉ ghi khóa chính (PK) và khóa ngoại (FK);
+thực thể của nhóm khác xuất hiện với khóa chính để thể hiện liên kết. Danh sách cột đầy đủ ở
+mục 8.4. Sơ đồ được sinh tự động từ catalog của PostgreSQL sau khi chạy DDL, nên luôn khớp
+với phụ lục DDL.
+8.2.1. Người dùng và truyện
+
+8.2.2. Chương, bản dịch, thuật ngữ
+8.2.3. Hoạt động của người đọc, bình luận, thông báo
+
+8.2.4. Kiểm duyệt, AI, cấu hình, bảng nội bộ
+
+8.3. Kiểu liệt kê (enum) | Giá trị
+ok, error, blocked
+Kiểu | translate, moderation, glossary_extract
+ai_call_status | gemini, openrouter, grok, human
+ai_feature | info, warning
+ai_provider | reader, author, moderator, admin
+announcement_level | approve, review, reject, error
+app_role | open, resolved, dismissed
+auto_decision | global, genre, novel
+feedback_status | en, zh, vi
+glossary_scope | draft, pending, approved, rejected, flagged
+lang | new_chapter, comment_reply, comment_reaction,
+moderation_status | novel_comment, moderation_result, report_result,
+notification_type | author_request_result, comment_hidden, warning
+ongoing, completed, hiatus
+novel_status | submit, revision, report, ai_flag, appeal
+queue_source | pending, approved, rejected
+queue_status | like, love, haha, wow, sad, angry
+reaction_type | copyright, sexual, violence, hate, spam, other
+report_reason | open, resolved, dismissed
+report_status
+Kiểu | Giá trị
+request_status | pending, approved, rejected
+revision_status | pending, approved, rejected, withdrawn
+target_type | novel, chapter, comment, rating, glossary_term,
+profile
+term_status | proposed, approved, rejected, superseded
+term_type | person, place, sect, skill, item, realm, other
+translation_status | processing, done, failed, superseded
+
+8.4. Đặc tả chi tiết các bảng
+
+Mỗi bảng có đủ: kiểu dữ liệu, cho phép NULL hay không, giá trị mặc định, ràng buộc (PK khóa
+chính, FK khóa ngoại kèm hành vi ON DELETE, UK duy nhất, CHECK) và ý nghĩa từng cột. Phần
+dưới mỗi bảng liệt kê ràng buộc nhiều cột, index và trigger. Nội dung được sinh từ catalog sau
+khi chạy DDL ở Phụ lục B trên PostgreSQL 16, cột “Ý nghĩa” lấy từ comment on column.
+
+Quy ước: “Có” ở cột Null nghĩa là cho phép NULL; độ dài tính bằng ký tự (char_length); [gin],
+[brin] là loại index khác B-tree.
+
+8.4.1. Người dùng và phân quyền
+
+Bảng public.profiles
+Hồ sơ người dùng, một dòng cho mỗi tài khoản trong auth.users.
+
+Cột | Kiểu | Null  Mặc | Ý nghĩa
+id | uuid | Khôn  định Ràng buộc
+username | citext | g | Trùng auth.users.id
+Khôn | PK; FK → auth.users(id),
+display_name | text | g | cascade | Tên người dùng
+bio | text | duy nhất, không
+avatar_path | text | Khôn | (((username) ~ '^[a- | phân biệt hoa
+public_favorites | g | z0-9_]{3,30}$')); UK | thường
+trust_level | boolean | Có
+Có | độ dài 1–50 | Tên hiển thị
+is_system | smallint
+Khôn | độ dài ≤ 300 | Giới thiệu ngắn
+banned_until | boolean | g | độ dài ≤ 300
+muted_until | Đường dẫn ảnh đại
+timestampt  Khôn  false | diện trong bucket
+z | g | avatars
+timestampt | 0 | 0–3
+z | Khôn | Cho người khác
+g | false | xem danh sách yêu
+thích
+Có
+Độ tin cậy 0 (mới)
+Có | đến 3, do hệ thống
+hoặc kiểm duyệt
+viên đặt
+
+Tài khoản hệ thống
+nhận truyện của
+người đã xóa tài
+khoản
+
+Bị khóa tới thời
+điểm này; mọi thao
+tác ghi bị từ chối
+
+Bị cấm bình luận,
+đánh giá tới thời
+
+Mặc
+
+Cột | Kiểu | Null định Ràng buộc | Ý nghĩa
+điểm này
+username_changed_a timestampt Có | Lần đổi username
+gần nhất (giới hạn
+t | z | 30 ngày)
+Thời điểm tạo
+created_at | timestampt | Khôn | now(
+updated_at | z | g | ) | Thời điểm sửa gần
+nhất
+timestampt | Khôn | now(
+z | g | )
+
+Trigger: profiles_ban_audit, profiles_updated_at.
+
+Bảng public.user_settings
+
+Cài đặt cá nhân.
+
+Mặc
+
+Cột | Kiểu | Null | định | Ràng buộc | Ý nghĩa
+user_id | uuid | Người dùng
+Không | PK; FK →
+reader | jsonb | profiles(id), | Cài đặt giao diện đọc (màu
+voice | jsonb | Không ‘{}’ | cascade | nền, font, cỡ chữ…)
+notify | jsonb | Không ‘{}’ | Cài đặt giọng đọc gần nhất
+show_mature | boolean | Không ‘{}’ | object, ≤ 4096  (gợi ý cho thiết bị mới)
+Không false | byte | Bật, tắt từng loại thông báo
+updated_at | timestamptz
+object, ≤ 4096  Đã xác nhận đủ 18 tuổi và
+byte | muốn xem truyện gắn nhãn
+trưởng thành
+object, ≤ 4096  Thời điểm sửa gần nhất
+byte
+
+Không now()
+
+Trigger: user_settings_updated_at.
+Bảng public.user_roles
+Vai trò của người dùng (một người có thể có nhiều vai trò).
+
+Cột | Kiểu | Null | Mặc | Ràng buộc | Ý nghĩa
+user_id | uuid | Không | định | Người dùng
+PK (ghép); FK →
+role | app_role | Không | now() | profiles(id), cascade | Vai trò
+granted_by | uuid | Có | Quản trị viên
+PK (ghép) | cấp vai trò
+created_at | timestamptz  Không | Thời điểm cấp
+FK → profiles(id), set
+null
+
+Index: user_roles_granted_by_idx (granted_by).
+Trigger: user_roles_audit.
+Bảng public.author_requests
+Yêu cầu trở thành tác giả.
+
+Cột | Kiểu | Null  Mặc định | Ràng buộc | Ý nghĩa
+id | uuid | Khôn  gen_random_uuid(  PK | Mã yêu cầu
+user_id | uuid | g | )
+Khôn | FK → | Người gửi
+message | text | g | ‘pending’ | profiles(id),
+status | request_status | cascade | Lời giới thiệu, kế
+reviewed_by | uuid | Khôn | độ dài 1–1000  hoạch đăng truyện
+g | Trạng thái xử lý
+decision_reason  text | Khôn
+created_at | timestamptz | g | FK → | Quản trị viên xử
+reviewed_at | timestamptz | Có | profiles(id),  lý
+set null
+Có | Lý do quyết định
+Khôn | độ dài ≤ 500 | Thời điểm gửi
+g
+Có | now()
+
+Thời điểm xử lý
+
+Index: author_requests_one_pending unique (user_id) WHERE (status = ‘pending’);
+author_requests_reviewed_by_idx (reviewed_by).
+
+8.4.2. Truyện
+
+Bảng public.genres
+Thể loại truyện.
+
+Cột | Kiểu | Null | Mặc định | Ràng buộc | Ý nghĩa
+id | smallint  Không | identity | PK
+slug | text | Mã thể
+Không | khớp ^[a-z0-9-]{1,60}$; | loại
+name | text | UK
+Định
+description | text | Không | độ dài 1–60 | danh
+sort_order | smallint | trên
+is_active | boolean | Có | độ dài ≤ 500 | URL
+Không 0
+Tên
+Không true | tiếng
+Việt
+
+Mô tả
+
+Thứ tự
+hiển thị
+
+Còn sử
+dụng
+
+Bảng public.novels
+Truyện. Nội dung đang công khai; bản sửa chờ duyệt nằm ở novel_revisions.
+
+Nul
+
+Cột | Kiểu | l | Mặc định | Ràng buộc | Ý nghĩa
+id | uuid | Mã truyện
+Khô gen_random_ PK
+slug | text | ng uuid() | Định danh trên
+URL, sinh một
+Khô | khớp ^[a-z0-9-] | lần; slug cũ lưu ở
+novel_slug_histor
+ng | {1,120}$; UK
+
+Nul
+
+Cột | Kiểu | l | Mặc định | Ràng buộc | Ý nghĩa
+title | text | độ dài 1–300
+Khô | độ dài ≤ 300 | y
+ng | tối đa 10 phần tử
+độ dài ≤ 200 | Tên truyện tiếng
+title_original | text | Có | FK → profiles(id), restrict  Việt (bắt buộc kể
+alt_titles | text[] | cả truyện tiếng
+Khô ‘{}’[] | khớp ^[0-9a-f-] | Anh, tiếng Trung)
+author_name | text | ng | {36}/[a-f0-9]
+uploader_id | uuid | Có | {16,64}\.webp$ | Tên gốc
+độ dài ≤ 5000
+source_lang | lang | Khô | Tên khác, tối đa
+ng | 10
+origin_lang | lang | Khô
+ng | Tác giả gốc
+
+Có | Người đăng (chủ
+truyện)
+status | novel_status Khô ‘ongoing’
+ng | Ngôn ngữ nội
+moderation_stat | dung chương; vi
+us | moderation_s Khô ‘draft’ | thì không cần dịch
+
+tatus | ng | Ngôn ngữ gốc của
+tác phẩm khi đăng
+is_mature | boolean | Khô false | bản dịch tiếng
+ng | Việt do người
+dịch
+author_hidden | boolean | Khô false
+featured_until | timestamptz  ng | Tình trạng sáng
+tác
+Có
+Trạng thái kiểm
+cover_path | text | Có | duyệt của bản
+đang công khai
+description | text | Có
+Có yếu tố bạo lực
+search_vector | tsvector | Có | hoặc nhạy cảm,
+chỉ hiện với người
+title_search | text | Có | đã xác nhận 18
+tuổi
+rights_confirme timestamptz Có
+d_at | Tác giả tạm ẩn
+truyện
+Được ghim nổi
+bật tới thời điểm
+này
+
+Đường dẫn ảnh
+bìa, dạng
+{novel_id}/{hash
+}.webp (R4)
+
+Mô tả tiếng Việt,
+bắt buộc khi gửi
+duyệt
+
+Vector tìm kiếm
+toàn văn, do
+trigger tính
+
+Tên, tên gốc, tên
+khác viết thường,
+bỏ dấu (trigger
+tính); tìm gần
+đúng bằng trigram
+(bản 6)
+
+Thời điểm người
+đăng cam kết có
+quyền đăng
+Nul
+
+Cột | Kiểu | l | Mặc định | Ràng buộc | Ý nghĩa
+created_at | timestamptz | Thời điểm tạo
+updated_at | Khô now()
+timestamptz | ng | Thời điểm sửa nội
+published_at | dung gần nhất
+deleted_at | Khô now() | (không đổi khi
+ng | thống kê thay đổi)
+Lần đầu được
+timestamptz Có | công khai
+timestamptz Có | Xóa mềm
+
+Index: novels_search_idx (search_vector) [gin]; novels_title_original_trgm (title_original
+extensions.gin_trgm_ops) [gin]; novels_uploader_idx (uploader_id); novels_published_idx
+(published_at DESC, id) WHERE ((moderation_status = ‘approved’) AND (deleted_at IS NULL)
+AND (NOT author_hidden)); novels_featured_idx (featured_until) WHERE (featured_until IS
+NOT NULL).
+
+Trigger: novels_after, novels_before, novels_deleted.
+
+Bảng public.novel_genres
+Truyện thuộc thể loại (tối đa 5 thể loại mỗi truyện).
+
+Cột | Kiểu | Null | Mặc định  Ràng buộc | Ý nghĩa
+novel_id | uuid | Không | Truyện
+FK → novels(id), cascade;
+genre_id | smallint | Không | PK (ghép) | Thể loại
+
+PK (ghép); FK →
+genres(id), restrict
+
+Index: novel_genres_genre_idx (genre_id, novel_id).
+Bảng public.novel_stats
+Số liệu đếm sẵn của truyện, tách khỏi novels để không đổi updated_at và tránh khóa dòng nóng.
+
+Cột | Kiểu | Mặc  Ràng buộc | Ý nghĩa
+novel_id | uuid | Null định | Truyện
+PK; FK →
+chapter_count | integer | Khôn | novels(id),  Số chương đang công khai
+g | cascade
+
+Khôn 0 | ≥0
+g
+translated_chapter_co | integer | ≥0 | Số chương có bản dịch tiếng
+unt | integer | Khôn 0
+g | Việt chính
+favorite_count
+Khôn 0 | ≥0 | Số lượt yêu thích
+g
+view_count | bigint | ≥0 | Tổng lượt xem
+Khôn 0
+views_7d | integer | g | ≥0 | Lượt xem 7 ngày gần nhất
+
+Khôn 0 | (pg_cron tính hằng ngày)
+g
+rating_count | integer | ≥0 | Số lượt đánh giá đang hiển thị
+Khôn 0
+rating_sum | integer | g | ≥0 | Tổng điểm đánh giá
+
+Khôn 0
+g
+
+Cột | Kiểu | Null | Mặc | Ràng buộc  Ý nghĩa
+latest_chapter_at | định | ≥0
+updated_at | timestamptz Có | 0–5 | Thời điểm công khai chương
+trend_score | now() | mới nhất
+timestamptz  Khôn | 0
+rating_score | real | g | Thời điểm cập nhật số liệu
+Khôn | Điểm thịnh hành, giảm một nửa
+g | sau mỗi
+rank.trend_half_life_
+real | Khôn | days ngày (bản 6, 3.8.2)
+
+g | Điểm đánh giá trung bình
+Bayes; 0 khi dưới
+rank.rating_min_votes
+lượt (bản 6)
+
+Index: novel_stats_latest_idx (latest_chapter_at DESC, novel_id); novel_stats_fav_idx
+(favorite_count DESC, novel_id); novel_stats_views_idx (views_7d DESC, novel_id);
+novel_stats_chapters_idx (chapter_count); novel_stats_trend_idx (trend_score DESC,
+novel_id); novel_stats_rating_idx (rating_score DESC, novel_id).
+
+Bảng public.novel_similar (bản 6)
+
+Top K truyện tương tự của mỗi truyện, pg_cron tính lại mỗi đêm (3.8.3). Không chứa dữ liệu
+người dùng.
+
+Cột | Kiểu | Mặc | Ràng buộc | Ý nghĩa
+novel_id | uuid | Null định | PK (ghép); FK → | Truyện gốc
+similar_id | uuid | Không | novels(id), cascade
+Không | PK (ghép); FK → | Truyện tương tự
+score | real | novels(id), cascade; khác
+Không | novel_id | Điểm tổng hợp 0,6 ×
+coread | real | 0–1 | đồng đọc + 0,3 × Jaccard
+genre_jac | real | Không 0 | thể loại + 0,1 × cùng
+computed_at  timestamptz | Không 0 | 0–1 | ngôn ngữ
+Không now() | Cosine theo tập người
+0–1 | đọc (từ 3 người chung)
+Hệ số Jaccard của tập
+thể loại
+Thời điểm tính
+
+Index: novel_similar_similar_idx (similar_id); novel_similar_rank_idx (novel_id, score
+DESC).
+
+Bảng public.novel_daily_stats
+
+Lượt xem theo ngày (giờ Việt Nam) cho thống kê của tác giả.
+
+Cột | Kiểu | Null | Mặc định  Ràng buộc | Ý nghĩa
+novel_id | uuid | Không | 0 | PK (ghép); FK → | Truyện
+novels(id), cascade
+day | date | Không | PK (ghép) | Ngày
+views | integer | Không | Số lượt xem
+≥0
+
+Bảng public.novel_slug_history
+Slug cũ để chuyển hướng 301.
+
+Cột | Kiểu | Null | Mặc định  Ràng buộc | Ý nghĩa
+old_slug | text | Không | now() | PK | Slug cũ
+novel_id | uuid | Không | Truyện
+FK → novels(id),
+changed_at | timestamptz | Không | cascade | Thời điểm
+đổi
+
+Index: novel_slug_history_novel_idx (novel_id).
+
+Bảng public.novel_revisions
+Bản sửa thông tin truyện đã công khai, chờ duyệt; bản cũ vẫn hiển thị.
+
+Cột | Kiểu | Null  Mặc định | Ràng buộc | Ý
+PK | nghĩa
+id | uuid | Khôn  gen_random_uui
+g | d() | FK → novels(id), cascade | Mã bản
+sửa
+novel_id | uuid | Khôn
+g | Truyện
+proposed_by  uuid | FK → profiles(id), set null
+Có | Người
+sửa
+title | text | Khôn | độ dài 1–300
+g | độ dài ≤ 300 | Tên
+title_original text | mới
+Có
+Tên
+alt_titles | text[] | Khôn ‘{}’[] | tối đa 10 phần tử | gốc
+author_name  text | g | độ dài ≤ 200 | mới
+
+Có | Tên
+khác
+description  text | Có | độ dài ≤ 5000 | mới
+cover_path | text | Có
+khớp | Tác giả
+is_mature | boolean | Khôn false | ^[0-9a-f-]{36}/[a- | gốc
+g | f0-9]{16,64}\.webp$ | mới
+
+status | revision_status Khôn ‘pending’ | Mô tả
+created_at | g | mới
+decided_at
+timestamptz | Khôn now() | Ảnh
+g | bìa mới
+
+timestamptz | Có | Nhãn
+trưởng
+thành
+mới
+
+Trạng
+thái
+bản sửa
+
+Thời
+điểm
+gửi
+
+Thời
+điểm
+quyết
+định
+
+Index: novel_revisions_one_pending unique (novel_id) WHERE (status = ‘pending’);
+novel_revisions_proposed_by_idx (proposed_by).
+
+Bảng public.novel_ratings
+
+Đánh giá truyện 1 đến 5 sao kèm nhận xét ngắn, mỗi người một lượt.
+
+Cột | Kiểu | Null Mặc định | Ràng buộc | Ý nghĩa
+id | uuid
+Khô gen_random_uui UK | Mã đánh giá (dùng
+user_id | uuid | ng d() | làm target_id khi
+novel_id | uuid | báo cáo, kiểm
+score | smallint | duyệt)
+review | text
+Khô | PK (ghép); FK Người đánh giá
+
+ng | → profiles(id),
+
+cascade
+
+Khô | PK (ghép); FK Truyện
+
+ng | → novels(id),
+
+cascade
+
+Khô | 1–5 | Điểm 1 đến 5
+
+ng
+
+Có | độ dài ≤ 1000 Nhận xét
+
+moderation_statu moderation_stat Khô ‘approved’  <> ‘draft’ | approved, rejected
+(bị ẩn) hoặc flagged
+s | us | ng | Thời điểm tạo
+
+created_at  timestamptz  Khô now() | Thời điểm sửa
+ng
+
+updated_at  timestamptz  Khô now()
+ng
+
+Index: novel_ratings_novel_idx (novel_id, created_at DESC) WHERE (moderation_status =
+‘approved’).
+
+Trigger: ratings_stats, ratings_updated_at.
+
+8.4.3. Chương và bản dịch
+
+Bảng public.chapters
+Chương (nội dung đang công khai); bản sửa chờ duyệt nằm ở chapter_revisions.
+
+Cột | Kiểu | Null  Mặc định | Ràng buộc | Ý nghĩa
+id | uuid | Khôn | PK | Mã chương
+novel_id | uuid | g | gen_random_uui
+Khôn  d() | FK → | Truyện
+number | integer | g | novels(id),
+cascade | Số thứ tự, dùng sắp
+label | text | Khôn | >0 | xếp và trên URL
+g | (chuong-{number})
+volume | smallint | Nhãn hiển thị tùy
+Có | độ dài ≤ 50 | chọn, ví dụ “Ngoại
+title | text | truyện 1”
+Có | 1–999 | Số quyển (tùy chọn),
+dùng để nhóm mục
+Khôn | độ dài 1– | lục (4.12)
+g | 300 | Tiêu đề chương
+(ngôn ngữ gốc)
+Cột | Kiểu | Null  Mặc định  Ràng buộc  Ý nghĩa
+content | text
+Khôn | độ dài 1–  Nội dung văn bản
+g | 100000 | thuần, đoạn văn
+phân tách bằng dòng
+char_count | integer | Khôn 0 | trống
+content_hash | bytea | g
+Số ký tự, trigger tính
+Khôn ‘’
+g | SHA-256 của nội
+dung, trigger tính;
+moderation_status  moderation_statu  Khôn  ‘draft’ | dùng chống trùng và
+created_at | s | g | now() | kiểm tra bản dịch
+updated_at | timestamptz | now() | còn khớp
+published_at | Khôn
+timestamptz | g | Trạng thái kiểm
+duyệt
+timestamptz | Khôn
+g | Thời điểm tạo
+
+Có | Thời điểm sửa gần
+nhất
+notified_at | timestamptz | Có
+Lần đầu được công
+deleted_at | timestamptz | Có | khai
+
+Đã gửi thông báo
+chương mới
+(pg_cron đặt)
+
+Xóa mềm
+
+Ràng buộc bảng: UK (novel_id, number) DEFERRABLE; UK (id, novel_id).
+Index: chapters_content_hash_idx (content_hash); chapters_public_idx (novel_id, number)
+WHERE ((moderation_status = ‘approved’) AND (deleted_at IS NULL)).
+Trigger: chapters_after, chapters_before.
+
+Bảng public.chapter_revisions
+Bản sửa của chương đã công khai, chờ duyệt.
+
+Cột | Kiểu | Null Mặc định | Ràng buộc | Ý nghĩa
+id | uuid | Không gen_random_uuid()  PK | Mã bản
+chapter_id | uuid | Không | sửa
+FK → | Chương
+proposed_by | uuid | Có | chapters(id),
+cascade | Người
+title | text | Không | FK → | sửa
+content | text | Không | profiles(id), set
+content_hash | bytea | Không ‘’ | null | Tiêu đề
+độ dài 1–300 | mới
+status | revision_status | Không ‘pending’ | Nội dung
+created_at | timestamptz | Không now() | độ dài 1–100000 | mới
+SHA-256
+nội dung
+mới
+Trạng thái
+bản sửa
+Thời
+
+Cột | Kiểu | Null Mặc định | Ràng buộc  Ý nghĩa
+decided_at  timestamptz | Có
+điểm gửi
+
+Thời
+điểm
+quyết
+định
+
+Index: chapter_revisions_proposed_by_idx (proposed_by); chapter_revisions_one_pending
+unique (chapter_id) WHERE (status = ‘pending’).
+
+Bảng public.chapter_translations
+Bản dịch tiếng Việt của chương; mỗi lần dịch lại tạo một dòng mới.
+
+Cột | Kiểu | Null  Mặc định | Ràng buộc | Ý nghĩa
+id | uuid | Khôn  gen_random_uu  PK | Mã bản dịch
+chapter_id | uuid | g | id() | FK →
+lang | Khôn  ‘vi’ | chapters(id),  Chương
+target_lang | bytea | g | cascade
+source_hash | ’’ | = ‘vi’ | Ngôn ngữ đích (chỉ
+text | Khôn | vi)
+glossary_fingerpri | g | ‘processing’ | độ dài ≤ 200 | content_hash của
+nt | ai_provider | Khôn  ‘{}’ | chương lúc dịch;
+text | g | false | độ dài ≤ 100 | khác hash hiện tại
+provider | translation_status | nghĩa là bản dịch
+text | Khôn  now() | độ dài ≤ 300 | của phiên bản cũ
+model | jsonb | g | object, ≤ | Dấu phiên bản các
+status | integer | 600000 byte | bảng thuật ngữ đã
+title | boolean | Có | >0 | dùng, ví dụ n12-g4-
+paragraphs | x7
+uuid | Có | FK → | Nhà cung cấp;
+total_paragraphs | timestamptz | Khôn | profiles(id),  human khi đoạn
+is_canonical | timestamptz | g | set null | được người sửa tay
+Có | Model đã dùng
+requested_by
+Khôn | Trạng thái
+lease_until | g
+Tiêu đề chương đã
+created_at | Khôn | dịch
+g | Đoạn đã dịch dạng
+Khôn | {“chỉ số đoạn gốc”:
+g | “văn bản”}
+Tổng số đoạn của
+Có | bản gốc
+Bản dịch chính
+Có | đang hiển thị (tối
+đa một bản mỗi
+Khôn | chương)
+Người yêu cầu dịch
+
+Hạn giữ khóa dịch;
+quá hạn thì người
+khác được dịch tiếp
+Thời điểm tạo
+
+Cột | Kiểu | Null | Mặc định  Ràng buộc Ý nghĩa
+updated_at | timestamptz | now()
+completed_at | timestamptz | g | Thời điểm lưu đoạn
+gần nhất
+Khôn | Thời điểm hoàn tất
+g
+
+Có
+
+Ràng buộc bảng: (((NOT is_canonical) OR (status = 'done'))).
+
+Index: translations_one_canonical unique (chapter_id, target_lang) where is_canonical;
+translations_one_processing unique (chapter_id, target_lang) WHERE (status = ‘processing’);
+translations_requested_by_idx (requested_by); translations_lease_idx (lease_until) WHERE
+(status = ‘processing’).
+
+Trigger: translations_stats, translations_updated_at.
+
+Bảng public.translation_feedback
+
+Báo lỗi bản dịch theo đoạn.
+
+Cột | Kiểu | Null | Mặc định | Ràng buộc | Ý nghĩa
+id | uuid | PK | Mã báo lỗi
+translation_id  uuid | Khôn | gen_random_uui
+g | d() | FK → | Bản dịch
+user_id | uuid | chapter_translations(id),
+paragraph_inde  integer | Khôn | cascade | Người báo
+x | text | g | FK → profiles(id), set
+message | feedback_statu | null | Chỉ số đoạn gốc
+status | s | Có | ≥0
+handled_by | uuid | Nội dung góp ý
+Khôn | ‘open’ | độ dài 1–500
+created_at | timestamptz | g | Trạng thái xử lý
+handled_at | timestamptz | FK → profiles(id), set
+Khôn | null | Chủ truyện
+g | hoặc kiểm
+duyệt viên xử lý
+Khôn | Thời điểm báo
+g
+Thời điểm xử lý
+Có
+
+Khôn now()
+g
+
+Có
+
+Index: translation_feedback_translation_idx (translation_id, status);
+translation_feedback_user_idx (user_id); translation_feedback_handled_by_idx (handled_by).
+
+8.4.4. Bảng thuật ngữ
+
+Bảng public.glossaries
+Bảng thuật ngữ theo phạm vi truyện, thể loại hoặc dùng chung.
+
+Cột | Kiểu | Null | Mặc định | Ràng buộc | Ý nghĩa
+id | uuid | Không | PK | Mã bảng thuật ngữ
+gen_random_uuid(
+scope | glossary_scope  Không  ) | Phạm vi
+novel_id | uuid | Có | Truyện (khi scope =
+FK → | novel); chủ truyện là
+novels(id),
+
+Cột | Kiểu | Null Mặc định | Ràng buộc | Ý nghĩa
+genre_id | smallint | Có | cascade | người quản lý
+FK → | Thể loại (khi scope =
+source_lang  lang | Không | genres(id), | genre)
+version | integer | Không 1 | cascade
+created_at | timestamptz  Không now() | <> ‘vi’ | Ngôn ngữ nguồn của
+updated_at | timestamptz  Không now() | thuật ngữ
+>0 | Tăng khi thuật ngữ đã
+duyệt thay đổi
+Thời điểm tạo
+
+Thời điểm thay đổi gần
+nhất
+
+Ràng buộc bảng: CHECK nhiều cột (xem DDL): scope, novel_id, genre_id.
+
+Index: glossaries_one_per_novel unique (novel_id) WHERE (scope = ‘novel’);
+glossaries_one_per_genre unique (genre_id, source_lang) WHERE (scope = ‘genre’);
+glossaries_one_global unique (source_lang) WHERE (scope = ‘global’).
+
+Bảng public.glossary_terms
+
+Thuật ngữ; mỗi thuật ngữ gốc có tối đa một bản approved trong một bảng.
+
+Cột | Kiểu | Null  Mặc định | Ràng buộc | Ý nghĩa
+id | uuid | PK | Mã thuật ngữ
+Khôn  gen_random_uui
+glossary_id  uuid | g | d() | FK → | Bảng thuật ngữ
+glossaries(id),
+Khôn | cascade | Thuật ngữ gốc
+g | độ dài 1–100 | (chuẩn hóa NFC)
+Bản dịch chuẩn
+source_term  text | Khôn | độ dài 1–100
+target_term  text | g
+term_type | term_type | ‘other’ | Loại thuật ngữ
+aliases | text[] | Khôn
+status | term_status  g | ‘{}’[] | tối đa 10 phần tử Biến thể, tên gọi tắt
+
+Khôn  ‘proposed’ | proposed, approved,
+g | rejected, superseded
+50 | (bị bản mới thay)
+Khôn  now()
+g | Thuật ngữ đã duyệt
+mà đề xuất này
+Khôn | muốn thay
+g
+Người đề xuất (null
+replaces_term_id uuid | Có | FK → | nếu do AI gợi ý)
+glossary_terms(id),
+proposed_by  uuid | Có | set null | Người duyệt hoặc từ
+decided_by | chối
+note | uuid | Có | FK → profiles(id),
+priority | set null | Ghi chú
+created_at | text | Có
+decided_at | smallint | FK → profiles(id), | Ưu tiên khi khớp
+timestamptz  Khôn | set null | trùng (0 đến 100)
+timestamptz  g
+độ dài ≤ 300 | Thời điểm tạo
+Khôn
+g | 0–100
+
+Có | Thời điểm quyết
+định
+
+Index: glossary_terms_one_approved unique (glossary_id, lower(source_term)) WHERE (status
+= ‘approved’); glossary_terms_glossary_status_idx (glossary_id, status);
+glossary_terms_proposed_by_idx (proposed_by); glossary_terms_decided_by_idx (decided_by);
+glossary_terms_replaces_idx (replaces_term_id).
+
+Trigger: glossary_terms_version.
+
+8.4.5. Lịch sử đọc, yêu thích, dấu trang
+
+Bảng public.reading_progress
+
+Lịch sử và vị trí đọc gần nhất của mỗi truyện.
+
+Cột | Kiểu | Mặc  Ràng buộc | Ý nghĩa
+user_id | uuid | Null định | PK (ghép); FK → | Người đọc
+novel_id | uuid | Không | profiles(id), cascade
+chapter_id | uuid | Không | PK (ghép); FK → | Truyện
+paragraph_index | integer | novels(id), cascade; FK
+percent | real | Không | ghép | Chương đang đọc (phải
+Không 0 | FK ghép | thuộc truyện)
+client_ts | timestamptz  Không 0 | Chỉ số đoạn của bản
+updated_at | timestamptz | ≥0 | gốc
+Không | Phần trăm đã đọc của
+(((percent >= | chương
+Không now() | (0) precision)
+AND (percent <= | Thời điểm phía trình
+(1) | duyệt, đã kẹp không
+precision))) | vượt quá giờ máy chủ
+Giờ máy chủ khi ghi
+
+Ràng buộc bảng: FK (chapter_id, novel_id) → chapters(id, novel_id), cascade.
+
+Index: reading_progress_user_idx (user_id, updated_at DESC); reading_progress_chapter_idx
+(chapter_id, novel_id); reading_progress_novel_idx (novel_id).
+
+Bảng public.favorites
+
+Truyện yêu thích.
+
+Cột | Kiểu | Mặc  Ràng buộc | Ý nghĩa
+user_id | uuid | Null định | Người dùng
+novel_id | uuid | Không | PK (ghép); FK →
+notify_new_chapter  boolean | Không | profiles(id), cascade | Truyện
+Không true
+created_at | timestamptz | PK (ghép); FK → | Nhận thông
+Không now() | novels(id), cascade | báo chương
+mới
+Thời điểm
+thêm
+
+Index: favorites_user_idx (user_id, created_at DESC); favorites_notify_idx (novel_id) where
+notify_new_chapter.
+
+Trigger: favorites_stats.
+
+Bảng public.bookmarks
+
+Dấu trang tại một đoạn của chương.
+
+Cột | Kiểu | Null  Mặc định | Ràng buộc | Ý nghĩa
+id | uuid | PK | Mã dấu trang
+Khôn  gen_random_uuid(
+user_id | uuid | g | ) | FK → | Người dùng
+profiles(id),
+novel_id | uuid | Khôn | cascade | Truyện
+g | FK ghép
+chapter_id | uuid | Chương (phải thuộc
+Khôn | FK ghép | truyện)
+paragraph_index integer | g | Chỉ số đoạn của bản
+≥0 | gốc
+excerpt | text | Khôn | Trích 80 ký tự đầu của
+g | độ dài 1–80 | đoạn để dò lại khi
+chương được sửa
+Khôn | Ghi chú
+g | Thời điểm tạo
+
+Khôn
+g
+
+note | text | Có | độ dài ≤ 300
+created_at | timestamptz
+Khôn  now()
+g
+
+Ràng buộc bảng: FK (chapter_id, novel_id) → chapters(id, novel_id), cascade.
+
+Index: bookmarks_user_idx (user_id, novel_id, created_at DESC); bookmarks_chapter_idx
+(chapter_id, novel_id).
+
+Trigger: bookmarks_limit.
+
+8.4.6. Bình luận, thông báo
+
+Bảng public.stickers
+Nhãn dán của hệ thống.
+
+Cột | Kiểu | Null | Mặc định  Ràng | Ý nghĩa
+id | integer | Không | identity  buộc | Mã nhãn dán
+pack | text | Không | Bộ nhãn dán
+true | PK
+name | text | Không | 0 | Tên
+độ dài
+storage_path | text | Không | 1–50 | Đường dẫn trong
+bucket stickers
+is_active | boolean | Không | độ dài | Đang dùng
+sort_order | smallint | Không | 1–50 | Thứ tự
+
+độ dài ≤
+
+Ràng buộc bảng: UK (pack, name).
+
+Bảng public.comments
+Bình luận cấp truyện (chapter_id null) hoặc cấp chương; trả lời một cấp.
+
+Cột | Kiểu | Null  Mặc định | Ràng buộc | Ý nghĩa
+id | uuid | Khôn  gen_random_uui  PK | Mã bình luận
+novel_id | uuid | g | d()
+Khôn | FK → | Truyện
+chapter_id | uuid | g | false | novels(id),
+cascade; FK | Chương (null là
+parent_id | uuid | Có | ghép | bình luận cấp
+FK ghép | truyện)
+user_id | uuid | Có | Bình luận gốc (null
+FK → | là bình luận gốc)
+body | text | Có | comments(id),
+cascade | Người viết (null khi
+gif | jsonb | Có | FK → | tài khoản đã xóa)
+profiles(id),
+sticker_id | integer | Có | set null | Nội dung chữ, có
+độ dài ≤ 2000 | emoji Unicode, đã
+is_spoiler | boolean | Có | chuẩn hóa NFC
+moderation_statu  moderation_stat | CHECK (xem | GIF GIPHY:
+s | us | Khôn | DDL) | {provider, id, url,
+g | width, height, title}
+reply_count | integer | Khôn | FK → | Nhãn dán đính kèm
+reaction_counts | jsonb | g | stickers(id),
+set null | Có tiết lộ nội dung
+reaction_total | integer | Khôn
+created_at | timestamptz | g | ‘approved’ | <> ‘draft’ | approved, flagged
+edited_at | timestamptz | Khôn | (bị báo cáo, ẩn chờ
+deleted_at | timestamptz | g | 0 | ≥0 | xem), rejected (bị
+‘{}’ | object | ẩn)
+Khôn  0 | ≥0
+g | now() | Số trả lời còn hiển
+Khôn | thị (trigger)
+g
+Có | Số biểu cảm theo
+loại, ví dụ {“like”:
+Có | 3} (trigger)
+
+Tổng biểu cảm
+(trigger)
+
+Thời điểm tạo
+
+Thời điểm sửa gần
+nhất
+
+Xóa mềm; nội dung
+bị xóa, dòng giữ lại
+nếu có trả lời
+
+Ràng buộc bảng: ((num_nonnulls(gif, sticker_id) <= 1)); CHECK (xem DDL); FK
+(chapter_id, novel_id) → chapters(id, novel_id), cascade.
+
+Index: comments_chapter_new_idx (chapter_id, created_at DESC, id) WHERE (parent_id IS
+NULL); comments_novel_new_idx (novel_id, created_at DESC, id) WHERE ((chapter_id IS
+NULL) AND (parent_id IS NULL)); comments_chapter_top_idx (chapter_id, reaction_total
+
+DESC, id) WHERE (parent_id IS NULL); comments_parent_idx (parent_id, created_at);
+comments_user_idx (user_id, created_at DESC); comments_chapter_fk_idx (chapter_id,
+novel_id); comments_sticker_idx (sticker_id).
+
+Trigger: comments_after, comments_before.
+
+Bảng public.comment_reactions
+Biểu cảm trên bình luận, mỗi người một biểu cảm.
+
+Cột | Kiểu | Null | Mặc | Ràng buộc | Ý nghĩa
+comment_id  uuid | Không | định | Bình luận
+user_id | uuid | Không | PK (ghép); FK →
+reaction | reaction_type | Không | now() | comments(id), cascade  Người thả
+created_at  timestamptz | Không
+PK (ghép); FK → | Loại biểu
+profiles(id), cascade  cảm
+Thời điểm
+thả hoặc đổi
+
+Index: comment_reactions_user_idx (user_id).
+Trigger: comment_reactions_after.
+Bảng public.notifications
+Thông báo trong ứng dụng; không chứa nội dung bình luận.
+
+Cột | Kiểu | Null | Mặc định | Ràng buộc | Ý nghĩa
+id | bigint | Không  identity | Mã thông báo
+user_id | uuid | Không | PK | Người nhận
+‘{}’
+type | notification_type  Không  now() | FK → | Loại thông báo
+actor_id | uuid | Có | profiles(id), | Người gây ra sự kiện
+cascade
+novel_id | uuid | Có | Truyện liên quan
+FK →
+chapter_id  uuid | Có | profiles(id), set  Chương liên quan
+null
+comment_id  uuid | Có | Bình luận liên quan
+FK →
+data | jsonb | Không | novels(id), | Dữ liệu hiển thị (số
+read_at | timestamptz | Có | cascade | đếm khi gộp, lý do…)
+created_at  timestamptz | Không | Thời điểm đã đọc
+FK → | Thời điểm tạo hoặc cập
+chapters(id), | nhật gộp gần nhất
+cascade
+
+FK →
+comments(id),
+cascade
+
+object, ≤ 2048
+byte
+
+Index: notifications_user_idx (user_id, created_at DESC); notifications_unread_idx
+(user_id) WHERE (read_at IS NULL); notifications_merge_reaction unique (user_id,
+comment_id) WHERE ((type = ‘comment_reaction’) AND (read_at IS NULL));
+
+notifications_merge_chapter unique (user_id, novel_id) WHERE ((type = ‘new_chapter’) AND
+(read_at IS NULL)); notifications_merge_novel_comment unique (user_id, novel_id) WHERE
+((type = ‘novel_comment’) AND (read_at IS NULL)); notifications_actor_idx (actor_id);
+notifications_novel_idx (novel_id); notifications_chapter_idx (chapter_id);
+notifications_comment_idx (comment_id); notifications_created_idx (created_at).
+
+Bảng public.announcements
+Thông báo hệ thống hiển thị dạng banner cho mọi người.
+
+Cột | Kiểu | Null Mặc định | Ràng buộc | Ý
+id | uuid | Không gen_random_uuid()  PK | nghĩa
+độ dài 1–200
+title | text | Không | độ dài ≤ 2000 | Mã
+body | text | Có | thông
+level | announcement_level  Không ‘info’ | FK → | báo
+starts_at | timestamptz | Không now() | profiles(id), set
+ends_at | timestamptz | Có | null | Tiêu đề
+
+created_by | uuid | Có | Nội
+dung
+created_at | timestamptz | Không now()
+Mức
+độ
+
+Bắt đầu
+hiển thị
+
+Kết
+thúc
+hiển thị
+
+Quản
+trị viên
+tạo
+
+Thời
+điểm
+tạo
+
+Ràng buộc bảng: (((ends_at IS NULL) OR (ends_at > starts_at))).
+
+Index: announcements_active_idx (starts_at, ends_at); announcements_created_by_idx
+(created_by).
+
+8.4.7. Kiểm duyệt và báo cáo
+
+Bảng public.reports
+Báo cáo vi phạm của thành viên.
+
+Cột | Kiểu | Null  Mặc định | Ràng buộc | Ý nghĩa
+id | uuid | Khôn | PK | Mã báo cáo
+reporter_id  uuid | g | gen_random_uuid | Người báo cáo
+Có | () | FK →
+target_type  target_type | profiles(id),  Loại đối tượng
+target_id | uuid | Khôn | set null | Mã đối tượng
+reason | report_reason | g | Lý do
+Khôn
+g
+Khôn
+g
+
+Cột | Kiểu | Null  Mặc định | Ràng buộc | Ý nghĩa
+detail | text | Có | 1 | độ dài ≤ 1000
+weight | smallint | 0–3 | Mô tả thêm
+Khôn
+g | Trọng số theo độ tin
+cậy và tuổi tài khoản
+status | report_status | Khôn  ‘open’ | người báo cáo (0 đến
+handled_by | uuid | g | 3)
+
+Có | Trạng thái xử lý
+
+resolution_note | text | Có | FK → | Kiểm duyệt viên xử
+created_at | timestamptz | profiles(id),  lý
+Khôn | set null
+g | Ghi chú xử lý
+Có | độ dài ≤ 500 | Thời điểm báo cáo
+
+now()
+
+handled_at | timestamptz | Thời điểm xử lý
+
+Index: reports_one_open unique (reporter_id, target_type, target_id) WHERE (status = ‘open’);
+reports_queue_idx (status, created_at); reports_target_idx (target_type, target_id);
+reports_handled_by_idx (handled_by).
+
+Trigger: reports_after.
+
+Bảng public.moderation_queue
+
+Hàng chờ kiểm duyệt (tự động và thủ công).
+
+Cột | Kiểu | Null Mặc định | Ràng buộc | Ý nghĩa
+id
+target_type | uuid | Khô gen_random_u PK | Mã mục
+target_id
+revision_id | ng uid()
+
+content_hash | target_type Khô | Loại đối tượng
+ng
+source
+uuid | Khô | Mã đối tượng
+priority
+auto_result | ng
+
+uuid | Có | Bản sửa cần
+duyệt
+(novel_revisions
+hoặc
+chapter_revisions
+)
+
+bytea | Có | Hash nội dung lúc
+gửi; quyết định bị
+từ chối nếu nội
+dung đã đổi
+
+queue_sour Khô | Nguồn: gửi duyệt,
+bản sửa, báo cáo,
+ce | ng | AI gắn cờ, kháng
+nghị
+
+smallint | Khô 0 | 0–9 | Ưu tiên 0 đến 9
+(kháng nghị, báo
+ng | cáo cao hơn)
+
+jsonb | Có | (((auto_result IS | Kết quả phân loại
+NULL) OR | AI {category,
+(jsonb_typeof(auto_  severity, reason}
+result) =
+'object')))
+
+Cột | Kiểu | Null Mặc định | Ràng buộc | Ý nghĩa
+
+auto_decision auto_decisi Có | Đề xuất của bộ
+on | kiểm duyệt tự
+động
+status | queue_statu Khô | ‘pending’
+reviewer_id | Trạng thái
+
+s | ng
+
+uuid | Có | FK → profiles(id), set null  Người quyết định
+độ dài ≤ 500 | (null nếu tự động)
+decision_reas text | Có
+Lý do quyết định
+
+on
+
+appeal_of | uuid | Có | FK → | Mục bị kháng
+moderation_queue(id), set | nghị
+appeal_messag  text | Có | null
+e | Lời kháng nghị
+created_at | độ dài ≤ 1000 | của tác giả
+Thời điểm tạo
+decided_at | timestamptz Khô | now()
+ng
+Thời điểm quyết
+timestamptz Có | định
+
+Index: moderation_one_pending unique (target_type, target_id, COALESCE(revision_id,
+‘00000000-0000-0000-0000-000000000000’)) WHERE (status = ‘pending’), tức mỗi đối tượng
+một mục chờ cho nội dung hiện tại và một mục chờ cho mỗi bản sửa (R1);
+moderation_pending_idx (priority DESC, created_at) WHERE (status = ‘pending’);
+moderation_reviewer_idx (reviewer_id); moderation_appeal_idx (appeal_of).
+
+Trigger: moderation_queue_audit.
+
+Bảng public.takedown_requests
+Yêu cầu gỡ nội dung vi phạm bản quyền, gửi công khai không cần tài khoản.
+
+Cột | Kiểu | Null | Mặc định | Ràng buộc | Ý nghĩa
+id | gen_random_u | PK | Mã yêu cầu
+claimant_name  uuid | Khô | uid()
+
+claimant_emai | ng | ‘open’
+l
+text | Khô | độ dài 1–200 | Tên người hoặc
+target_url | tổ chức sở hữu
+novel_id | ng | ((char_length((clai | quyền
+mant_email)) <=
+description | citext | Khô | 320)) | Email liên hệ (dữ
+độ dài ≤ 500 | liệu cá nhân, chỉ
+sworn | ng | FK → novels(id), set null | kiểm duyệt viên
+xem)
+status | text | Khô | độ dài 1–5000
+Đường dẫn nội
+ng | (sworn) | dung bị khiếu nại
+
+uuid | Có | Truyện liên quan
+(do kiểm duyệt
+text | Khô | viên xác định)
+
+ng | Mô tả quyền sở
+hữu và nội dung
+boolean  Khô | vi phạm
+
+ng | Người gửi cam
+kết thông tin là
+report_statu Khô | đúng
+
+Trạng thái
+
+s | ng
+
+Cột | Kiểu  Null | Mặc định | Ràng buộc | Ý nghĩa
+handled_by | now() | FK → profiles(id), set null  Người xử lý
+resolution_no  uuid  Có | độ dài ≤ 1000 | Kết quả xử lý
+te
+created_at | text  Có
+
+handled_at | timestamptz Khô | Thời điểm gửi
+ng
+Thời điểm xử lý
+timestamptz Có
+
+Index: takedown_status_idx (status, created_at); takedown_novel_idx (novel_id);
+takedown_handled_by_idx (handled_by).
+
+8.4.8. AI và cấu hình
+
+Bảng public.ai_usage
+Nhật ký từng lần gọi AI (không lưu nội dung), giữ 6 tháng.
+
+Cột | Kiểu | Null | Mặc định  Ràng buộc | Ý nghĩa
+id | bigint | Không | identity  PK | Mã bản ghi
+user_id | uuid | Có | FK → | Người dùng liên quan
+0 | profiles(id), set  (null nếu là việc hệ
+feature | ai_feature | Không | 0 | null | thống)
+provider | ai_provider | Không | Chức năng
+model | text | Không | now() | độ dài ≤ 100
+input_tokens | integer | Không | 0 | ≥0 | Nhà cung cấp
+output_tokens  integer | Không | ≥0
+latency_ms | integer | Có | ≥0 | Model
+status | ai_call_status | Không
+created_at | timestamptz | Không | ≥0 | Token đầu vào
+cached_tokens  integer | Không | Token đầu ra
+≥0 | Độ trễ
+ttft_ms | integer | Có
+Kết quả
+
+Thời điểm gọi
+
+Token đầu vào tính từ
+cache của nhà cung cấp
+(bản 6)
+Thời gian tới phần trả
+về đầu tiên (bản 6)
+
+Index: ai_usage_user_idx (user_id, created_at DESC); ai_usage_created_brin (created_at)
+[brin].
+
+Bảng public.ai_usage_daily
+Tổng hợp gọi AI theo ngày, giữ lâu dài.
+
+Cột | Kiểu | Null | Mặc định Ràng buộc | Ý nghĩa
+day | date | Không | PK (ghép)  Ngày (giờ
+Việt Nam)
+feature | ai_feature | Không | PK (ghép)  Chức năng
+provider | ai_provider | Không | PK (ghép)
+Nhà cung
+model | text | Không | PK (ghép)  cấp
+calls | integer | Không | 0 | Model
+
+Số lần gọi
+
+Cột | Kiểu | Null | Mặc định  Ràng buộc | Ý nghĩa
+failures | integer | Không | 0
+input_tokens | bigint | Không | 0 | Số lần lỗi
+
+output_tokens | bigint | Không | 0 | Tổng token
+đầu vào
+
+Tổng token
+đầu ra
+
+Bảng public.app_config
+Cấu hình hệ thống (nguồn duy nhất cho nhà cung cấp AI, hạn mức, tính năng).
+
+Mặc
+
+Cột | Kiểu | Null | định | Ràng buộc | Ý nghĩa
+key | text | khớp ^[a-z0-9_.]{1,100}$;
+value | jsonb | Không | PK | Khóa cấu
+is_public | boolean | hình
+Không | FK → profiles(id), set null
+updated_by | uuid | Không false | Giá trị
+updated_at | timestamptz
+Có | Trình
+Không now() | duyệt
+được đọc
+
+Người
+sửa
+
+Thời
+điểm sửa
+
+Index: app_config_updated_by_idx (updated_by).
+Trigger: app_config_audit.
+
+8.4.9. Bảng nội bộ (schema private)
+
+Bảng private.ai_quota_daily
+Hạn mức đã dùng trong ngày (đơn vị: ký tự gốc).
+
+Cột | Kiểu | Null | Mặc định  Ràng buộc | Ý nghĩa
+user_id | uuid | Không | FK → profiles(id), cascade;
+PK (ghép) | Người
+feature | ai_feature | Không | PK (ghép) | dùng
+day | date | Không
+PK (ghép) | Chức năng
+used | integer | Không
+0 | ≥0 | Ngày giờ
+Việt Nam
+
+Đã dùng
+
+Bảng private.ai_quota_charges
+Lần trừ hạn mức theo chương, bảo đảm mỗi chương chỉ trừ một lần mỗi ngày và hoàn được.
+
+Cột | Kiểu | Mặc | Ràng buộc | Ý nghĩa
+user_id | uuid | Null định | Người
+Không | PK (ghép); FK → profiles(id),  dùng
+chapter_id | uuid | Không | cascade | Chương
+Không
+day | date | PK (ghép); FK → chapters(id),  Ngày
+102 | cascade | giờ Việt
+Nam
+PK (ghép)
+Cột | Kiểu | Mặc  Ràng buộc | Ý nghĩa
+units | integer | Null định | >0
+Không | Số ký tự
+translation_id  uuid | FK → chapter_translations(id),  đã trừ
+Có | set null
+created_at | timestamptz | Bản dịch
+Không now() | tạo ra
+
+Thời
+điểm trừ
+
+Index: ai_quota_charges_chapter_idx (chapter_id); ai_quota_charges_translation_idx
+(translation_id).
+
+Bảng private.ai_budget_daily
+Số lần gọi AI toàn hệ thống trong ngày, so với trần ai.daily_call_budget.
+
+Mặc
+
+Cột | Kiểu | Null | định | Ràng buộc  Ý nghĩa
+day | date | PK (ghép)  Ngày giờ Việt Nam
+feature | ai_feature | Không | PK (ghép)
+units | bigint | ≥0 | Chức năng
+Không
+Số ký tự đã dùng (dịch) hoặc số
+Không | 0 | lần gọi (kiểm duyệt)
+
+Bảng private.rate_limit
+
+Bộ đếm giới hạn tần suất. Mỗi khóa một dòng mỗi cửa sổ; từ bản 6 hàm kiểm tra ước lượng cửa
+sổ trượt từ cửa sổ hiện tại và cửa sổ trước (3.8.4). Hạn mức nhà cung cấp AI dùng khóa ai:
+{provider}:rpm|tpm|rpd.
+
+Mặc
+
+Cột | Kiểu | Null | định  Ràng buộc | Ý nghĩa
+key | text | Khóa, ví dụ comment:
+Không | độ dài ≤ 200;  {user_id}, search:{ip_hash}
+window_start | timestamptz | PK (ghép) | Đầu cửa sổ
+hits | integer | Không
+Không 0 | PK (ghép) | Số lần trong cửa sổ
+
+Bảng private.chapter_fingerprints (bản 6)
+Dấu vân tay SimHash 64 bit của nội dung chương, chia 4 dải 16 bit để tra gần trùng (3.8.5).
+
+Mặc
+
+Cột | Kiểu | Null | định | Ràng buộc | Ý nghĩa
+chapter_id | uuid | Chương
+Không | PK; FK →
+novel_id | uuid | chapters(id), | Truyện
+content_hash | bytea | Không | cascade
+simhash | bigint | Không | SHA-256 nội dung
+b0, b1, b2, b3  integer | Không | FK → novels(id), | lúc tính
+computed_at | timestamptz | Không | cascade | SimHash 64 bit
+Không now() | 4 dải 16 bit của
+simhash
+Thời điểm tính
+
+Index: một B-tree cho mỗi dải b0 đến b3; chapter_fp_novel (novel_id); chapter_fp_hash
+(content_hash).
+
+Bảng private.idempotency_keys
+Khóa Idempotency-Key và kết quả đã trả, xóa sau 24 giờ.
+
+Cột | Kiểu | Null | Mặc | Ràng buộc | Ý nghĩa
+user_id | uuid | Không | định | PK (ghép) | Người dùng
+key | text | Không
+now() | độ dài 8–100;  Giá trị header
+response | jsonb | Không | PK (ghép) | Idempotency-Key
+created_at  timestamptz | Không | Kết quả đã trả lần đầu
+
+Thời điểm tạo
+
+Bảng private.banned_terms
+Danh sách từ cấm cho bộ lọc nhanh.
+
+Cột | Kiểu | Null | Mặc định  Ràng buộc | Ý nghĩa
+id | integer | Không  identity | Mã
+term | text | Không  ‘word’ | PK | Từ hoặc mẫu
+match_type  text | Không | Cách so khớp
+‘block’ | độ dài 1–200; UK
+severity | text | Không | block: chặn ngay;
+now() | = ANY | review: cho qua nhưng
+created_at  timestamptz | Không | (ARRAY[‘word’, | đưa vào hàng chờ
+‘substring’, ‘regex’]) | Thời điểm thêm
+
+= ANY
+(ARRAY[‘block’,
+‘review’])
+
+Bảng private.audit_log
+
+Nhật ký kiểm toán thao tác của kiểm duyệt viên, quản trị viên; không có khóa ngoại để giữ lại sau
+khi xóa tài khoản.
+
+Cột | Kiểu | Null | Mặc định  Ràng | Ý nghĩa
+id | bigint | Không | identity  buộc | Mã
+actor_id | uuid | Có | Người thực hiện (lấy từ
+now() | PK | app.actor_id)
+action | text | Không | INSERT, UPDATE,
+DELETE
+table_name  text | Không | Bảng
+row_id | text | Có
+old_data | jsonb | Có | Khóa dòng
+new_data | jsonb | Có
+created_at  timestamptz | Không | Dữ liệu cũ
+
+Dữ liệu mới
+
+Thời điểm
+
+8.5. Chiến lược index | Index
+GIN trên novels.search_vector (trọng số A tên, B tác giả,
+Nhu cầu truy vấn | C mô tả, đã bỏ dấu); GIN trigram trên title_original cho
+
+Tìm theo tên, tác giả, mô tả | 104
+Nhu cầu truy vấn | Index
+
+Thịnh hành, đánh giá cao | tên Hán tự, tên gốc; GIN trigram trên title_search cho gõ
+Truyện tương tự | sai nhẹ (bản 6)
+
+Tra gần trùng nội dung | novel_stats_trend_idx, novel_stats_rating_idx
+Danh sách “mới đăng”, “mới cập nhật”, “yêu
+thích nhiều”, “xem nhiều 7 ngày”, lọc số | Khóa chính novel_similar (novel_id, similar_id)
+chương | và novel_similar_rank_idx
+Mục lục, chương trước, chương sau
+4 index B-tree trên các dải SimHash, gộp bằng BitmapOr
+Bình luận mới nhất, nổi bật, trả lời
+novels_published_idx (partial, chỉ truyện công khai), các
+Thông báo chưa đọc, gộp thông báo | index trên novel_stats
+
+Một bản dịch chính, một bản đang dịch mỗi | chapters_public_idx (novel_id, number) partial
+chương | theo chương đã duyệt
+Một mục chờ duyệt mỗi đối tượng, một báo
+cáo đang mở mỗi người | Ba index partial theo chapter_id/novel_id với
+parent_id is null, và (parent_id, created_at)
+Khóa ngoại
+Partial unique theo (user_id, comment_id) cho biểu cảm,
+Nhật ký AI lớn, ghi tuần tự | (user_id, novel_id) cho chương mới và bình luận ở
+truyện, chỉ với read_at is null
+
+Partial unique where is_canonical, where status =
+'processing'
+
+Partial unique trên moderation_queue, reports,
+author_requests, novel_revisions,
+chapter_revisions
+
+Mọi cột khóa ngoại đều có index (đã kiểm tra bằng truy vấn
+catalog), để on delete cascade/set null không quét
+toàn bảng và Performance Advisor không cảnh báo
+
+BRIN trên ai_usage.created_at
+
+8.6. Function và trigger
+
+8.6.1. Trigger | Trigger | Thời điểm, sự  Hàm
+app_config_audit | kiện | private.tg_audit
+Bảng
+app_config | bookmarks_limit | AFTER INSERT,  private.tg_limit_bo
+DELETE, | okmarks
+bookmarks | UPDATE | private.tg_translat
+chapter_translatio | ion_stats
+ns | BEFORE INSERT
+private.tg_set_upda
+chapter_translatio  translations_stats | AFTER INSERT,  ted_at
+ns | DELETE, | private.tg_banned_t
+banned_terms | UPDATE OF | erms_validate
+is_canonical
+chapters | private.tg_chapter_
+translations_update BEFORE | after
+chapters
+d_at | UPDATE | private.tg_chapter_
+comment_reactions | before
+banned_terms_valida | BEFORE
+te | INSERT, | private.tg_reaction
+UPDATE | _after
+
+chapters_after | AFTER INSERT,
+DELETE,
+UPDATE
+
+chapters_before | BEFORE
+INSERT,
+UPDATE
+
+comment_reactions_a AFTER INSERT,
+
+fter | DELETE,
+
+Bảng | Trigger | Thời điểm, sự | Hàm
+comments | comments_after | kiện
+private.tg_comment_
+comments | comments_before | UPDATE | after
+favorites | favorites_stats
+glossary_terms | glossary_terms_vers  AFTER INSERT, | private.tg_comment_
+moderation_queue  ion | DELETE, | before
+novel_ratings | moderation_queue_au  UPDATE OF | private.tg_favorite
+novel_ratings | dit | moderation_status,  _stats
+novels | ratings_stats | deleted_at | private.tg_glossary
+novels | _version
+novels | ratings_updated_at | BEFORE INSERT
+profiles | novels_after | private.tg_audit
+novels_before | AFTER INSERT,
+profiles | DELETE | private.tg_rating_s
+reports | novels_deleted | tats
+user_roles | profiles_ban_audit | AFTER INSERT,
+user_settings | DELETE, | private.tg_set_upda
+users | profiles_updated_at  UPDATE | ted_at
+users | reports_after | private.tg_novel_af
+user_roles_audit | AFTER UPDATE | ter
+OF status | private.tg_novel_be
+user_settings_updat | fore
+ed_at | AFTER INSERT,
+on_auth_user_banned  DELETE, | private.tg_novel_de
+on_auth_user_create  UPDATE | leted
+d | private.tg_audit
+BEFORE
+UPDATE | private.tg_set_upda
+ted_at
+AFTER INSERT, | private.tg_report_a
+UPDATE OF slug | fter
+private.tg_audit
+BEFORE
+INSERT, | private.tg_set_upda
+UPDATE | ted_at
+private.tg_sync_ban
+AFTER DELETE
+private.tg_handle_n
+AFTER UPDATE | ew_user
+OF banned_until,
+muted_until,
+trust_level
+
+BEFORE
+UPDATE
+
+AFTER INSERT
+
+AFTER INSERT,
+DELETE,
+UPDATE
+
+BEFORE
+UPDATE
+
+AFTER UPDATE
+OF banned_until
+
+AFTER INSERT
+
+8.6.2. Hàm tiện ích trong schema private
+
+Mọi hàm SECURITY DEFINER đặt search_path = ''. anon, authenticated chỉ được gọi 5 hàm dùng
+trong RLS (is_staff, is_staff_session, novel_public, novel_visible, owns_novel); các hàm
+còn lại bị thu hồi quyền EXECUTE, đã kiểm thử (mục 8.12).
+
+Hàm | Mô tả
+actor
+Người thực hiện: app.actor_id do hàm api đặt, nếu
+không có thì auth.uid()
+
+Hàm | Mô tả
+apply_decision | Áp dụng quyết định kiểm duyệt (AI hoặc người), đóng
+báo cáo, gửi thông báo
+assert_active | Kiểm tra tài khoản tồn tại, chưa bị khóa
+assert_admin | Yêu cầu QT
+assert_author_of | Yêu cầu là chủ truyện hoặc KD/QT
+assert_staff | Yêu cầu KD/QT
+can_manage_glossary | Là chủ truyện của bảng thuật ngữ hoặc KD/QT
+chapter_novel | Truyện của chương
+charge_translation_quota | Trừ hạn mức dịch theo ký tự, một lần mỗi người,
+chương, ngày; kiểm tra trần toàn hệ thống
+check_banned_terms | So khớp danh sách từ cấm, trả block, review hoặc
+null; từ dạng word được thoát ký tự regex (R12)
+check_rate_limit | Đếm theo cửa sổ cố định, trả false khi vượt
+config_int | Đọc số nguyên từ app_config
+contains_link | Phát hiện liên kết trong văn bản
+content_hash | SHA-256 của văn bản UTF-8
+enforce_rate_limit | Như trên, vượt thì lỗi PT429
+enqueue | Thêm hoặc cập nhật mục hàng chờ đang mở, lưu mã
+băm
+glossary_fingerprint | Dấu vân tay phiên bản các bảng thuật ngữ áp dụng cho
+truyện
+has_role | Người dùng có vai trò cho trước
+is_staff | Là KD hoặc QT
+is_staff_session | Dùng trong RLS: là KD/QT và JWT có aal = aal2
+job_cleanup | pg_cron: dọn dữ liệu tạm
+job_dispatch_new_chapters | pg_cron: gửi thông báo chương mới theo lô, gộp theo
+truyện
+job_expire_translation_leases | pg_cron: chuyển bản dịch treo sang failed
+job_recompute_trust | pg_cron: tính lại độ tin cậy
+job_refresh_views_7d | pg_cron: gọi job_refresh_rankings (bản 6)
+tính lượt xem 7 ngày, điểm thịnh hành, điểm Bayes
+job_compute_similar | pg_cron: tính bảng novel_similar (bản 6)
+rl_estimate | Ước lượng số lần trong cửa sổ trượt, khóa dòng bộ
+đếm (bản 6)
+job_rollup_ai_usage | pg_cron: tổng hợp nhật ký AI theo ngày
+notify | Tạo một thông báo
+notify_enabled | Người dùng có bật loại thông báo
+novel_hash | Mã băm các trường nội dung của truyện
+novel_public | Truyện đã duyệt, chưa xóa, không tạm ẩn
+novel_visible | novel_public và (không 18+ hoặc người xem đã bật
+18+)
+owns_novel | Người dùng là chủ truyện
+promote_translation | Gỡ bản chính cũ rồi đặt bản mới làm bản chính
+queue_target_hash | Mã băm nội dung hiện tại của đối tượng trong hàng
+chờ
+raise | Ném lỗi với mã PT4xx (PostgREST trả HTTP tương
+ứng)
+
+Hàm | Mô tả
+refresh_chapter_stats | Tính lại số chương, chương mới nhất
+refresh_reaction_counts | Tính lại số biểu cảm của bình luận
+refund_translation_quota | Hoàn hạn mức của một bản dịch
+role_limit | Hạn mức lớn nhất trong các vai trò của người dùng
+set_actor | Đặt app.actor_id trong giao dịch hiện tại
+set_novel_genres | Gán 1 đến 5 thể loại
+slugify | Sinh slug không dấu
+target_owner | Chủ sở hữu của đối tượng bị báo cáo, kiểm duyệt
+vn_today | Ngày hiện tại theo giờ Việt Nam (mốc làm mới mọi
+hạn mức theo ngày)
+
+8.7. RPC ghi dữ liệu (schema api)
+
+Mọi thao tác ghi đi qua các hàm dưới đây. Route Handler của Next.js xác minh JWT bằng
+getClaims(), kiểm tra aal2 với thao tác của KD/QT, kiểm tra Turnstile khi cần, rồi gọi
+supabase.schema('api').rpc(...) bằng secret key với p_actor là sub của JWT. Hàm tự kiểm tra
+quyền, trạng thái khóa, tần suất và ném lỗi PT4xx. Chỉ service_role có quyền EXECUTE.
+
+Hàm | Tham số chính | Ai được gọi | Chức năng
+add_bookmark | p_actor, p_chapter, | Thành viên
+appeal | p_paragraph, p_excerpt, | Chủ nội dung  Thêm dấu trang (tối đa
+p_note | 500), chỉ chương của
+ban_user | p_actor, p_queue, | KD (≤ 7 | truyện công khai
+change_username | p_message | ngày), QT
+create_announcement | Thành viên | Kháng nghị một quyết
+create_chapters | p_actor, p_user, p_until, | QT | định từ chối, một lần; đối
+create_comment | p_reason | Chủ truyện | tượng đang có mục chờ
+p_actor, p_username | Thành viên | khác thì trả 409
+create_novel
+p_actor, p_title, p_body, | Tác giả | Khóa tài khoản; có hiệu
+p_level, p_starts, p_ends | lực ngay ở CSDL
+p_actor, p_novel, | Thành viên
+p_chapters | Đổi tên đăng nhập, 30
+p_actor, p_novel, | Khách | ngày một lần
+p_chapter, p_parent, | (Turnstile)
+p_body, p_gif, p_sticker, | Thành viên | Tạo thông báo hệ thống,
+p_spoiler, | banner
+p_idempotency_key
+p_actor, p_data | Tạo 1 đến 200 chương
+nháp một lần
+create_report | p_actor, p_target_type,
+p_target, p_reason, | Tạo bình luận: lũy đẳng,
+p_detail | 5/phút và 100/ngày, lọc
+từ, chặn liên kết với tài
+create_takedown | p_name, p_email, p_url, | khoản mới
+p_novel, p_description,
+p_sworn | Tạo truyện nháp, sinh
+slug, gắn thể loại, bắt
+create_translation_feedba p_actor, p_translation, | buộc xác nhận quyền
+đăng
+Báo cáo vi phạm nội
+dung đang hiển thị
+(không có thì 404), trọng
+số theo độ tin cậy, chống
+báo cáo trùng
+
+Gửi yêu cầu gỡ nội dung
+vi phạm bản quyền; chỉ
+nâng ưu tiên mục chờ của
+truyện
+
+Báo lỗi một đoạn của bản
+Hàm | Tham số chính | Ai được gọi | Chức năng
+ck | p_index, p_message
+decide_author_request | p_actor, p_request, | QT | dịch đang công khai
+decide_moderation | p_approve, p_reason
+p_actor, p_queue, | KD, QT (aal2)  Duyệt yêu cầu tác giả,
+decide_term | p_approve, p_reason, | cấp vai trò, gửi thông báo
+p_content_hash | Chủ truyện,
+delete_bookmark | p_actor, p_term, | KD | Duyệt hoặc từ chối mục
+delete_chapter | p_approve | hàng chờ; mã băm phải
+delete_comment | Thành viên | khớp nội dung
+p_actor, p_bookmark | Chủ truyện,
+delete_novel | p_actor, p_chapter | KD | Duyệt hoặc từ chối đề
+delete_progress | Người viết, | xuất; bản cũ chuyển
+delete_rating | p_actor, p_comment | chủ truyện, | superseded
+delete_term | KD
+p_actor, p_novel | Chủ truyện, | Xóa dấu trang
+edit_comment | KD
+p_actor, p_novel | Thành viên | Xóa mềm chương
+edit_translation_paragrap
+h | p_actor, p_novel | Thành viên | Xóa cứng nếu chưa có trả
+p_actor, p_term | Chủ truyện, | lời, ngược lại xóa mềm
+fail_translation | KD, người đề
+p_actor, p_comment, | xuất | Xóa mềm truyện, giữ
+handle_takedown | p_body | Người viết | slug
+
+mark_notifications_read | p_actor, p_translation, | Chủ truyện, | Xóa một truyện khỏi lịch
+mute_user | p_index, p_text | KD | sử đọc
+
+prepare_account_deletion | p_translation | Hệ thống | Xóa đánh giá
+
+propose_term | p_actor, p_request, | KD, QT | Xóa thuật ngữ hoặc đề
+p_remove, p_note, | xuất
+rate_novel | p_novel | Thành viên
+Sửa bình luận trong 15
+p_actor, p_ids | KD (≤ 30 | phút; kiểm tra hạn chế, từ
+ngày), QT | cấm, liên kết, 10 lần/phút
+p_actor, p_user, p_until,
+p_reason | Thành viên | Sửa tay một đoạn dịch: 1
+đến 5.000 ký tự, lọc từ
+p_actor, p_novel_policy | Thành viên; | cấm, chặn liên kết và
+chủ truyện, | HTML, ghi kiểm toán,
+p_actor, p_glossary, | KD | đóng phản hồi liên quan
+p_source, p_target, | Thành viên
+p_type, p_note, p_replaces | Đánh dấu dịch lỗi, hoàn
+p_actor, p_novel, p_score, | hạn mức nếu chưa có
+p_review | đoạn nào
+
+110 | Xử lý yêu cầu gỡ: gán
+truyện, gỡ truyện qua
+hàng chờ (kháng nghị
+được) hoặc bác bỏ
+
+Đánh dấu đã đọc một số
+hoặc tất cả thông báo
+
+Hạn chế bình luận, nhận
+xét có thời hạn; KD
+không áp lên KD/QT; ghi
+kiểm toán
+
+Chuyển giao hoặc gỡ
+truyện, trả danh sách ảnh
+đại diện, ảnh bìa cần xóa;
+báo 409 nếu chưa có tài
+khoản hệ thống
+
+Đề xuất thuật ngữ; chủ
+truyện, KD thêm là duyệt
+luôn
+
+Chấm sao, nhận xét;
+không tự đánh giá truyện
+Hàm | Tham số chính | Ai được gọi | Chức năng
+
+record_auto_moderation | p_queue, p_decision, | Hệ thống | của mình; bản gửi lại của
+p_result | đánh giá bị từ chối phải
+record_auto_moderation_ta | Hệ thống | chờ duyệt
+rget | p_target_type, p_target,
+p_decision, p_result | Hệ thống | Ghi kết quả AI; tự duyệt
+record_view | Chủ truyện | khi người đăng đủ tin
+reorder_chapters | p_novel, p_viewer_key | Thành viên | cậy, tự từ chối khi điểm
+request_author | Chủ truyện, | cao
+resolve_translation_feedb  p_actor, p_novel, p_order  KD
+ack | Thành viên | Ghi kết quả AI cho bình
+save_progress | p_actor, p_message | Hệ thống | luận, đánh giá, hồ sơ
+save_translation_chunk | KD, QT | chưa có mục chờ; chỉ tạo
+set_comment_visibility | p_actor, p_feedback, | QT | mục khi AI không cho
+set_config | p_status | qua (R7)
+set_favorite | p_actor, p_chapter,
+set_featured | p_paragraph, p_percent, | Ghi lượt xem, 1 lần mỗi
+set_novel_hidden | p_client_ts | người xem mỗi truyện
+set_reaction | p_actor, p_translation, | mỗi ngày
+set_role | p_paragraphs, p_title,
+start_translation | p_provider, p_model | Đánh số lại chương trong
+p_actor, p_comment, | một giao dịch
+submit_chapters | p_visible, p_reason
+submit_novel | p_actor, p_key, p_value, | Gửi yêu cầu trở thành tác
+unban_user | p_is_public | giả (một yêu cầu đang
+p_actor, p_novel, p_on, | chờ)
+p_notify
+p_actor, p_novel, p_until | Đóng phản hồi lỗi dịch
+
+p_actor, p_novel, | Lưu tiến độ đọc; kẹp thời
+p_hidden | điểm trình duyệt, chỉ ghi
+p_actor, p_comment, | khi mới hơn
+p_reaction
+Lưu một khối đoạn dịch,
+p_actor, p_user, p_role, | gia hạn khóa, hoàn tất và
+p_grant | đổi bản chính
+p_actor, p_chapter,
+p_total_paragraphs, | Ẩn hoặc hiện lại bình
+p_force | luận, ghi nhật ký
+
+p_actor, p_chapter_ids | Sửa cấu hình hệ thống
+
+p_actor, p_novel | Thành viên | Thêm, bỏ yêu thích, bật
+QT | tắt thông báo chương mới
+p_actor, p_user | Chủ truyện
+Thành viên | Ghim truyện nổi bật tới
+111 | một thời điểm
+QT
+Tạm ẩn hoặc hiện lại
+truyện
+
+Thả, đổi, bỏ biểu cảm
+trên bình luận đang hiển
+thị
+
+Cấp hoặc thu hồi vai trò
+
+Thành viên | Bắt đầu, tiếp tục hoặc
+Chủ truyện | dùng lại bản dịch; giành
+Chủ truyện | khóa, trừ hạn mức một
+KD (lệnh khóa  lần
+
+Gửi duyệt nhiều chương;
+phát hiện trùng nội dung
+bằng mã băm
+
+Gửi duyệt truyện, kiểm
+tra đủ thông tin, lọc từ
+cấm, tạo mục hàng chờ
+
+Mở khóa tài khoản, ghi
+Hàm | Tham số chính | Ai được gọi | Chức năng
+update_chapter | ≤ 7 ngày), QT
+update_novel | p_actor, p_chapter, p_title,  Chủ truyện, | kiểm toán
+p_content, p_label, | QT
+update_profile | p_volume | Chủ truyện, | Sửa chương theo quy tắc
+update_settings | p_actor, p_novel, p_data | QT | bản sửa chờ duyệt; nhãn,
+warn_user | số quyển áp dụng ngay
+withdraw_submission | p_actor, p_display_name, | Thành viên
+ai_reserve_capacity | p_bio, p_avatar_path, | Sửa truyện: nháp sửa trực
+p_public_favorites | Thành viên | tiếp, đã duyệt tạo bản sửa
+set_chapter_fingerprint | chờ duyệt, đang chờ trả
+p_actor, p_reader, | KD, QT | 409; cover_path phải
+explain_content_status | p_voice, p_notify, | Chủ truyện | thuộc thư mục của truyện
+p_show_mature,
+p_birth_year_confirmed | Máy chủ (AI | Sửa tên hiển thị, giới
+p_actor, p_user, | Gateway) | thiệu, ảnh đại diện; lọc từ
+p_message | cấm; tài khoản mới đổi
+p_actor, p_target_type, | Chủ truyện | ảnh thì vào hàng chờ
+p_target | (qua máy chủ),
+KD | Lưu cài đặt đọc, giọng
+p_provider, p_tokens | đọc, thông báo, bật xem
+Mọi người | 18+ (cần xác nhận tuổi)
+p_actor, p_chapter,
+p_content_hash, | Gửi cảnh cáo, ghi nhật ký
+p_simhash,
+p_max_distance | Rút lại truyện, chương
+hoặc bản sửa đang chờ
+p_actor, p_type, p_id | duyệt
+
+Bản 6: kiểm tra RPM,
+TPM, RPD của nhà cung
+cấp trước khi gọi; chỉ trừ
+khi cả ba còn chỗ; trả ok,
+reason, retryAfter
+
+Bản 6: lưu SimHash, trả
+chương gần trùng ở
+truyện của người khác
+(chỉ cho máy chủ, KD);
+nội dung đã đổi trả 409
+
+Bản 6: chủ nội dung, KD,
+QT nhận mã lý do, quyết
+định gần nhất, có kháng
+nghị được không; người
+khác chỉ nhận
+NOT_AVAILABLE; 30
+lần mỗi phút
+
+Ngoài ra có bốn hàm đọc trong schema public (hai hàm sau thêm ở bản 6:
+public.get_similar_novels(novel, limit) cho anon, authenticated;
+public.recommend_for_me(limit) chỉ cho authenticated, đọc lịch sử của chính người gọi). Hai
+hàm có từ trước, chạy với SECURITY INVOKER nên RLS áp dụng như truy vấn thường:
+public.search_novels(...) (tìm, lọc, sắp xếp, phân trang con trỏ theo cặp giá trị sắp xếp và id)
+và public.get_chapter_with_nav(slug, number) (chương, bản dịch chính, số chương trước và
+sau trong một lượt). anon, authenticated có quyền EXECUTE với hai hàm này.
+
+8.8. Quyền truy cập và RLS
+
+8.8.1. Quyền theo vai trò Postgres
+
+Vai trò | public | private | api
+Không
+anon | Chỉ SELECT trên bảng, cột  Không đọc bảng; gọi 5 hàm
+công khai; RLS lọc dòng | dùng trong RLS | Không
+
+authenticated  Chỉ SELECT; không INSERT,  Như anon
+
+Vai trò | public | private | api
+service_role (máy chủ) | Toàn quyền
+UPDATE, DELETE trên bất kỳ | EXECUTE mọi
+bảng nào | hàm
+
+Toàn quyền (bỏ qua RLS)
+
+Cột nội bộ không cấp quyền đọc: profiles.trust_level, is_system, banned_until, muted_until,
+username_changed_at, updated_at; novels.rights_confirmed_at; chapters.content_hash,
+notified_at; chapter_translations.source_hash, requested_by, lease_until;
+glossary_terms.decided_by; app_config.is_public, updated_by.
+
+8.8.2. Policy đọc dữ liệu
+
+Mọi policy là FOR SELECT. Ở cột điều kiện, auth.uid() được viết dạng (select auth.uid()) trong
+DDL để Postgres tính một lần cho mỗi truy vấn.
+
+Bảng | Policy | Vai trò | Điều kiện
+ai_usage | ai_usage_staff | authenticated
+authenticated  private.is_staff_ses
+ai_usage_daily | ai_usage_daily_staff | anon, | sion()
+authenticated
+announcements | announcements_read | anon, | private.is_staff_ses
+authenticated  sion()
+app_config | app_config_public | authenticated
+author_requests | author_requests_read | ((starts_at <=
+authenticated  now()) AND ((ends_at
+bookmarks | bookmarks_own | authenticated  IS NULL) OR (ends_at
+chapter_revisions | > now())))
+chapter_revisions_re | anon,
+ad | authenticated  is_public
+
+chapter_translations translations_read | anon, | ((user_id =
+authenticated  auth.uid()) OR
+chapters | chapters_read | private.is_staff_ses
+sion())
+(user_id =
+auth.uid())
+
+((proposed_by =
+auth.uid()) OR
+private.is_staff_ses
+sion())
+
+(((status <>
+'superseded') AND
+(EXISTS ( SELECT 1
+FROM chapters c
+WHERE ((c.id =
+chapter_translations
+.chapter_id) AND
+(c.moderation_status
+= 'approved') AND
+(c.deleted_at IS
+NULL) AND
+private.novel_visibl
+e(c.novel_id))))) OR
+private.is_staff_ses
+sion())
+
+(((moderation_status
+= 'approved') AND
+(deleted_at IS NULL)
+AND
+private.novel_visibl
+Bảng | Policy | Vai trò | Điều kiện
+comment_reactions  comment_reactions_re
+comments | ad | anon, | e(novel_id)) OR
+comments_read | authenticated  private.owns_novel(a
+favorites | anon, | uth.uid(), novel_id)
+favorites_read | authenticated  OR
+genres | private.is_staff_ses
+glossaries | genres_read | anon, | sion())
+glossary_terms | glossaries_read | authenticated
+glossary_terms_read | (user_id =
+anon, | auth.uid())
+114  authenticated
+anon, | (((moderation_status
+authenticated  = 'approved') AND
+((deleted_at IS
+anon, | NULL) OR
+authenticated  (reply_count > 0))
+AND
+private.novel_visibl
+e(novel_id) AND
+((chapter_id IS
+NULL) OR (EXISTS
+( SELECT 1 FROM
+chapters ch WHERE
+((ch.id =
+comments.chapter_id)
+AND
+(ch.moderation_statu
+s = 'approved') AND
+(ch.deleted_at IS
+NULL)))))) OR
+(user_id =
+auth.uid()) OR
+private.is_staff_ses
+sion())
+
+((user_id =
+auth.uid()) OR
+((EXISTS ( SELECT 1
+FROM profiles p
+WHERE ((p.id =
+favorites.user_id)
+AND
+p.public_favorites))
+) AND
+private.novel_visibl
+e(novel_id)))
+
+is_active
+
+((scope <> 'novel')
+OR
+private.novel_visibl
+e(novel_id) OR
+private.owns_novel(a
+uth.uid(),
+novel_id))
+
+(((status =
+'approved') AND
+(EXISTS ( SELECT 1
+FROM glossaries g
+WHERE ((g.id =
+glossary_terms.gloss
+ary_id) AND
+Bảng | Policy | Vai trò | Điều kiện
+
+moderation_queue | moderation_queue_sta | authenticated  ((g.scope <>
+notifications | ff | authenticated  'novel') OR
+novel_daily_stats | notifications_own | authenticated  private.novel_visibl
+novel_genres | novel_daily_stats_re | e(g.novel_id))))))
+novel_ratings | ad | anon, | OR (proposed_by =
+novel_revisions | novel_genres_read | authenticated  auth.uid()) OR
+novel_slug_history | (EXISTS ( SELECT 1
+novel_stats | ratings_read | anon, | FROM glossaries g
+novel_similar | authenticated  WHERE ((g.id =
+novels | novel_revisions_read | glossary_terms.gloss
+novel_slug_history_r | authenticated  ary_id) AND
+ead | private.owns_novel(a
+novel_stats_read | anon, | uth.uid(),
+authenticated  g.novel_id)))) OR
+novel_similar_read | anon, | private.is_staff_ses
+novels_read | authenticated  sion())
+
+115  anon, | private.is_staff_ses
+authenticated  sion()
+anon,
+authenticated  (user_id =
+auth.uid())
+
+(private.owns_novel(
+auth.uid(),
+novel_id) OR
+private.is_staff_ses
+sion())
+
+(private.novel_visib
+le(novel_id) OR
+private.owns_novel(a
+uth.uid(),
+novel_id))
+
+(((moderation_status
+= 'approved') AND
+private.novel_visibl
+e(novel_id)) OR
+(user_id =
+auth.uid()))
+
+((proposed_by =
+auth.uid()) OR
+private.is_staff_ses
+sion())
+
+private.novel_visibl
+e(novel_id)
+
+(private.novel_visib
+le(novel_id) OR
+private.owns_novel(a
+uth.uid(),
+novel_id))
+
+(private.novel_visib
+le(novel_id) AND
+private.novel_visibl
+e(similar_id)) (bản 6)
+
+(private.novel_visib
+le(id) OR
+(uploader_id =
+auth.uid()) OR
+private.is_staff_ses
+sion())
+Bảng | Policy | Vai trò | Điều kiện
+profiles | profiles_read | anon, | true
+authenticated
+reading_progress | reading_progress_own | authenticated  (user_id =
+authenticated  auth.uid())
+reports | reports_read
+anon, | ((reporter_id =
+stickers | stickers_read | authenticated  auth.uid()) OR
+authenticated  private.is_staff_ses
+authenticated  sion())
+
+anon, | is_active
+authenticated
+takedown_requests  takedown_staff | private.is_staff_ses
+authenticated  sion()
+
+translation_feedback translation_feedback | ((user_id =
+_read
+auth.uid()) OR
+
+(EXISTS ( SELECT 1
+
+FROM
+
+(chapter_translation
+
+st | JOIN
+
+chapters c ON ((c.id
+
+= t.chapter_id)))
+
+WHERE ((t.id =
+
+translation_feedback
+
+.translation_id) AND
+
+private.owns_novel(a
+
+uth.uid(),
+
+c.novel_id)))) OR
+
+private.is_staff_ses
+
+sion())
+
+user_roles | user_roles_read | ((role = 'author')
+OR (user_id =
+auth.uid()) OR
+private.is_staff_ses
+sion())
+
+user_settings | user_settings_own | (user_id =
+auth.uid())
+
+8.9. Storage
+
+Bucket | Công | Giới hạn | Quyền ghi
+khai Đường dẫn
+
+covers-draft Khôn {novel_id}/{sha256- | 2 MB; JPEG, PNG, | Máy chủ ghi sau khi
+WebP; tối đa 25 triệu
+g | 16}.webp | điểm ảnh | xử lý ảnh bằng
+sharp; chủ truyện,
+KD xem qua signed
+
+URL 10 phút
+
+covers | Có  {novel_id}/{sha256- | Chỉ chứa ảnh đã | Máy chủ chép từ
+duyệt | covers-draft
+16}.webp
+sau khi truyện hoặc
+
+bản sửa được duyệt
+
+avatars | Có  {user_id}/{sha256- | 1 MB; JPEG, PNG, | Máy chủ ghi sau khi
+WebP | xử lý ảnh
+16}.webp
+
+stickers | Có  {pack}/{name}.webp | 300 KB; WebP | Quản trị viên
+
+• Tên tệp là mã băm nội dung, nên mỗi ảnh mới có URL mới và CDN không giữ ảnh cũ;
+đường dẫn theo novel_id nên không sai khi truyện chuyển sang tài khoản hệ thống.
+Đường dẫn lưu ở novels.cover_path, profiles.avatar_path; hàm api.update_profile
+kiểm tra đường dẫn ảnh đại diện phải nằm trong thư mục của chính người dùng.
+
+• Ảnh đi qua API của máy chủ (kiểm tra magic bytes, đổi kích thước, chuyển WebP, xóa
+metadata) rồi mới ghi, nên không tạo policy ghi cho authenticated trên storage.objects.
+Không tạo policy SELECT cho anon trên storage.objects để không ai liệt kê được tệp;
+bucket công khai vẫn phục vụ tệp qua URL.
+
+• Ảnh bìa mới của truyện đã duyệt nằm trong bản sửa chờ duyệt; ảnh đại diện của tài khoản
+mới vào hàng chờ kiểm duyệt (mục 2.3.15). Ảnh cũ không còn được tham chiếu bị xóa
+bằng tác vụ dọn dẹp ở máy chủ.
+
+• Ảnh chưa duyệt không công khai (4.13, R4): ảnh tải lên luôn vào covers-draft (riêng
+tư). Sau mỗi lời gọi có thể làm truyện hoặc bản sửa được duyệt (decide_moderation,
+record_auto_moderation, QT sửa trực tiếp), máy chủ gọi hàm publishCover(novelId):
+nếu novels.cover_path chưa có trong covers thì chép từ covers-draft (lũy đẳng). Một tác
+vụ đối soát hằng ngày chép bù các ảnh bị sót. cover_path chỉ nhận dạng
+{novel_id}/{hash}.webp của chính truyện (kiểm tra ở api.update_novel và ràng buộc
+bảng).
+
+8.10. Tác vụ định kỳ (pg_cron)
+
+Lịch pg_cron chạy theo UTC; cột “Giờ Việt Nam” quy đổi cho dễ đọc.
+
+Tác vụ | Lịch | Giờ | Hàm | Nội dung
+(UTC)  Việt | job_expire_translation_lease
+Dọn khóa | Nam | s | Bản processing quá hạn
+dịch quá hạn  */5 * | thuê 10 phút chuyển
+*** | 5 phút | job_dispatch_new_chapters | failed, hoàn hạn mức nếu
+một lần | chưa có đoạn nào
+job_refresh_views_7d (gọi
+Gửi thông | * * * Mỗi | job_refresh_rankings) | Chương vừa công khai lần
+đầu, truyện đang công khai:
+báo chương * * | phút | job_compute_similar | gộp theo truyện, mỗi người
+job_rollup_ai_usage | một thông báo chưa đọc
+mới | job_recompute_trust
+Cập nhật views_7d,
+Xếp hạng | 15 * * Mỗi giờ  job_cleanup | trend_score,
+** | rating_score (chỉ dòng
+thay đổi)
+Truyện tương  40 17  00:40
+tự | *** | 00:10 | Tính lại novel_similar:
+Tổng hợp AI | 00:20 | top 12 mỗi truyện
+10 17
+Độ tin cậy | *** | Ghi ai_usage_daily
+của ngày hôm trước
+20 17
+*** | Tính lại trust_level 0
+đến 2; mức 2 cần tài khoản
+Dọn dẹp | 30 17 00:30 | từ 30 ngày và 10 chương do
+*** | KD duyệt (R3)
+
+Xóa bộ đếm tần suất, khóa
+lũy đẳng quá 24 giờ, thông
+báo đã đọc quá 90 ngày,
+nhật ký AI chi tiết quá 90
+ngày, đề xuất thuật ngữ quá
+30 ngày
+
+8.11. Dung lượng và an toàn dữ liệu
+
+Ước tính dung lượng với gói miễn phí 500 MB: một chương tiếng Trung khoảng 3.000 chữ
+chiếm khoảng 9 KB; bản dịch chỉ lưu paragraphs (không lưu thêm bản ghép), khoảng 10 đến 12
+KB. PostgreSQL tự nén giá trị lớn (TOAST), nên mỗi cặp chương và bản dịch khoảng 10 đến 15
+
+KB. Bản superseded cũ hơn 30 ngày có thể xóa để tiết kiệm dung lượng. Cơ sở dữ liệu chứa được
+khoảng 20.000 đến 30.000 chương có bản dịch; khi vượt 400 MB cần nâng gói hoặc dọn dữ liệu.
+
+Hạng mục | Thiết lập
+Khóa API
+Sao lưu | Trình duyệt dùng publishable key; máy chủ dùng secret key trong biến môi trường
+không có tiền tố NEXT_PUBLIC_
+Kết nối
+Kiểm tra cấu hình | GitHub Actions chạy supabase db dump hằng ngày, mã hóa, lưu kho riêng
+Migration | tư, giữ 14 bản; thử khôi phục hằng tháng. Tác vụ này cũng giữ cho dự án miễn phí
+Xóa tài khoản | không bị tạm dừng
+
+Tài khoản hệ thống  Bắt buộc SSL, giới hạn mạng cho kết nối Postgres trực tiếp
+
+Nhật ký kiểm toán | Security Advisor, Performance Advisor và bộ kiểm thử ở mục 8.12 chạy trong CI
+trước mỗi lần phát hành
+
+Năm tệp 0001 đến 0005 ở Phụ lục B là migration khởi tạo của Supabase CLI;
+mọi thay đổi sau đó là migration mới, được review như mã nguồn
+
+api.prepare_account_deletion chuyển giao hoặc gỡ truyện (theo lựa
+chọn của tác giả), trả danh sách tệp cần xóa; máy chủ xóa tệp Storage rồi xóa
+người dùng qua Admin API. Hồ sơ, cài đặt, lịch sử, yêu thích, dấu trang, biểu cảm,
+thông báo bị xóa theo; bình luận giữ lại với user_id = null. Các cột “người
+xử lý” (reviewer_id, handled_by, decided_by, granted_by…) đều
+on delete set null nên xóa được tài khoản KD
+
+Một dòng thật trong auth.users (tạo bằng Admin API, khóa đăng nhập vĩnh
+viễn), profiles.is_system = true; nhận truyện của người đã xóa tài
+khoản
+
+private.audit_log ghi thay đổi vai trò, cấu hình, trạng thái khóa, quyết định
+kiểm duyệt, QT sửa nội dung người khác, ẩn bình luận, gỡ theo yêu cầu bản quyền
+
+8.12. Kiểm thử cơ sở dữ liệu
+
+Bộ kiểm thử 06_tests.sql (25 kịch bản của bản 4) và 07_tests_v5.sql (17 kịch bản bổ sung ở
+bản 5 cho các lỗi R1 đến R23) chạy trên PostgreSQL 16 với một lớp giả lập Supabase tối thiểu
+(auth.users, auth.uid(), auth.jwt(), ba vai trò anon, authenticated, service_role). Bản 6 thêm
+09_tests_v6.sql (8 kịch bản W1 đến W8 cho migration 0006). Kết quả lần chạy cuối
+(07/12/2026, chạy 01 đến 05, 08_v6.sql, rồi ba bộ kiểm thử): 50/50 kịch bản đạt; các kịch bản cũ
+vẫn đạt sau khi đổi thuật toán giới hạn tần suất và hàm tìm kiếm. Cùng bộ 07_tests_v5.sql chạy
+trên DDL bản 4 có 14 kịch bản thất bại, xác nhận các lỗi là có thật. Trên Supabase thật, chuyển
+bộ này sang pgTAP và chạy bằng supabase test db trong CI.
+
+Mục review được kiểm chứng
+
+#  Kịch bản | (Phụ lục A) | Kết quả
+
+1  Đăng ký tạo hồ sơ, cài đặt, vai trò; tên đăng nhập sinh  DB-T7 | Đạt
+
+ngẫu nhiên, thử lại khi trùng
+
+2  authenticated không ghi được bảng, không gọi | 4.1, DB-T2, DB-T3, DB-T5 | Đạt
+
+được hàm api và hàm nội bộ private, không đọc
+
+được cột nội bộ
+
+3  Gửi duyệt truyện; AI chấm thấp nhưng tác giả chưa đủ C2, L2, 4.15 | Đạt
+
+tin cậy thì vẫn chờ; KD duyệt phải gửi đúng mã băm;
+
+published_at được đặt
+
+4  Tạo nhiều chương, gửi duyệt, đếm chương đúng khi | DB-T4, M7 | Đạt
+
+duyệt và khi xóa mềm
+
+5  Sửa chương đã duyệt tạo bản sửa, chương vẫn hiển thị; C1, C2 | Đạt
+
+đang chờ thì không sửa
+
+6  Dịch: người đến sau nhận busy và không bị trừ hạn | C4, C5, C6, C7, 4.5 | Đạt
+
+mức; khóa hết hạn được tiếp quản; bản chính đổi đúng;
+
+đổi thuật ngữ vẫn dùng bản cũ kèm cờ stale; người
+
+đọc không ép dịch lại được; không đếm trùng chương đã
+
+Mục review được kiểm chứng
+
+# | Kịch bản | (Phụ lục A) | Kết quả
+
+dịch
+
+7 | Vượt hạn mức ngay lần đầu bị chặn, không để lại bản | DB-T1, C7 | Đạt
+
+ghi; lỗi toàn bộ được hoàn hạn mức
+
+8 | Truyện tiếng Việt không có bảng thuật ngữ, không dịch C9 | Đạt
+
+9 | Duyệt đề xuất thuật ngữ thay bản cũ (superseded), | 4.7 | Đạt
+
+tăng phiên bản
+
+10  Bình luận: từ cấm bị chặn, từ nghi ngờ vào hàng chờ, tài DB-T5, DB-T6, L6, L19, L20 Đạt
+
+khoản mới không gửi liên kết, giới hạn 5/phút,
+
+Idempotency-Key, thông báo trả lời, gộp thông báo biểu
+
+cảm, KD ẩn thì gỡ thông báo và báo người viết, không
+
+thả biểu cảm lên bình luận bị ẩn, trả lời phải cùng đích
+
+11  Báo cáo tính trọng số, tài khoản mới không tính; truyện, L5 | Đạt
+
+chương chỉ vào hàng chờ, không tự ẩn; không báo cáo
+
+trùng
+
+12  Tài khoản bị khóa bị chặn ngay; KD khóa tối đa 7 ngày, C11, L8 | Đạt
+
+không khóa được KD/QT
+
+13  Tiến độ đọc kẹp thời điểm tương lai, bản cũ hơn không L13, 4.9 | Đạt
+
+ghi đè; yêu thích lặp lại không đếm trùng; không yêu
+
+thích truyện nháp
+
+14  Thông báo chương mới gộp một dòng cho nhiều chương, L7 | Đạt
+
+không bắn lại
+
+15  Đảo thứ tự toàn bộ chương trong một giao dịch | L21 | Đạt
+
+16  AI từ chối, tác giả kháng nghị đúng một lần | L3 | Đạt
+
+17  Khách chỉ thấy truyện, chương, bản dịch công khai; | 3.6 | Đạt
+
+không thấy bình luận chờ duyệt
+
+18  Truyện 18+ ẩn với khách | M2 | Đạt
+
+19  Người đã bật xem 18+ thấy truyện; người đọc không thấy M2 | Đạt
+
+hàng chờ
+
+20  KD chỉ đọc hàng chờ khi phiên đạt aal2 | C12 | Đạt
+
+21  Tác vụ định kỳ chạy không lỗi; lượt xem 1 lần mỗi người L7, M10 | Đạt
+
+mỗi ngày
+
+22  Xóa tài khoản KD không bị khóa ngoại chặn | 4.10 | Đạt
+
+23  Hồ sơ, tên đăng nhập 30 ngày, xác nhận tuổi, yêu cầu tác M6, L9, L15, M16 | Đạt
+
+giả, bản sửa truyện, rút lại, phản hồi và sửa đoạn dịch,
+
+thuật ngữ
+
+24  Đánh giá, bình luận cấp truyện, xóa cứng, đọc thông báo, M1, M9, M10, M14, M17, | Đạt
+
+hạn chế bình luận, cảnh cáo, gỡ bản quyền, thông báo hệ M18, M19
+
+thống, cấu hình, ghim, vai trò, xóa tài khoản
+
+25  Hàm đọc search_novels (tìm không dấu, tìm tên gốc C9, L12 | Đạt
+
+bằng trigram, lọc “đọc được bằng tiếng Việt”, sắp xếp)
+
+và get_chapter_with_nav chạy dưới quyền anon,
+
+tuân theo RLS
+
+26  cover_path chỉ nhận | R4 | Đạt
+
+{novel_id}/{hash}.webp của chính truyện
+
+27  Yêu cầu gỡ bản quyền gộp vào mục gửi duyệt, truyện | R1 | Đạt
+
+không kẹt pending
+
+28  Mục bản sửa và mục báo cáo tách riêng; duyệt bản sửa R1 | Đạt
+
+vẫn áp dụng
+
+29  Gỡ truyện theo yêu cầu bản quyền có mã quyết định, | R8 | Đạt
+
+kháng nghị được
+
+30  Gửi lại đánh giá bị từ chối phải chờ duyệt | R6 | Đạt
+
+Mục review được kiểm chứng
+
+# | Kịch bản | (Phụ lục A) | Kết quả
+
+31  Sửa bình luận kiểm tra liên kết, hạn chế; người bị hạn chế R5, R6 | Đạt
+
+không viết nhận xét
+
+32  Sửa tay đoạn dịch qua bộ lọc, chặn liên kết, giới hạn độ R2 | Đạt
+
+dài, ghi kiểm toán
+
+33  35 bình luận không nâng độ tin cậy lên mức tự duyệt | R3 | Đạt
+
+34  KD không mở được lệnh khóa của QT, không hạn chế | R9 | Đạt
+
+KD/QT, hạn chế tối đa 30 ngày
+
+35  Báo cáo đối tượng không tồn tại trả 404, không tạo mục R11 | Đạt
+
+chờ
+
+36  Khách không đọc được thuật ngữ của truyện nháp, bình R10 | Đạt
+
+luận của chương không công khai
+
+37  AI ẩn bình luận chưa có mục hàng chờ | R7 | Đạt
+
+38  Giới hạn bình luận theo ngày | R15 | Đạt
+
+39  Từ cấm có ký tự đặc biệt không làm hỏng bộ lọc; regex R12 | Đạt
+
+sai bị chặn
+
+40  Chương có số quyển | 4.12 | Đạt
+
+41  search_novels cắt truy vấn dài, thoát ký tự đại diện R13 | Đạt
+
+42  statement_timeout cho anon, authenticated R13 | Đạt
+
+43  W1: tìm không dấu, gõ sai nhẹ, điểm liên quan ưu tiên | 3.8.1 | Đạt
+
+khớp tên; truyện nháp không xuất hiện
+
+44  W2: 4,7 điểm với 200 lượt xếp trên 5,0 điểm với 3 lượt; 3.8.2 | Đạt
+
+lượt xem hôm nay nặng hơn 10 ngày trước; quá 14 ngày
+
+không tính; sắp xếp rating, trending
+
+45  W3: truyện tương tự ưu tiên đồng đọc, có cặp theo thể | 3.8.3 | Đạt
+
+loại, không gợi ý truyện nháp; truyện bị tác giả ẩn không
+
+lộ qua gợi ý (RLS)
+
+46  W4: gợi ý cá nhân từ truyện đã thích, bỏ truyện đã thích; 3.8.3 | Đạt
+
+khách không gọi được
+
+47  W5: giới hạn tần suất tính cả cửa sổ trước theo phần | 3.8.4 | Đạt
+
+chồng lấn
+
+48  W6: hạn mức AI chặn theo TPM, RPM, RPD; yêu cầu bị 4.4 | Đạt
+
+từ chối không bị trừ; nhà cung cấp khác không ảnh
+
+hưởng; authenticated không gọi được
+
+49  W7: SimHash phát hiện chương lệch 2 bit ở truyện người 3.8.5 | Đạt
+
+khác, không báo khi lệch 4 bit; nội dung đã đổi trả 409;
+
+người không sở hữu trả 403
+
+50  W8: chủ nội dung thấy mã lý do, lý do từ chối, có kháng F20 | Đạt
+
+nghị được; người khác và khách chỉ thấy
+
+NOT_AVAILABLE; không lộ người duyệt, điểm AI
+
+Mã C, L, M, T1 đến T12 (chức năng), DB-T1 đến DB-T7, 4.x (CSDL) và R1 đến R23 (rà soát
+bản 4) theo Phụ lục A. Giới hạn của môi trường thử: không có pg_cron (các hàm job_* được gọi
+trực tiếp), không có Supabase Storage và Auth thật (dùng lớp giả lập); hai phần này kiểm thử lại
+trên dự án Supabase phát triển trước khi phát hành.
+

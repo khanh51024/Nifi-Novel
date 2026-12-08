@@ -1,0 +1,186 @@
+Hạng mục | Tiêu chí
+AI
+XSS | Kiểm thử chèn chỉ dẫn với bộ truyện mẫu chứa chỉ dẫn độc hại
+
+Phụ thuộc | Kiểm thử với nội dung truyện, bình luận, thuật ngữ, đầu ra AI chứa <script>
+Tài khoản | và javascript:
+
+Quyền ghi | pnpm audit không còn lỗi mức cao; Next.js ở bản vá mới nhất
+
+Pháp lý | MFA cho kiểm duyệt viên và quản trị viên; route /mod, /admin từ chối phiên
+aal1; Secure email change, Secure password change đã bật
+Email
+Truy vấn catalog xác nhận anon, authenticated không có quyền INSERT,
+Sao lưu | UPDATE, DELETE trên bảng nào và không có EXECUTE trên hàm api.*; bộ
+GIPHY | kiểm thử 06_tests.sql đạt
+Hiệu năng
+Trang Điều khoản, Quyền riêng tư, Hướng dẫn cộng đồng, Chính sách bản
+quyền và form yêu cầu gỡ đã có
+
+Đã cấu hình SMTP riêng, SPF, DKIM, DMARC; email xác minh gửi được tới
+địa chỉ bên ngoài
+
+Tác vụ sao lưu chạy thành công, đã thử khôi phục
+
+Đã có khóa production, hiển thị “Powered by GIPHY”
+
+Core Web Vitals đạt ngưỡng ở mục 2.4 trên thiết bị di động tầm trung
+
+11.5. Sơ đồ triển khai
+
+Thành phần | Vị trí | Ghi chú
+Next.js
+Vercel, region gần Singapore để giảm độ  Functions chạy tối đa 300 giây với gói
+Cơ sở dữ liệu, Auth, | trễ tới Supabase | Hobby
+Storage
+Email xác thực | Supabase, region Singapore | Gói Free ở giai đoạn đầu
+Mã nguồn, CI, sao lưu
+Tên miền, DNS | Nhà cung cấp SMTP có gói miễn phí | Cấu hình trong Supabase Auth
+GitHub (kho riêng tư), GitHub Actions | Bản sao lưu mã hóa, giữ 14 ngày
+Nhà cung cấp tên miền bất kỳ | Bản ghi SPF, DKIM, DMARC cho email
+
+12. Chất lượng: xử lý lỗi, kiểm thử, khả năng truy cập, đa
+ngôn ngữ
+
+12.1. Xử lý lỗi | Cách xử lý
+
+Lớp | Error boundary cho từng vùng (trang đọc, bình luận, trình phát)
+Giao diện | để lỗi một vùng không làm hỏng cả trang; trang not-found và
+error thân thiện
+Gọi API từ trình duyệt
+Đọc mã code trong phản hồi RFC 9457 và hiển thị thông điệp
+Cập nhật lạc quan | tương ứng; tự thử lại tối đa 2 lần với lỗi mạng và 503, không thử
+API | lại với lỗi 4xx
+Gọi AI
+Cơ sở dữ liệu | Hoàn tác trạng thái và hiện thông báo khi máy chủ trả lỗi (yêu
+thích, biểu cảm, bình luận, cài đặt)
+Việc nền trong after()
+Một hàm bọc chung cho mọi Route Handler: bắt lỗi, ánh xạ sang
+mã lỗi chuẩn, ghi log có mã yêu cầu, không trả stack trace
+
+Thời gian chờ, thử lại có giãn cách, circuit breaker, chuyển nhà
+cung cấp dự phòng; lỗi cuối cùng trả AI_UNAVAILABLE
+
+Lỗi ràng buộc (trùng khóa, vi phạm check) được ánh xạ sang
+409 hoặc 400 với thông điệp dễ hiểu; lỗi RLS trả 403 hoặc 404
+(không tiết lộ đối tượng tồn tại)
+
+Bọc try/catch, ghi log; lỗi kiểm duyệt giữ nguyên trạng thái
+pending để người duyệt xử lý
+
+Bảng thông điệp lỗi hiển thị cho người dùng:
+
+Mã lỗi | Thông điệp gợi ý
+UNAUTHENTICATED
+FORBIDDEN | Bạn cần đăng nhập để dùng chức năng này.
+VALIDATION_FAILED
+Bạn không có quyền thực hiện thao tác này.
+CONTENT_BLOCKED
+Một số thông tin chưa hợp lệ, vui lòng kiểm
+RATE_LIMITED | tra các ô được đánh dấu.
+
+QUOTA_EXCEEDED | Nội dung có từ ngữ không phù hợp: (lý do).
+Vui lòng chỉnh sửa rồi gửi lại.
+TRANSLATION_IN_PROGRESS
+Bạn thao tác hơi nhanh, vui lòng thử lại sau
+AI_UNAVAILABLE | (số giây).
+
+INTERNAL | Bạn đã dùng hết lượt dịch hôm nay. Lượt
+dịch được làm mới lúc 00:00.
+
+Chương đang được dịch, kết quả sẽ hiện
+ngay khi xong.
+
+Dịch vụ dịch đang bận, vui lòng thử lại sau ít
+phút. Bạn vẫn có thể đọc bản gốc.
+
+Đã có lỗi xảy ra. Vui lòng thử lại; nếu vẫn
+lỗi, hãy báo cho chúng tôi kèm mã (mã yêu
+cầu).
+
+12.2. Chiến lược kiểm thử
+
+Loại  Công cụ | Phạm vi chính | Tiêu chí
+
+Unit  Vitest | Chia đoạn, khớp thuật ngữ | Độ phủ tối thiểu 80% với thư
+(Aho-Corasick), hậu kiểm | mục src/server
+bản dịch, AI Gateway với
+adapter giả, schema Zod, bộ
+lọc từ khóa, tách câu cho
+
+Loại | Công cụ | Phạm vi chính | Tiêu chí
+Cơ sở dữ liệu
+pgTAP qua supabase | giọng đọc | Mọi bảng public có kiểm
+API | test db (chuyển từ | thử RLS; mọi hàm api có
+End-to-end | 06_tests.sql, mục 8.12) | Mọi policy RLS (được phép | kiểm thử
+và bị từ chối theo từng vai
+Khả năng truy  Vitest gọi Route Handler với | trò), quyền ghi bị thu hồi, mọi  Mỗi endpoint có ít nhất một
+cập | Supabase cục bộ | hàm api.* (thành công và | kiểm thử thành công và một
+Bảo mật | bị từ chối), trigger đếm, thông  kiểm thử bị từ chối
+Hiệu năng | Playwright | báo, hạn mức, khóa dịch | Chạy trên Chrome, Firefox,
+WebKit; cả kích thước di
+axe-core tích hợp Playwright,  Mã lỗi, phân quyền, giới hạn | động và máy tính
+kiểm thử thủ công bằng bàn | tần suất, idempotency
+phím và trình đọc màn hình | Không có lỗi mức nghiêm
+Bộ truyện mẫu chứa chỉ dẫn | Đăng ký, tìm kiếm, đọc và | trọng
+độc hại, chuỗi XSS, kiểm tra | tùy chỉnh hiển thị, dịch (AI
+header | giả lập), bình luận có GIF
+Lighthouse CI, Speed | (GIPHY giả lập), yêu thích,
+Insights | dấu trang, đăng chương và
+kiểm duyệt
+
+Các màn hình UI-01 đến UI-
+
+Chèn chỉ dẫn, XSS, CSP, | Theo danh sách mục 11.4
+CSRF, IDOR
+
+Trang chủ, tìm kiếm, trang | Đạt ngưỡng mục 2.4
+đọc
+
+Nhà cung cấp AI và GIPHY luôn được giả lập trong CI để kiểm thử ổn định và không tốn hạn
+mức.
+
+12.3. Khả năng truy cập
+
+Yêu cầu | Cách đáp ứng
+
+Điều khiển bằng bàn phím | Mọi chức năng dùng được bằng bàn phím; thứ tự Tab hợp lý; có liên kết “Bỏ qua
+tới nội dung”; phím tắt ở trang đọc có thể tắt
+
+Vùng nhìn thấy tiêu điểm | Viền tiêu điểm rõ ràng ở mọi chủ đề màu
+
+Hộp thoại, bảng tùy chỉnh  Dùng thành phần Radix (qua shadcn/ui): giữ tiêu điểm trong hộp thoại, trả tiêu
+điểm khi đóng, đóng bằng Esc
+
+Trình đọc màn hình | Nhãn cho nút biểu tượng; vùng thông báo aria-live cho kết quả gửi bình
+luận, lỗi, câu đang đọc
+
+Độ tương phản | Tối thiểu 4,5:1 với chữ thường ở mọi chủ đề màu dựng sẵn; cảnh báo khi người
+dùng chọn màu tùy chỉnh kém tương phản
+
+Chuyển động | Tôn trọng prefers-reduced-motion: tắt hiệu ứng lật trang và cuộn mượt
+
+Cỡ chữ | Giao diện dùng đơn vị rem, phóng to 200% không vỡ bố cục
+
+GIF | Có thể tắt tự phát GIF trong cài đặt; GIF có văn bản thay thế lấy từ tiêu đề
+
+GIPHY
+
+Vùng chạm | Kích thước tối thiểu 24×24 px theo WCAG 2.2
+
+12.4. Đa ngôn ngữ và định dạng
+
+• Phiên bản này chỉ có giao diện tiếng Việt, nhưng mọi chuỗi giao diện được đặt trong tệp
+thông điệp tập trung (messages/vi.json), không viết trực tiếp trong thành phần, để có thể
+thêm tiếng Anh sau mà không sửa mã.
+
+• Thuộc tính lang của trang là vi; khối nội dung bản gốc có lang="zh" hoặc lang="en" để
+trình duyệt và trình đọc màn hình chọn font, cách đọc phù hợp.
+
+• Ngày giờ và số được định dạng bằng Intl.DateTimeFormat và Intl.NumberFormat với
+locale vi-VN (ví dụ 1.250 chương, 06/12/2026).
+
+• Thời gian tương đối (“5 phút trước”) dùng Intl.RelativeTimeFormat.
+• Mọi văn bản lưu dạng Unicode NFC; tìm kiếm chuẩn hóa không dấu bằng unaccent.
+• Font đọc phải hỗ trợ đầy đủ dấu tiếng Việt và chữ Hán (khi xem bản gốc hoặc song ngữ).
+

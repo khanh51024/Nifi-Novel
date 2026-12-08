@@ -1,0 +1,18 @@
+# Cấu hình Codex cho dự án Nifi Novel (áp dụng khi project được trust).
+# Codex đọc AGENTS.md ở gốc repo + skills ở .agents/skills/.
+# Model mặc định lấy từ ~/.codex/config.toml của bạn; scripts/codex-task.sh có thể ghi đè bằng -m / -c.
+
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+model_reasoning_effort = "medium"   # task thường; dùng "high" cho migration/RLS/AI gateway (codex-task.sh --effort high)
+
+[sandbox_workspace_write]
+network_access = false              # không gọi mạng trong sandbox; cài dependency do orchestrator làm
+exclude_tmpdir_env_var = false
+
+[shell_environment_policy]
+inherit = "core"                    # không truyền toàn bộ biến môi trường (tránh lộ khóa)
+exclude = ["*KEY*", "*SECRET*", "*TOKEN*", "*PASSWORD*", "SUPABASE_*", "GEMINI_*", "OPENROUTER_*", "XAI_*"]
+
+# MCP: không bật mặc định (chạy nền không cần dev server; tránh npx gọi mạng mỗi lần).
+# Khi cần: codex mcp add next-devtools -- npx -y next-devtools-mcp@latest

@@ -1,0 +1,161 @@
+Đối tượng | Giới hạn | Khóa đếm
+mỗi ngày
+Biểu cảm | 30 mỗi phút | user_id
+Đánh giá truyện | 20 mỗi giờ | user_id
+Đề xuất thuật ngữ | 20 mỗi giờ | user_id
+Báo lỗi dịch | 20 mỗi giờ | user_id
+Tạo truyện | 5 mỗi ngày | user_id
+Tạo chương nháp | 2.000 mỗi ngày (tối đa 200 mỗi lần) | user_id
+Gửi duyệt | 5 lượt mỗi giờ (mỗi lượt nhiều chương) | user_id
+Báo cáo | 10 mỗi giờ | user_id
+Yêu cầu gỡ bản quyền | 5 mỗi ngày | email
+Hồ sơ | 10 lần sửa mỗi giờ; đổi username 30 ngày một lần  user_id
+
+Cách làm: hàm private.check_rate_limit đếm theo cửa sổ trượt ước lượng từ hai cửa sổ cố định
+(từ bản 6, mục 3.8.4) trong Postgres và được gọi bên trong hàm api.* (cùng giao dịch với thao
+tác ghi); vượt giới hạn thì ném PT429, API trả 429 kèm Retry-After. Hạn mức theo ngày làm mới
+lúc 00:00 giờ Việt Nam. Một người có nhiều vai trò thì lấy hạn mức lớn nhất. Giá trị nằm ở
+app_config, quản trị viên đổi được không cần triển khai lại. Lớp mạng có tường lửa và chống
+DDoS của Vercel.
+
+9.8. Quản lý khóa bí mật
+
+Khóa | Nơi lưu | Nơi dùng
+
+Supabase publishable key | Biến | Trình duyệt và máy chủ
+
+NEXT_PUBLIC_SUPABASE_PUBL
+ISHABLE_KEY
+
+Supabase secret key | Biến môi trường máy chủ trên Vercel, Tầng nghiệp vụ, chỉ để gọi hàm
+
+module server-only | api.* và tác vụ hệ thống
+
+GEMINI_API_KEY, | Biến môi trường máy chủ | AI Gateway
+
+OPENROUTER_API_KEY,
+XAI_API_KEY
+
+Khóa GIPHY | Biến NEXT_PUBLIC_GIPHY_KEY Trình duyệt (khóa công khai theo
+thiết kế của GIPHY)
+
+Turnstile secret (đăng nhập, đăng  Cấu hình Supabase Auth | Supabase Auth
+ký)
+
+TURNSTILE_SECRET_KEY | Biến môi trường máy chủ, module  Route Handler gửi yêu cầu gỡ bản
+server-only | quyền, gọi API siteverify
+
+của Cloudflare trước
+api.create_takedown
+
+(R16)
+
+• Tệp .env*.local nằm trong .gitignore; bật quét bí mật của GitHub.
+• Tách khóa theo môi trường; xoay vòng định kỳ và ngay khi nghi bị lộ.
+
+• Đặt giới hạn chi tiêu và cảnh báo trên Google AI Studio, OpenRouter, xAI.
+
+10. Hiệu năng
+
+10.1. Chiến lược cache
+
+Lớp | Đối tượng | Cách làm
+
+CDN của | Trang chủ, thể loại, thông tin truyện,  Server Components dùng cơ chế Cache Components
+Vercel | nội dung chương | của Next.js (bật cacheComponents, chỉ thị use
+cache, cacheTag); làm mới theo thẻ khi có chương
+API công khai | Tìm kiếm, mục lục, thể loại, bảng xếp | mới hoặc nội dung được duyệt (revalidateTag)
+hạng
+Không cache | Bình luận, đánh giá, trạng thái dịch | Cache-Control: public, s-maxage=60,
+ở CDN | stale-while-revalidate=300
+Cơ sở dữ liệu | Bản dịch
+private, no-store; trình duyệt giữ bình luận vừa
+Trình duyệt Danh sách, thông báo, cài đặt | gửi (lạc quan) tới khi danh sách tải lại có nó
+
+Ảnh | Ảnh bìa, ảnh đại diện | Mỗi chương chỉ dịch một lần cho mọi người đọc
+(Cache-Aside)
+
+TanStack Query: cache, làm mới khi quay lại tab; cài
+đặt đọc trong localStorage
+
+Chuyển WebP đúng kích thước khi tải lên, phục vụ từ
+CDN của Supabase Storage, không dùng dịch vụ tối ưu
+ảnh tính phí theo lượt
+
+Phần cá nhân hóa trên trang công khai (nút Đọc tiếp, trạng thái yêu thích) được tải riêng ở phía
+trình duyệt sau khi trang đã hiển thị, để phần chính của trang vẫn được cache chung.
+
+10.2. Cơ sở dữ liệu
+
+• Index theo đúng truy vấn (mục 8.5); dùng index một phần cho dữ liệu công khai.
+
+• Phân trang con trỏ (keyset) thay cho OFFSET, giữ tốc độ ổn định khi danh sách dài.
+
+• Số đếm (chương, chương đã dịch, yêu thích, đánh giá, trả lời, biểu cảm) được lưu sẵn và
+cập nhật bằng trigger; số liệu của truyện nằm ở bảng novel_stats riêng để lượt xem, yêu
+thích không ghi đè dòng novels (giảm khóa dòng nóng và bloat).
+
+• Chỉ chọn cột cần thiết; danh sách truyện không tải description đầy đủ, mục lục không tải
+content.
+
+• Gộp truy vấn thường dùng thành RPC (ví dụ chương kèm chương trước, sau và bản dịch).
+
+• Policy RLS dùng (select auth.uid()) và hàm stable để Postgres chỉ tính một lần mỗi
+câu lệnh.
+
+• Kiểm tra truy vấn chậm bằng explain và Performance Advisor trước mỗi lần phát hành.
+
+10.3. Giảm lượt ghi và lượt gọi
+
+Nghiệp vụ | Cách giảm tải
+
+Tiến độ đọc | Ghi tối đa mỗi 15 giây và khi rời trang bằng sendBeacon
+
+Cài đặt | Gộp thay đổi, lưu sau 1 giây không thao tác
+
+Lượt xem truyện | Tăng tối đa một lần mỗi người xem mỗi truyện mỗi ngày (khóa đếm ở máy chủ theo
+mã tài khoản hoặc băm IP và trình duyệt), ghi vào novel_stats và
+novel_daily_stats. Chưa chống bot chuyên sâu nên chỉ là một trong các
+
+bảng xếp hạng
+
+Thông báo | Không dùng kết nối thời gian thực; đếm số chưa đọc qua index một phần khi
+chuyển trang hoặc quay lại tab
+
+Dịch AI | Chặn dịch trùng cùng chương bằng khóa có hạn thuê; người đến sau chờ kết quả,
+không bị trừ hạn mức
+
+Thông báo chương mới | Tạo theo lô bằng pg_cron mỗi phút, gộp theo truyện, không chạy trong giao dịch
+duyệt
+
+Nghiệp vụ | Cách giảm tải
+Kiểm duyệt bình luận
+Bộ lọc từ khóa chạy đồng bộ (nhanh); AI chỉ chạy bằng after() sau khi đã trả
+Gợi ý, xếp hạng | phản hồi; khi lượng lớn thì gom theo lô (4.4.2)
+
+Gọi AI | Tính sẵn bằng pg_cron (mỗi giờ, mỗi đêm), trang chủ chỉ đọc bảng đã tính; cache
+CDN s-maxage
+
+Các kỹ thuật ở 4.4: khối đầu nhỏ, kiểm tra hạn mức trước, hủy khi rời trang, bỏ
+đoạn không cần dịch
+
+10.4. Giao diện
+
+• Ngân sách JavaScript cho trang đọc chương: dưới 150 KB (nén gzip) ở lần tải đầu.
+
+• Tải động các thành phần nặng: bộ chọn emoji, bộ chọn GIF, trình phát giọng đọc, bảng
+tùy chỉnh hiển thị.
+
+• Chương dài trên 30.000 ký tự: hiển thị theo từng phần khi cuộn tới để giữ chỉ số INP thấp;
+mỗi đoạn dùng content-visibility: auto; mục lục dài, bình luận dùng ảo hóa danh sách
+(3.8.6).
+
+• Đoạn dịch truyền về được gom cập nhật mỗi khung hình, không dựng lại đoạn cũ.
+
+• Giữ chỗ cho ảnh (khai báo kích thước) để tránh nhảy bố cục; GIF trong bình luận dùng
+bản rendition nhỏ, chỉ tải khi cuộn tới.
+
+• Font tự lưu trên tên miền ứng dụng qua next/font, không chặn hiển thị.
+
+• Đo Core Web Vitals thực tế bằng Speed Insights trong hạn mức miễn phí.
+

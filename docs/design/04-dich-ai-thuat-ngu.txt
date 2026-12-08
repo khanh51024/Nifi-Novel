@@ -1,0 +1,301 @@
+4. Dịch AI và bảng thuật ngữ
+
+4.1. Nhà cung cấp và chính sách định tuyến
+
+Nhà cung cấp | Vai trò | Ghi chú
+
+Google Gemini | Chính | Chất lượng tốt với tiếng Trung và tiếng Anh
+sang tiếng Việt, ngữ cảnh dài, có free tier
+
+OpenRouter, model :free  Dự phòng khi Gemini bị  Chỉ khai báo model miễn phí trong mảng
+giới hạn | dự phòng để không bị tính phí
+
+xAI Grok | Tùy chọn, tắt mặc định  Trả phí theo token; quản trị viên bật khi cần
+chất lượng cao
+
+Quy tắc của AI Gateway:
+
+1. Thứ tự nhà cung cấp và danh sách model đặt trong cấu hình (bảng app_config), không
+viết cứng trong mã.
+
+2. Mỗi nhà cung cấp có circuit breaker: lỗi liên tiếp vượt ngưỡng thì tạm bỏ qua trong 5
+phút.
+
+3. Thử lại có giãn cách tăng dần, tôn trọng header Retry-After.
+4. Mỗi đoạn có thời gian chờ tối đa; nếu nhà cung cấp lỗi giữa chừng, dịch lại cả đoạn ở nhà
+
+cung cấp kế tiếp và báo trình duyệt thay đoạn đó.
+5. Ghi nhận nhà cung cấp, model, số token, độ trễ vào ai_usage; không ghi nội dung
+
+chương.
+6. Ngân sách theo ngày tính bằng ký tự: phần dịch dừng khi đạt 80% trần
+
+ai.daily_budget_chars, 20% còn lại dành cho kiểm duyệt nội dung (mục 2.3.6, 2.3.15).
+Kiểm duyệt dùng model nhỏ, rẻ và có thể dùng khóa API riêng.
+
+4.2. Quy trình dịch một chương
+
+Các bước xử lý:
+1. Tiền xử lý: chuẩn hóa Unicode NFC; với tiếng Trung, chuyển Phồn thể sang Giản thể
+bằng OpenCC khi cần. Tách chương thành các đoạn gốc theo dòng trống và đánh chỉ số
+từ 0; chỉ số này là chuẩn chung cho bản dịch, song ngữ, dấu trang và tiến độ đọc.
+2. Chia khối: gom các đoạn liên tiếp thành khối theo ngân sách token ước lượng (khối đầu
+600 đến 800 ký tự để đoạn đầu hiện sớm, các khối sau 1.500 đến 3.000 ký tự, mục 4.4),
+không cắt giữa đoạn; dòng không cần dịch (số, ký hiệu phân cách, đoạn đã là tiếng Việt)
+được chép thẳng; đoạn quá dài được tách câu bằng Intl.Segmenter nhưng vẫn giữ một chỉ
+số đoạn.
+3. Chọn thuật ngữ: dùng Aho-Corasick tìm các thuật ngữ thực sự xuất hiện trong khối, ưu
+tiên khớp dài nhất; chỉ đưa các thuật ngữ này vào prompt.
+4. Prompt: system prompt cố định (vai trò dịch giả, văn phong, cách xưng hô, yêu cầu giữ
+nguyên dấu [[n]] ở đầu mỗi đoạn và không gộp, tách đoạn), danh sách thuật ngữ, 2 đoạn
+cuối của khối trước (bản gốc và bản dịch) để giữ mạch, không tốn lượt gọi tóm tắt; thứ tự
+phần cố định trước, nội dung sau (4.4.2); nội dung đặt trong khối phân tách và được khai
+báo là dữ liệu. Khối đầu tiên dịch kèm tên chương.
+
+5. Hậu kiểm: số đoạn đầu ra phải bằng số đoạn đầu vào và đúng thứ tự chỉ số; đầu ra phải là
+tiếng Việt, độ dài tương quan với bản gốc, không chứa URL hay HTML lạ, các thuật ngữ
+bắt buộc đã xuất hiện; sai thì sửa theo luật hoặc dịch lại khối.
+
+6. Lưu: paragraphs là object {"chỉ sốđoạn gốc": "văn bản dịch"}, kèm source_hash (mã
+băm nội dung gốc lúc dịch), dấu vân tay phiên bản thuật ngữ, nhà cung cấp và model.
+
+Điều kiện dùng lại bản dịch: bản chính có source_hash bằng chapters.content_hash hiện tại.
+Phiên bản thuật ngữ khác chỉ làm hiện nhãn “Có thể cập nhật thuật ngữ”, không tự dịch lại. Tiết
+kiệm chi phí: bản dịch được dùng chung cho mọi người đọc; system prompt ngắn và cố định để
+tận dụng cơ chế cache prompt của nhà cung cấp (nếu có).
+
+4.3. Bảng thuật ngữ
+
+Trường | Ý nghĩa
+
+Thuật ngữ gốc | Ví dụ: 林动, “Mana Core”
+
+Bản dịch chuẩn | Ví dụ: Lâm Động, “Lõi Mana”
+
+Loại | Nhân vật, địa danh, môn phái, chiêu thức, vật phẩm, cảnh giới, khác
+
+Biến thể | Tên gọi tắt, biệt danh
+
+Trạng thái | proposed (đề xuất), approved (đang dùng), rejected (bị từ chối),
+superseded (bị bản mới thay)
+
+Thay cho | Thuật ngữ cũ mà đề xuất muốn sửa (replaces_term_id)
+
+Độ ưu tiên | 0 đến 100, dùng khi hai thuật ngữ cùng khớp một vị trí
+
+Thư viện và kỹ thuật hỗ trợ:
+
+Nhu cầu | Giải pháp
+Tách câu, tách từ đa ngôn ngữ
+Intl.Segmenter (chuẩn ECMAScript, có sẵn trong Node.js
+Khớp nhiều thuật ngữ cùng lúc | và trình duyệt)
+Phồn thể và Giản thể
+Âm Hán Việt cho tên riêng chưa có  Thuật toán Aho-Corasick, ưu tiên khớp dài nhất
+
+Gợi ý thuật ngữ mới | OpenCC (bản JavaScript opencc-js)
+
+Dữ liệu Unicode Unihan (trường kVietnamese), AI đề xuất,
+người duyệt xác nhận
+
+AI trả JSON theo schema Zod liệt kê tên riêng mới, đưa vào
+trạng thái proposed
+
+4.4. Tối ưu sử dụng AI
+
+Mục tiêu của phần này: người đọc thấy đoạn dịch đầu tiên nhanh, không bị giật khi bản dịch
+truyền về, và hạn mức miễn phí của các nhà cung cấp được dùng cho nhiều chương nhất có thể.
+Ràng buộc thực tế ở gói miễn phí thường là số yêu cầu mỗi phút và mỗi ngày (RPM, RPD) hơn
+là số token, nên các kỹ thuật dưới đây ưu tiên giảm số lượt gọi.
+
+4.4.1. Chỉ số theo dõi
+
+Chỉ số | Cách đo | Mục tiêu ban đầu
+p75 dưới 4 giây
+Thời gian tới đoạn dịch  ai_usage.ttft_ms (mới) cộng thời gian xử lý
+đầu tiên | của máy chủ, đo ở trình duyệt | Trên 70% khi đã có người
+đọc
+Tỉ lệ dùng lại bản dịch  Số lần trả cached chia tổng số yêu cầu dịch | 3 đến 4 với chương khoảng
+8.000 ký tự
+Số lượt gọi AI mỗi | ai_usage nhóm theo bản dịch | Theo dõi, không đặt mục
+chương
+ai_usage.cached_tokens (mới)
+Token lấy từ cache của
+Chỉ số | Cách đo | Mục tiêu ban đầu
+ai_usage.status và log
+nhà cung cấp | tiêu
+
+Tỉ lệ lỗi 429 từ nhà cung | Gần 0 nhờ kiểm tra hạn mức
+cấp | trước
+
+4.4.2. Các kỹ thuật áp dụng
+
+# Kỹ thuật | Cách làm | Lợi ích | Trạng thái
+Lượt đọc thứ hai trở | Đã có
+1 Cache bản | Mỗi chương dịch một lần cho | đi không tốn AI | Đã có
+dịch dùng | Đã có
+chung | mọi người đọc, dùng lại theo | Không dịch trùng khi | Mới
+source_hash | nhiều người mở cùng | Mới, thay bước 4 ở 4.2
+chương | Mới
+2 Single-flight Khóa có hạn thuê; người đến sau | Không phải chờ cả
+nhận các đoạn đã có và chờ | chương | Mới
+Đoạn đầu hiện sớm,
+3 Streaming | Trả NDJSON từng đoạn, giọng | tổng số lượt gọi gần | Mới
+đọc đọc ngay đoạn đã về | như không đổi | Mới
+Bớt một lượt gọi mỗi
+4 Khối đầu nhỏ Khối đầu 2 đến 3 đoạn (khoảng | khối, giữ mạch xưng | Bổ sung jitter
+600 đến 800 ký tự), các khối sau | hô | Quy định
+tăng dần tới 3.000 ký tự | Mới, mặc định tắt
+Gemini tự cache tiền | Mới
+5 Ngữ cảnh rẻ Thay “tóm tắt khối trước” (tốn | tố giống nhau
+một lượt gọi) bằng 2 đoạn cuối | (implicit caching, bật
+của khối trước, cả bản gốc và | mặc định từ Gemini
+bản dịch | 2.5), giảm chi phí khi
+có dùng gói trả phí
+6 Thứ tự prompt Phần cố định (system prompt, | Token suy luận bị
+tính phí và tính vào
+hợp với cache hướng dẫn văn phong) trước, | giới hạn đầu ra; dịch
+không cần suy luận
+ngầm | thuật ngữ của truyện tiếp theo, | dài
+Chia khối đúng ngân
+nội dung cuối cùng; giữ nguyên | sách mà không tốn
+lượt gọi đếm token
+chuỗi giữa các khối của cùng
+Tránh nhận 429 rồi
+chương | mới thử lại, người
+đọc không phải chờ
+7 Giới hạn | max_output_tokens
+Không dồn yêu cầu
+token đầu ra khoảng 2 lần số token ước lượng | cùng lúc vào nhà
+cung cấp đang quá
+của khối đầu vào; mức suy luận | tải
+Giữ quota; độ trễ đã
+(thinking_level) thấp nhất | được xử lý bằng kỹ
+thuật 4 và 9
+mà model hỗ trợ | Chương dài xong
+nhanh hơn
+8 Ước lượng | Hệ số ký tự trên token theo ngôn
+Ít token hơn
+token tự hiệu ngữ (en, zh, vi), cập nhật bằng
+
+chỉnh | trung bình trượt từ số token thật
+
+nhà cung cấp trả về
+
+9 Kiểm tra hạn api.ai_reserve_capacit
+
+mức trước khi y(provider, tokens)
+
+gọi | kiểm tra RPM, TPM, RPD dùng
+
+chung giữa mọi hàm serverless;
+
+hết chỗ thì chuyển ngay sang nhà
+
+cung cấp kế
+
+10 Thử lại có | Giãn cách theo hàm mũ có jitter
+jitter | đầy đủ, tôn trọng Retry-
+After, tối đa 2 lần mỗi nhà
+
+cung cấp; circuit breaker 5 phút
+
+11 Không gửi | Không gửi cùng khối tới hai nhà
+
+song song dự cung cấp để lấy kết quả nhanh
+
+phòng | hơn
+
+12 Song song có Tối đa 2 khối cùng lúc khi nhà
+
+giới hạn | cung cấp còn trên 50% hạn mức
+
+phút; trả về theo đúng thứ tự chỉ
+
+số đoạn (bộ đệm sắp xếp)
+
+13 Bỏ qua đoạn Dòng chỉ có số, ký hiệu phân
+
+không cần | cách (***), đoạn đã là tiếng
+
+# Kỹ thuật | Cách làm | Lợi ích | Trạng thái
+
+dịch | Việt được chép thẳng
+
+14 Dừng khi | Trình duyệt hủy bằng | Không dịch phần | Mới
+
+người đọc rời AbortController; máy chủ không ai đọc
+
+trang | đọc request.signal, lưu
+
+khối đang dịch rồi dừng, không
+
+gọi khối kế
+
+15 Đầu ra có cấu Kiểm duyệt, trích thuật ngữ yêu Không phải gọi lại vì Đã có
+
+trúc | cầu JSON theo schema (Zod sinh JSON hỏng
+
+JSON Schema)
+
+16 Phân tầng | Model nhỏ, rẻ (Flash-Lite) cho | Mỗi tác vụ dùng | Đã có, ghi rõ
+model | kiểm duyệt, trích thuật ngữ; | model vừa đủ
+model chính cho dịch; Grok trả
+phí chỉ khi QT bật
+
+17 Tải trước | Khi đọc tới 80% chương, tải | Giọng đọc chuyển | Mới
+
+không tốn AI trước dữ liệu chương kế (nội | chương không bị
+
+dung và bản dịch nếu đã có) | khựng
+
+18 Gom kiểm | Bình luận đã qua bộ lọc từ khóa | Giảm số lượt gọi | Bật bằng
+duyệt (giai  được gom tối đa 20 mục hoặc 2 | kiểm duyệt nhiều lần  ai.moderation_batch
+đoạn sau) | phút vào một yêu cầu, kết quả
+JSON theo mã; mỗi mục có mã | khi lượng bình luận lớn
+ngẫu nhiên và khối phân tách
+riêng; thiếu hoặc thừa mã thì
+kiểm tra lại từng mục
+
+Không dùng Batch API hay explicit caching của Gemini: explicit caching không hỗ trợ trên
+Interactions API và từ Gemini 4 Argon trở đi, còn cache ngầm cần tiền tố tối thiểu 2.048 đến
+4.096 token tùy model (theo trang Context caching), lớn hơn system prompt của dự án. Vì vậy
+thiết kế không phụ thuộc vào cache của nhà cung cấp; kỹ thuật 6 chỉ là cách sắp xếp không tốn gì
+thêm.
+
+4.4.3. Chọn nhà cung cấp trong AI Gateway
+
+Với mỗi khối cần dịch, AI Gateway ước lượng số token rồi duyệt lần lượt các nhà cung cấp trong
+ai.providers.translate:
+
+Bước | Kiểm tra | Nếu không đạt
+1 | Circuit breaker của nhà cung cấp đang đóng | Bỏ qua, sang nhà cung cấp kế
+2 | api.ai_reserve_capacity còn chỗ theo RPM và | Sang nhà cung cấp kế (không chờ)
+3 | TPM
+4 | api.ai_reserve_capacity còn chỗ theo RPD | Đánh dấu nhà cung cấp hết hạn mức
+tới ngày mới, sang nhà cung cấp kế
+5 | Gọi streaming trong thời gian chờ cho phép | Lỗi 429 hoặc 5xx: giãn cách có jitter,
+6 | thử lại tối đa 2 lần, rồi sang nhà cung
+Hậu kiểm: đủ số đoạn, đúng tiếng Việt, không có URL | cấp kế
+hay HTML lạ | Sang nhà cung cấp kế cho khối này
+Thành công
+Lưu khối, ghi ai_usage (token,
+cached_tokens, ttft_ms)
+
+Hết danh sách mà chưa dịch được thì trả AI_UNAVAILABLE, giữ các đoạn đã có.
+
+Giá trị trong ai.limits.* (rpm, tpm, rpd) là giá trị mẫu, QT phải đặt theo trang hạn mức chính
+thức của từng nhà cung cấp và từng model tại thời điểm triển khai. Theo tài liệu OpenRouter,
+model :free giới hạn 20 yêu cầu mỗi phút và 50 yêu cầu mỗi ngày (1.000 nếu tài khoản đã mua
+
+từ 10 credit). Hạn mức ngày của Gemini làm mới lúc nửa đêm giờ Thái Bình Dương nên bộ đếm
+rpd tính theo múi giờ này.
+4.4.4. Ước tính số chương dịch được mỗi ngày
+
+lượt_gọi_mỗi_chương ≈ ceil(sốký tự chương / kích thước khối trung bình) ≈ 3 đến 4 (chương 8.000 ký tự)
+chương_mới_mỗi_ngày ≤ (Σ RPD của các nhà cung cấp × 80%) / lượt_gọi_mỗi_chương
+
+20% còn lại dành cho kiểm duyệt như mục 4.1. Vì bản dịch được dùng chung, giới hạn này chỉ áp
+lên chương chưa ai dịch; số người đọc không làm tăng lượt gọi. Khi số chương cần dịch mỗi
+ngày thường xuyên vượt giới hạn, cần nâng gói trả phí cho model chính thay vì thêm khóa API
+để lách hạn mức.
+

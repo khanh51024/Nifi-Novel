@@ -1,0 +1,676 @@
+6. Thiết kế giao diện
+
+6.1. Nguyên tắc chung
+
+• Thiết kế ưu tiên di động (mobile-first), hiển thị tốt từ 360 px; thanh điều hướng thu gọn
+thành menu trên màn hình nhỏ.
+
+• Có chế độ sáng và tối theo cài đặt hệ thống, người dùng có thể đổi.
+
+• Trang công khai (trang chủ, tìm kiếm, truyện, chương) được dựng trên máy chủ để tải
+nhanh và tốt cho SEO (mục 6.6).
+
+• Trạng thái tải: dưới 100 ms không hiển thị gì, tới 1 giây dùng chỉ báo nhỏ, lâu hơn dùng
+khung xương (skeleton) giữ đúng bố cục để không bị nhảy trang.
+
+• Thông báo lỗi dùng câu rõ ràng, không đổ lỗi cho người dùng, luôn có hướng xử lý tiếp
+theo.
+
+• Mọi nút chỉ có biểu tượng đều có nhãn ẩn cho trình đọc màn hình và chú thích khi rê
+chuột.
+
+• Mọi màn hình dùng bộ component dùng chung và mẫu thông báo, ô nhập, hộp thoại, trạng
+thái ở mục 6.7.
+
+6.2. Danh sách màn hình
+
+Mã | Màn hình | Đường dẫn | Người dùng  Thành phần chính
+Mọi người
+UI-01 Trang chủ | / | Banner thông báo hệ
+thống, truyện nổi bật
+UI-02 Tìm kiếm và lọc /tim-kiem | Mọi người | (được ghim), mới cập
+nhật, xem nhiều 7 ngày,
+UI-03 Thể loại | /the-loai/[slug] | Mọi người | theo thể loại, “Đọc
+Mọi người | tiếp” (nếu có lịch sử)
+UI-04 Thông tin truyện /truyen/[slug]
+Ô tìm kiếm có gợi ý, bộ
+UI-05 Đọc chương | /truyen/[slug]/chuong- | Mọi người | lọc thể loại, trạng thái,
+[number] | ngôn ngữ gốc, “đọc
+được bằng tiếng Việt”,
+UI-06  Đăng nhập, đăng  /dang-nhap, /dang-ky, | Khách | tác giả gốc, số chương,
+UI-07  ký, quên mật | /quen-mat-khau | Thành viên  sắp xếp, lưới kết quả
+khẩu | Thành viên
+/me/lich-su | Danh sách truyện theo
+Lịch sử đọc | thể loại, bộ lọc phụ
+
+UI-08 Yêu thích | /me/yeu-thich | Bìa, thông tin, nhãn
+18+, điểm đánh giá, nút
+60 | Đọc, Đọc tiếp, Yêu
+thích, mục lục theo
+khoảng số chương,
+đánh giá, bình luận cấp
+truyện
+
+Nội dung, thanh công
+cụ đọc, bảng tùy chỉnh
+hiển thị, trình phát
+giọng đọc, dấu trang,
+bình luận chương
+
+Form email và mật
+khẩu, đăng nhập
+Google, Turnstile
+
+Danh sách truyện đã
+đọc, tiến độ, nút Đọc
+tiếp, xóa
+
+Danh sách truyện,
+Mã | Màn hình | Đường dẫn | Người dùng | Thành phần chính
+/me/dau-trang | Thành viên
+UI-09 Dấu trang | /me/thong-bao | Thành viên | chấm báo chương mới,
+UI-10 Thông báo | /me/cai-dat/[tab] | Thành viên | công tắc thông báo
+UI-11 Cài đặt
+Mọi người | Dấu trang nhóm theo
+UI-12 Hồ sơ công khai /u/[username] | Tác giả | truyện, ghi chú, sửa,
+UI-13 Bảng điều khiển /studio | xóa
+Tác giả
+tác giả | Danh sách thông báo,
+Tác giả | lọc theo loại, đánh dấu
+UI-14 Tạo, sửa truyện /studio/truyen/[id] | Tác giả | đã đọc
+Tác giả
+UI-15  Quản lý chương  /studio/truyen/[id]/ | Kiểm duyệt viên  Các tab: Hồ sơ, Tài
+chuong | khoản và bảo mật,
+Kiểm duyệt viên  Thông báo, Giọng đọc
+UI-16 Soạn chương | /studio/chuong/[id] | (theo từng ngôn ngữ),
+Giao diện đọc, Nội
+UI-17 Bảng thuật ngữ | /studio/truyen/[id]/ | dung (18+), Quyền
+thuat-ngu | riêng tư
+UI-18 Hàng chờ kiểm
+duyệt | /mod | Ảnh đại diện, tên, giới
+thiệu, truyện đã đăng,
+UI-19 Báo cáo vi phạm /mod/bao-cao | yêu thích (nếu công
+khai)
+Truyện của tôi theo
+trạng thái (nháp, chờ
+duyệt, bị từ chối kèm lý
+do và nút kháng nghị,
+công khai, tạm ẩn), bản
+sửa đang chờ, thống kê
+lượt đọc theo ngày
+
+Form thông tin (tên và
+mô tả tiếng Việt bắt
+buộc), tải ảnh bìa, chọn
+1 đến 5 thể loại, nhãn
+18+, cam kết quyền
+đăng tải, Gửi duyệt,
+Rút lại, Tạm ẩn
+
+Danh sách chương theo
+trạng thái, nhập nhiều
+chương từ tệp, chọn
+nhiều để gửi duyệt, rút
+lại, kéo thả sắp xếp
+
+Ô soạn văn bản, nhập
+từ tệp .txt, xem
+trước, đếm ký tự, nhãn
+“đang có bản sửa chờ
+duyệt”
+
+Bảng thuật ngữ, thêm,
+sửa, nhập từ CSV,
+duyệt đề xuất
+
+Danh sách chờ theo
+mức ưu tiên, lọc theo
+loại và nguồn (gửi
+duyệt, bản sửa, báo cáo,
+AI, kháng nghị), truyện
+kèm các chương gửi
+cùng, so sánh bản sửa,
+kết quả AI, duyệt, từ
+chối kèm lý do
+
+Danh sách báo cáo, đối
+tượng bị báo cáo, xử lý
+Mã | Màn hình | Đường dẫn | Người dùng | Thành phần chính
+UI-20  Quản trị người | /admin/nguoi-dung | Quản trị viên
+UI-21  dùng | Tìm người dùng, đổi
+/admin/cau-hinh | Quản trị viên | vai trò, khóa và mở
+UI-22  Cấu hình hệ | khóa, danh sách và
+thống | /admin/thong-ke | Quản trị viên | duyệt yêu cầu tác giả
+UI-23
+UI-24  Thống kê | not-found, error | Mọi người | Nhà cung cấp AI,
+model, hạn mức ký tự
+UI-25  Trang lỗi | /studio/truyen/[id]/bao-  Tác giả, Kiểm | theo vai trò, trần ngày
+UI-26 | loi-dich | duyệt viên | toàn hệ thống, thể loại,
+UI-27  Báo lỗi dịch | nhãn dán, từ cấm, chế
+UI-28 | /mod/thuat-ngu | Kiểm duyệt | độ bảo trì, bật hoặc tắt
+UI-29  Thuật ngữ dùng | viên, Quản trị | tính năng
+chung | /dieu-khoan, /quyen- | viên
+UI-30 | rieng-tu, /huong-dan- | Mọi người | Số liệu sử dụng, lượng
+UI-31  Trang pháp lý | cong-dong, /ban-quyen | gọi AI và ký tự đã dịch,
+UI-32 | /ban-quyen/yeu-cau-go | số mục hàng chờ thủ
+Yêu cầu gỡ nội | công, dung lượng cơ sở
+dung | /mod/ban-quyen | dữ liệu
+
+Xử lý yêu cầu gỡ | /mod/nguoi-dung/[id] | Thông báo thân thiện,
+liên kết về trang chủ;
+Hồ sơ vi phạm | /admin/thong-bao | trang “Truyện không
+người dùng | /xep-hang | còn tồn tại” (410)
+/me/bao-mat
+Thông báo hệ | Danh sách báo lỗi theo
+thống, truyện nổi | chương và đoạn, xem
+bật | đoạn gốc và đoạn dịch,
+Bảng xếp hạng | sửa tay, dịch lại
+chương, tạo đề xuất
+Bảo mật tài | thuật ngữ, đóng báo lỗi
+khoản, MFA
+Bảng thuật ngữ theo thể
+loại và dùng chung theo
+ngôn ngữ gốc, thêm,
+sửa, nhập CSV
+
+Nội dung chính sách,
+ngày cập nhật
+
+Mọi người | Form không cần đăng
+nhập, Turnstile, cam
+Kiểm duyệt viên  kết thông tin đúng sự
+thật
+Kiểm duyệt viên
+Danh sách yêu cầu,
+Quản trị viên | truyện liên quan, gỡ
+Mọi người | hoặc bác bỏ kèm ghi
+Thành viên (bắt  chú
+buộc với KD,
+QT) | Báo cáo, quyết định,
+cảnh cáo trước đó; cảnh
+cáo, hạn chế bình luận
+tối đa 30 ngày, khóa tối
+đa 7 ngày
+
+Tạo, sửa banner có thời
+gian; ghim truyện nổi
+bật tới một ngày
+
+Xem nhiều 7 ngày, yêu
+thích nhiều, đánh giá
+cao
+
+Thiết lập ứng dụng xác
+thực (TOTP), xác minh
+mã, đăng xuất các
+phiên khác
+
+6.3. Giao diện đọc chương (UI-05)
+
+Bố cục gồm: thanh trên (tên truyện, tên chương, nút mục lục, nút tùy chỉnh), vùng nội dung,
+thanh dưới (chương trước, chương sau, nút nghe, nút dấu trang, nút bình luận), và trình phát
+giọng đọc thu gọn nổi ở cạnh dưới khi đang nghe. Khi cuộn xuống, các thanh tự ẩn để tập trung
+đọc; chạm vào giữa màn hình để hiện lại.
+
+Bảng tùy chỉnh hiển thị mở từ nút “Aa”:
+
+Tùy chọn | Giá trị | Mặc định
+Màu nền (chủ đề) | Theo hệ thống (Sáng hoặc Tối)
+Sáng, Giấy cũ (sepia), Xanh dịu, Tối, Đen (OLED),
+Font chữ | Tùy chỉnh (chọn màu nền và màu chữ) | Có chân
+
+Cỡ chữ | Có chân (serif), Không chân (sans-serif), Dễ đọc cho  18 px
+Giãn dòng | người khó đọc, Font hệ thống | 1,8
+Khoảng cách đoạn | 1
+Độ rộng nội dung | 14 đến 32 px, bước 1 | Vừa
+
+Căn lề | 1,4 đến 2,2 | Trái
+Chế độ đọc | Cuộn dọc
+Ngôn ngữ hiển thị  0,5 đến 2 lần cỡ chữ | Bản dịch nếu có
+
+Thụt đầu dòng | Hẹp (560 px), Vừa (720 px), Rộng (880 px), Toàn | Tắt
+Giữ màn hình sáng  màn hình | Bật khi đang nghe
+
+Trái, Đều hai bên
+
+Cuộn dọc, Lật trang ngang
+
+Bản dịch, Bản gốc, Song ngữ (ẩn với truyện gốc tiếng
+Việt)
+
+Bật, Tắt
+
+Bật, Tắt (Screen Wake Lock API, nếu được hỗ trợ)
+
+Quy tắc:
+
+• Mọi tùy chọn áp dụng tức thì bằng biến CSS (CSS custom properties), không tải lại nội
+dung.
+
+• Kiểm tra độ tương phản khi người dùng chọn màu tùy chỉnh; nếu dưới 4,5:1 thì cảnh báo.
+
+• Cài đặt lưu trên localStorage để áp dụng ngay khi mở trang (tránh nháy giao diện), đồng
+bộ lên tài khoản qua user_settings.reader.
+
+• Có nút “Khôi phục mặc định”.
+
+• Mỗi khối nội dung có thuộc tính lang (vi, en, zh) để trình đọc màn hình và trình phát
+giọng đọc chọn đúng ngôn ngữ; song ngữ ghép đoạn gốc và đoạn dịch theo cùng chỉ số
+đoạn gốc.
+
+• Nhãn trạng thái bản dịch: “Bản dịch AI”, “Có thể cập nhật thuật ngữ”, “Bản dịch của
+phiên bản cũ”, “Chưa dịch xong” (kèm nút “Dịch tiếp”).
+
+• Phím tắt theo chế độ đọc như mục 2.3.5; phím cách chỉ điều khiển nghe khi trình phát
+đang mở.
+
+6.4. Trang cài đặt (UI-11)
+
+Tab | Nội dung | Ghi chú
+Kiểm tra username trùng ngay khi rời ô nhập
+Hồ sơ | Ảnh đại diện (cắt ảnh vuông trước khi tải
+lên), tên hiển thị, username, giới thiệu | Đổi email xác nhận ở cả hai địa chỉ; đổi mật
+khẩu và xóa tài khoản yêu cầu đăng nhập lại
+Tài khoản và bảo  Email, đổi mật khẩu, liên kết Google, bật | gần đây; tác giả chọn chuyển giao hoặc gỡ
+mật | MFA (UI-32), đăng xuất khỏi mọi thiết bị, | truyện khi xóa tài khoản
+yêu cầu trở thành tác giả, xóa tài khoản | Thay đổi lưu tự động
+Danh sách giọng lấy từ thiết bị đang dùng
+Thông báo | Công tắc cho từng loại thông báo
+Giọng đọc | Dùng chung bộ giá trị với bảng tùy chỉnh
+Chọn giọng cho tiếng Việt, tiếng Anh, tiếng | trong trang đọc
+Giao diện đọc | Trung có trên thiết bị, nút “Nghe thử”, tốc | Phải xác nhận đủ 18 tuổi
+Nội dung | độ, cao độ, âm lượng, tự chuyển chương, hẹn
+Quyền riêng tư | giờ tắt mặc định, tô sáng câu, chỉ dùng giọng
+ngoại tuyến
+
+Các tùy chọn như mục 6.3 kèm khung xem
+trước
+
+Bật xem truyện 18+
+
+Công khai danh sách yêu thích; xóa lịch sử
+đọc; tải xuống dữ liệu cá nhân (JSON)
+
+6.5. Thành phần bình luận
+
+Thành phần | Mô tả
+
+Ô soạn thảo | Ô nhập tự giãn chiều cao, đếm ký tự còn lại, nút gửi; phím Ctrl+Enter để gửi
+
+Bộ chọn emoji | Thư viện frimousse; có tìm kiếm, nhóm theo chủ đề, mục dùng gần đây, chọn
+màu da; tải động (lazy load) khi bấm nút emoji
+
+Bộ chọn GIF | Tab “Thịnh hành” và ô tìm kiếm, gọi GIPHY từ trình duyệt với
+rating=pg-13; lưới ảnh xem trước dùng bản rendition nhỏ; hiển thị
+
+“Powered by GIPHY”; tải động khi bấm nút GIF
+
+Bộ nhãn dán | Bộ nhãn dán WebP do quản trị viên tải lên (ví dụ bộ biểu cảm mang phong
+cách Nifi Novel); luôn sẵn có kể cả khi GIPHY lỗi
+
+Biểu cảm | Thanh 6 biểu cảm hiện khi rê chuột hoặc nhấn giữ trên nút “Thích”; hiển thị 3
+biểu cảm nhiều nhất và tổng số
+
+Spoiler | Công tắc “Có tiết lộ nội dung”; nội dung bị làm mờ cho tới khi người đọc
+bấm vào
+
+Trả lời | Hiển thị 2 trả lời đầu, nút “Xem thêm trả lời”
+
+Menu thao tác | Sửa (trong 15 phút), xóa, báo cáo, sao chép liên kết; chủ truyện có thêm
+“Xóa” với bình luận trong truyện của mình
+
+Trạng thái | Bình luận chờ duyệt chỉ người viết thấy, kèm nhãn “Đang chờ duyệt”; bình
+luận bị ẩn hiển thị với người viết kèm lý do và nút “Yêu cầu xem lại”
+
+Danh sách | Phân trang bằng con trỏ, 20 bình luận mỗi lần, sắp xếp Mới nhất hoặc Nổi
+bật; không cache ở CDN; bình luận vừa gửi được giữ ở đầu danh sách tới khi
+máy chủ trả về
+
+Cách lưu: emoji là ký tự Unicode trong nội dung chữ; GIF lưu mã GIF và đường dẫn đúng như
+GIPHY trả về (không tải bản sao về máy chủ, không sửa đường dẫn); nhãn dán lưu mã nhãn dán.
+
+6.6. SEO và dữ liệu có cấu trúc
+
+Hạng mục | Thiết kế
+
+Metadata | Mỗi trang công khai dùng generateMetadata của Next.js: tiêu đề, mô tả,
+Open Graph, Twitter card; ảnh Open Graph là ảnh bìa
+
+URL chuẩn | <link rel="canonical"> trỏ về /truyen/{slug} và
+/truyen/{slug}/chuong-{number}; slug cũ chuyển hướng 301 (bảng
+novel_slug_history)
+
+Sơ đồ trang | sitemap.xml dạng chỉ mục, chia theo truyện (mỗi tệp tối đa 50.000 URL),
+sinh bằng generateSitemaps; chỉ gồm nội dung công khai, không 18+
+
+robots.txt | Chặn /me, /studio, /mod, /admin, /api, trang tìm kiếm có tham số
+
+Dữ liệu có cấu trúc | JSON-LD Book cho trang truyện, Chapter cho trang chương,
+BreadcrumbList
+
+Nội dung do AI dịch | Trang chương chỉ có bản dịch AI chưa được người biên tập gắn noindex theo
+mặc định (cấu hình được), để tránh bị xem là nội dung tạo hàng loạt theo chính
+sách của Google; bản gốc và trang truyện vẫn được lập chỉ mục
+
+Trang riêng tư, xem trước  noindex, nofollow cho trang xem trước chương chưa duyệt, trang cá nhân
+
+Truyện đã gỡ | Trả 410 để công cụ tìm kiếm gỡ khỏi chỉ mục
+
+Nguồn: Google Search Essentials, Spam policies, Google, nội dung do AI tạo, Next.js
+generateMetadata, Next.js sitemap.
+
+6.7. Component dùng chung
+
+Mọi màn hình dùng chung một bộ component đặt ở src/components/ui (mã sinh từ shadcn/ui,
+dựa trên Radix UI) và src/components/common (component nghiệp vụ dùng lại). Không tự viết lại
+nút, ô nhập, hộp thoại hay thông báo trong từng trang. Mục này quy định tên, biến thể, hành vi và
+câu chữ để giao diện thống nhất và dễ tiếp cận (WCAG 2.2 mức AA).
+
+6.7.1. Nguyên tắc
+
+Nguyên tắc | Quy định
+
+Một nguồn | Mỗi loại thành phần có đúng một component; thêm biến thể bằng prop variant,
+không sao chép
+
+Design token | Màu, khoảng cách (bội số 4 px), bo góc, cỡ chữ lấy từ biến CSS của Tailwind theme;
+không viết mã màu trực tiếp trong component
+
+Chế độ sáng, tối | Mọi component hiển thị đúng ở cả hai chế độ, độ tương phản chữ tối thiểu 4,5:1
+
+Bàn phím | Dùng được hoàn toàn bằng bàn phím, có viền focus nhìn thấy; hộp thoại giữ focus bên
+trong và trả focus khi đóng
+
+Chuyển động | Thời gian 150 đến 250 ms; tôn trọng prefers-reduced-motion (chỉ đổi độ mờ,
+không trượt)
+
+Câu chữ | Tiếng Việt, câu ngắn, không đổ lỗi cho người dùng, nút bắt đầu bằng động từ (“Lưu thay
+đổi”, “Gửi duyệt”); không dùng “OK”, “Submit”
+
+Mã lỗi | Thông điệp lấy từ một bảng ánh xạ mã lỗi (12.1), không ghép chuỗi trong từng trang
+
+6.7.2. Danh sách component
+
+Nhóm Component | Biến thể, prop chính | Dùng khi
+Mọi thao tác. Mỗi vùng chỉ
+Hành | Button | variant: primary, secondary, | một nút primary
+động | ghost, destructive, link;
+size: sm, md, lg; loading | Thanh công cụ trình phát,
+IconButton | trang đọc
+label bắt buộc (nhãn ẩn và chú
+thích khi rê chuột), shortcut tùy
+
+Nhóm Component | Biến thể, prop chính | Dùng khi
+chọn
+Nhập | FormField | label, hint, error, required, | Bọc mọi ô nhập; tự gắn
+liệu | counter | aria-describedby,
+aria-invalid
+TextInput, Textarea  maxLength, autoResize | Tên truyện, mô tả, bình luận
+(textarea)
+SearchInput | debounceMs (mặc định 300), | Ô tìm kiếm, lọc mục lục
+minChars (2), nút xóa
+Select, Combobox, | options, searchable | Thể loại, ngôn ngữ, trạng thái
+MultiSelect
+accept, maxSize | Cài đặt, tùy chỉnh đọc (cỡ chữ,
+Checkbox, Switch, | tốc độ đọc)
+RadioGroup, Slider | success, info, warning,
+error, action | Ảnh bìa (2 MB), tệp .txt
+FileDrop | info, warning, error; có thể | nhập chương (5 MB)
+đóng
+Thông  Toast (Sonner) | Kết quả của thao tác vừa làm
+báo | InlineAlert | info, warning | (6.7.3)
+
+Banner | nhận kết quả | Thông tin gắn với một vùng:
+ModerationNotice | explain_content_status | “Bản dịch AI”, “Bản dịch của
+phiên bản cũ”
+Lớp | Dialog | title, description, footer
+Thông báo hệ thống, chế độ
+bảo trì
+
+Giải thích vì sao truyện,
+chương, bình luận không hiển
+thị (F20)
+
+Biểu mẫu ngắn, xem trước
+
+phủ
+
+ConfirmDialog | destructive, confirmLabel, | Thao tác không hoàn tác được:
+(AlertDialog) | objectName | xóa, gỡ, khóa tài khoản
+
+Sheet | side: bottom trên điện thoại, | Tùy chỉnh đọc, bộ lọc, trình
+right trên máy tính | phát mở rộng
+
+Popover, | Chọn emoji, GIF, menu “…”
+DropdownMenu,
+Trạng  Tooltip | Theo bố cục: | Tải lâu hơn 1 giây
+thái | NovelCardSkeleton,
+Skeleton | ChapterSkeleton, | Tải 100 ms đến 1 giây, trong
+CommentSkeleton | nút đang xử lý
+Spinner | size | Danh sách rỗng, không có kết
+EmptyState | quả
+icon, title, description, | Lỗi tải một vùng (cùng error
+ErrorState | action | boundary)
+ProgressBar | code, requestId, onRetry | Tiến độ dịch chương, hạn mức
+Hiển Badge, StatusBadge | dịch đã dùng
+thị | value, label | Studio, hàng chờ
+
+StatusBadge ánh xạ trạng thái | Danh sách, trang truyện
+kiểm duyệt sang màu và chữ: Nháp,
+Chờ duyệt, Đã duyệt, Bị từ chối, Tạm
+ẩn
+
+Avatar, NovelCard,
+
+ChapterListItem,
+CommentItem
+
+Nhóm Component | Biến thể, prop chính  Dùng khi
+VirtualList | bọc TanStack Virtual
+Mục lục trên 200 chương, bình
+Pagination, LoadMore con trỏ nextCursor | luận
+
+Danh sách dài
+
+6.7.3. Mẫu thông báo (Toast, InlineAlert, Banner)
+
+Chọn đúng loại thông báo:
+
+Tình huống | Dùng | Không dùng
+Kết quả thao tác vừa làm (lưu, gửi, xóa)  Toast | Hộp thoại
+Lỗi nhập liệu của một ô | Dòng lỗi dưới ô trong FormField  Toast
+Lỗi tải cả một vùng | ErrorState trong vùng đó | Toast
+Thông tin cần đọc khi xem nội dung (bản | InlineAlert | Toast (tự biến mất)
+dịch AI, nội dung 18+)
+Thông báo toàn hệ thống | Banner đầu trang | Toast
+Xác nhận trước thao tác không hoàn tác | ConfirmDialog | Toast có nút hoàn
+tác
+
+Quy định cho Toast:
+
+Loại | Thời gian hiện | Vai trò ARIA | Ví dụ
+
+success  4 giây | status (đọc lịch | Đã lưu cài đặt.
+sự)
+
+info | 5 giây | status | Chương đang được người khác
+dịch, kết quả sẽ hiện khi xong.
+
+warning  6 giây | status | Bạn còn 10% lượt dịch hôm nay.
+
+error | Giữ tới khi đóng nếu có nút hành alert (đọc ngay) Chưa gửi được bình luận. [Thử
+
+động, nếu không 8 giây | lại]
+
+• Tối đa 3 toast cùng lúc, mới nhất ở trên; vị trí dưới giữa trên điện thoại, dưới phải trên
+máy tính, không che thanh trình phát.
+
+• Toast trùng nội dung (cùng id) được gộp, không xếp chồng (ví dụ nhiều lần
+RATE_LIMITED).
+
+• Rê chuột hoặc focus vào toast thì tạm dừng đếm giờ; có nút đóng cho bàn phím.
+
+• Thao tác hoàn tác được (bỏ yêu thích, xóa dấu trang) hiện toast có nút “Hoàn tác” trong 6
+giây thay cho hộp xác nhận.
+
+• Toast lỗi từ API kèm mã yêu cầu khi là lỗi INTERNAL để người dùng báo lại.
+
+Gọi qua một hàm chung, thông điệp lấy theo mã lỗi:
+
+// src/components/common/notify.ts
+type NotifyKind = 'success' | 'info' | 'warning' | 'error';
+interface NotifyOptions { id?: string; action?: { label: string; onClick: () => void }; requestId?:
+string }
+
+export const notify = {
+success: (msg: string, o?: NotifyOptions) => show('success', msg, o),
+info: (msg: string, o?: NotifyOptions) => show('info', msg, o),
+warning: (msg: string, o?: NotifyOptions) => show('warning', msg, o),
+error: (msg: string, o?: NotifyOptions) => show('error', msg, o),
+// Ánh xạ lỗi RFC 9457 sang thông điệp ở bảng 12.1; id = code để gộp toast trùng
+fromProblem: (p: { code: string; retryAfter?: number; requestId?: string }, retry?: () => void) =>
+show('error', messageFor(p), { id: p.code, requestId: p.requestId,
+action: retry && p.code !== 'FORBIDDEN' ? { label: 'Thửlại', onClick: retry } : undefined }),
+
+};
+
+Mẫu câu thông báo thường dùng:
+
+Sự kiện | Loại | Nội dung
+Lưu cài đặt, hồ sơ | success
+Gửi bình luận | success | Đã lưu thay đổi.
+Bình luận chờ duyệt | info
+Đã đăng bình luận.
+Thêm, bỏ yêu thích | success
+Bình luận của bạn đang chờ kiểm duyệt và sẽ hiện khi
+Gửi duyệt truyện, chương  success | được duyệt.
+
+Bản dịch xong | success | Đã thêm vào Yêu thích. / Đã bỏ khỏi Yêu thích. [Hoàn
+Dịch bị gián đoạn | warning | tác]
+
+Hết lượt dịch | warning | Đã gửi duyệt 12 chương. Bạn sẽ nhận thông báo khi có
+kết quả.
+Thao tác quá nhanh | warning
+Mất kết nối | error | Đã dịch xong chương.
+
+Lỗi máy chủ | error | Bản dịch chưa xong. Bạn vẫn đọc được phần đã dịch.
+[Dịch tiếp]
+
+Bạn đã dùng hết lượt dịch hôm nay. Lượt dịch được
+làm mới lúc 00:00.
+
+Bạn thao tác hơi nhanh, vui lòng thử lại sau 20 giây.
+
+Không có kết nối mạng. Thay đổi sẽ được gửi khi có
+mạng lại.
+
+Đã có lỗi xảy ra. Vui lòng thử lại; nếu vẫn lỗi, hãy báo
+cho chúng tôi kèm mã 7f3a-21.
+
+6.7.4. Mẫu ô nhập (FormField)
+<FormField label="Tên truyện" required hint="Tên tiếng Việt, tối đa 300 ký tự" counter={{ max: 300 }}
+error={errors.title?.message}>
+
+<TextInput {...register('title')} maxLength={300} autoComplete="off" />
+</FormField>
+
+Quy định | Chi tiết
+
+Nhãn | Luôn có nhãn hiển thị phía trên ô; placeholder chỉ để gợi ý định dạng, không thay nhãn
+
+Bắt buộc, tùy chọn | Đánh dấu bằng chữ “(bắt buộc)” hoặc “(không bắt buộc)” tùy loại nào ít hơn trong
+form, không chỉ dùng dấu *
+
+Kiểm tra | Dùng chung schema Zod với API; kiểm tra khi rời ô (blur) và khi gửi; lỗi biến mất
+ngay khi người dùng sửa đúng
+
+Hiển thị lỗi | Dòng lỗi màu đỏ kèm biểu tượng dưới ô, nói rõ cách sửa (“Tên truyện cần từ 1 đến 300
+ký tự”); khi gửi lỗi, focus chuyển tới ô lỗi đầu tiên và có tóm tắt lỗi ở đầu form nếu
+form dài
+
+Lỗi từ máy chủ | VALIDATION_FAILED trả danh sách trường lỗi, gắn vào đúng ô;
+CONTENT_BLOCKED hiện dưới ô nội dung kèm lý do
+
+Bộ đếm ký tự | Hiện khi còn dưới 20% giới hạn (ví dụ bình luận 2.000, nhận xét 1.000)
+
+Nút gửi | Luôn bấm được (không vô hiệu hóa khi form chưa hợp lệ để người dùng thấy lỗi); khi
+đang gửi thì hiện Spinner, khóa bấm lặp, giữ nguyên độ rộng
+
+Bản nháp | Form dài (mô tả truyện, nội dung chương, bình luận dài) lưu nháp vào
+localStorage sau 1 giây không gõ, khôi phục khi mở lại
+
+Bàn phím di động | Đặt inputMode, autoComplete, enterKeyHint phù hợp (ví dụ
+inputMode="numeric" cho số chương)
+
+6.7.5. Mẫu hộp thoại xác nhận
+
+• Tiêu đề là câu hỏi nêu rõ đối tượng: “Xóa chương 12: Thức tỉnh?”; mô tả nêu hệ quả:
+“Chương sẽ bị ẩn khỏi mục lục. Bạn có thể khôi phục trong 30 ngày.”
+
+• Nút xác nhận dùng destructive và nhắc lại hành động (“Xóa chương”), nút còn lại là
+“Hủy”; focus mặc định ở nút “Hủy”.
+
+• Thao tác rất nguy hiểm (xóa truyện, khóa vĩnh viễn) yêu cầu gõ lại tên đối tượng mới bật
+nút xác nhận.
+
+• Esc và bấm ra ngoài đóng hộp thoại thường; ConfirmDialog chỉ đóng bằng nút.
+
+6.7.6. Mẫu trạng thái rỗng, đang tải, lỗi
+
+Trạng thái | Quy định | Ví dụ
+Mục lục, danh sách truyện
+Đang tải | Dưới 100 ms không hiện gì; 100 ms đến 1 giây
+hiện Spinner nhỏ; trên 1 giây hiện Skeleton | “Bạn chưa có truyện yêu thích.”
+[Khám phá truyện]
+đúng bố cục | “Không có truyện khớp ‘than dau’
+trong Tiên hiệp.” [Xóa bộ lọc]
+Rỗng lần đầu | Câu giải thích và một hành động chính | “Chưa tải được bình luận.” [Thử
+lại]
+Không có kết quả lọc Nêu bộ lọc đang dùng và nút xóa lọc | “Không tìm thấy nội dung này.”
+
+Lỗi tải vùng | ErrorState có nút “Thử lại”, không làm hỏng | “Truyện đang chờ kiểm duyệt.” /
+phần còn lại của trang | “Truyện bị từ chối: Mô tả chứa
+Không có quyền, | quảng cáo.” [Kháng nghị]
+không tồn tại | Trang 404 chung, không tiết lộ nội dung có tồn tại
+Nội dung của tôi  hay không
+không hiển thị
+ModerationNotice liệt kê lý do theo mã từ
+explain_content_status, kèm hành động:
+sửa, gửi lại, kháng nghị
+
+Bảng ánh xạ mã lý do của ModerationNotice (dùng chung với chatbot ở 13.3):
+
+Mã | Câu hiển thị cho chủ nội | Hành động gợi ý
+NOVEL_DRAFT, CHAPTER_DRAFT | dung | Gửi duyệt
+
+NOVEL_PENDING, CHAPTER_PENDING | Đang là bản nháp, chưa gửi | Rút lại để sửa
+NOVEL_REJECTED, | duyệt. | Sửa rồi gửi lại, hoặc Kháng
+CHAPTER_REJECTED, | nghị (nếu canAppeal)
+COMMENT_REJECTED | Đang chờ kiểm duyệt.
+COMMENT_PENDING
+Bị từ chối hoặc bị gỡ: (lý do
+COMMENT_FLAGGED | của người duyệt).
+
+NOVEL_HIDDEN_BY_AUTHOR | Bình luận đang chờ duyệt vì có | Chờ
+NOVEL_DELETED, CHAPTER_DELETED,  từ cần xem lại.
+COMMENT_DELETED | Chờ
+NO_PUBLIC_CHAPTER | Bình luận tạm ẩn do bị báo
+cáo, đang chờ xem xét. | Hiện lại
+MATURE_ONLY | Khôi phục (nếu còn hạn)
+Bạn đang tạm ẩn truyện.
+NOVEL_REVISION_PENDING,
+CHAPTER_REVISION_PENDING | Đã bị xóa.
+NOT_AVAILABLE
+Truyện chưa có chương nào | Gửi duyệt chương
+được duyệt nên chưa xuất hiện
+trong tìm kiếm. | Không
+Rút lại bản sửa
+Truyện gắn nhãn 18+, chỉ hiện | Không
+với người đã bật xem 18+.
+
+Bản sửa đang chờ duyệt; người
+đọc vẫn thấy bản cũ.
+
+(Người khác) Không tìm thấy
+nội dung này.
+

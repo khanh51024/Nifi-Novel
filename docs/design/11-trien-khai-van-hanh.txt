@@ -1,0 +1,137 @@
+Nghiệp vụ | Cách giảm tải
+Kiểm duyệt bình luận
+Bộ lọc từ khóa chạy đồng bộ (nhanh); AI chỉ chạy bằng after() sau khi đã trả
+Gợi ý, xếp hạng | phản hồi; khi lượng lớn thì gom theo lô (4.4.2)
+
+Gọi AI | Tính sẵn bằng pg_cron (mỗi giờ, mỗi đêm), trang chủ chỉ đọc bảng đã tính; cache
+CDN s-maxage
+
+Các kỹ thuật ở 4.4: khối đầu nhỏ, kiểm tra hạn mức trước, hủy khi rời trang, bỏ
+đoạn không cần dịch
+
+10.4. Giao diện
+
+• Ngân sách JavaScript cho trang đọc chương: dưới 150 KB (nén gzip) ở lần tải đầu.
+
+• Tải động các thành phần nặng: bộ chọn emoji, bộ chọn GIF, trình phát giọng đọc, bảng
+tùy chỉnh hiển thị.
+
+• Chương dài trên 30.000 ký tự: hiển thị theo từng phần khi cuộn tới để giữ chỉ số INP thấp;
+mỗi đoạn dùng content-visibility: auto; mục lục dài, bình luận dùng ảo hóa danh sách
+(3.8.6).
+
+• Đoạn dịch truyền về được gom cập nhật mỗi khung hình, không dựng lại đoạn cũ.
+
+• Giữ chỗ cho ảnh (khai báo kích thước) để tránh nhảy bố cục; GIF trong bình luận dùng
+bản rendition nhỏ, chỉ tải khi cuộn tới.
+
+• Font tự lưu trên tên miền ứng dụng qua next/font, không chặn hiển thị.
+
+• Đo Core Web Vitals thực tế bằng Speed Insights trong hạn mức miễn phí.
+
+11. Triển khai và vận hành
+
+11.1. Môi trường
+
+Môi trường | Next.js | Supabase | Mục đích
+Supabase CLI chạy cục bộ (Docker)
+Phát triển | Máy cá nhân | Viết mã, chạy migration và kiểm
+Dự án Supabase miễn phí thứ hai | thử
+Thử nghiệm | Bản preview của
+Chính thức | Vercel | Kiểm thử trước khi phát hành
+
+Vercel | Dự án Supabase chính (region | Người dùng thật
+Singapore)
+
+11.2. Quy trình CI/CD
+
+11.3. Giám sát và ghi log
+
+Sự kiện | Mức
+
+Đăng nhập thất bại liên tục, đổi vai trò | Cảnh báo
+
+Tỷ lệ lỗi 403, 429, 5xx tăng bất thường | Cảnh báo
+
+Gọi AI: người dùng, nhà cung cấp, model, số token, độ trễ Thông tin (ghi vào ai_usage)
+
+Nghi chèn chỉ dẫn (đầu ra sai ngôn ngữ, có URL, độ dài | Cảnh báo
+bất thường)
+
+Quyết định kiểm duyệt | Kiểm toán
+
+Dung lượng cơ sở dữ liệu, Storage, băng thông vượt 80% Cảnh báo
+hạn mức
+
+Ký tự đã dịch trong ngày vượt 80% trần | Cảnh báo
+ai.daily_budget_chars
+
+Số mục hàng chờ kiểm duyệt thủ công vượt ngưỡng, hoặc Cảnh báo
+mục chờ quá 48 giờ
+
+Khóa, mở khóa, cảnh cáo, gỡ theo yêu cầu bản quyền, QT Kiểm toán (private.audit_log)
+sửa nội dung người khác
+
+• Không ghi mật khẩu, token, khóa API, toàn văn chương hay bình luận (chỉ ghi mã và giá
+trị băm).
+
+• Công cụ: Supabase Logs Explorer, log của Vercel; có thể thêm công cụ theo dõi lỗi ở gói
+miễn phí, lọc dữ liệu cá nhân.
+
+• Xử lý sự cố: phát hiện, khoanh vùng (thu hồi khóa, tắt tính năng dịch bằng cấu hình), điều
+tra log, khắc phục, rút kinh nghiệm.
+
+11.4. Danh sách kiểm tra trước khi phát hành
+
+Hạng mục | Tiêu chí
+
+RLS | Bật cho mọi bảng public, Security Advisor không còn cảnh báo, pgTAP đạt
+
+Khóa bí mật | Không có trong mã phía trình duyệt; module AI dùng server-only
+
+Header | CSP chạy chính thức sau giai đoạn Report-Only; đủ các header mục 9.4
+
+Giới hạn | Giới hạn tần suất và hạn mức AI hoạt động; đã đặt giới hạn chi tiêu ở nhà cung
+cấp
+
+Hạng mục | Tiêu chí
+AI
+XSS | Kiểm thử chèn chỉ dẫn với bộ truyện mẫu chứa chỉ dẫn độc hại
+
+Phụ thuộc | Kiểm thử với nội dung truyện, bình luận, thuật ngữ, đầu ra AI chứa <script>
+Tài khoản | và javascript:
+
+Quyền ghi | pnpm audit không còn lỗi mức cao; Next.js ở bản vá mới nhất
+
+Pháp lý | MFA cho kiểm duyệt viên và quản trị viên; route /mod, /admin từ chối phiên
+aal1; Secure email change, Secure password change đã bật
+Email
+Truy vấn catalog xác nhận anon, authenticated không có quyền INSERT,
+Sao lưu | UPDATE, DELETE trên bảng nào và không có EXECUTE trên hàm api.*; bộ
+GIPHY | kiểm thử 06_tests.sql đạt
+Hiệu năng
+Trang Điều khoản, Quyền riêng tư, Hướng dẫn cộng đồng, Chính sách bản
+quyền và form yêu cầu gỡ đã có
+
+Đã cấu hình SMTP riêng, SPF, DKIM, DMARC; email xác minh gửi được tới
+địa chỉ bên ngoài
+
+Tác vụ sao lưu chạy thành công, đã thử khôi phục
+
+Đã có khóa production, hiển thị “Powered by GIPHY”
+
+Core Web Vitals đạt ngưỡng ở mục 2.4 trên thiết bị di động tầm trung
+
+11.5. Sơ đồ triển khai
+
+Thành phần | Vị trí | Ghi chú
+Next.js
+Vercel, region gần Singapore để giảm độ  Functions chạy tối đa 300 giây với gói
+Cơ sở dữ liệu, Auth, | trễ tới Supabase | Hobby
+Storage
+Email xác thực | Supabase, region Singapore | Gói Free ở giai đoạn đầu
+Mã nguồn, CI, sao lưu
+Tên miền, DNS | Nhà cung cấp SMTP có gói miễn phí | Cấu hình trong Supabase Auth
+GitHub (kho riêng tư), GitHub Actions | Bản sao lưu mã hóa, giữ 14 ngày
+Nhà cung cấp tên miền bất kỳ | Bản ghi SPF, DKIM, DMARC cho email
+
