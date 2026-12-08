@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P1 — Nền tảng** · Cập nhật: 2026-12-08
-Việc kế tiếp: P1-06 → P1-08 → P1-09 (Antigravity). Codex: rảnh tới P2 (lập task P2 khi P1 xong).
-Đang chạy: Codex — (rảnh) · Antigravity — P1-06
+Việc kế tiếp: P1-08 → P1-09 (Antigravity). Codex: rảnh tới P2 (lập task P2 khi P1 xong).
+Đang chạy: Codex — (rảnh) · Antigravity — P1-08 (chờ người dùng gửi prompt)
 Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` vào PATH.)
 
 <!-- END-SUMMARY -->
@@ -20,7 +20,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P1-03 | X | done | main | `pnpm db:test`: 1246 assertion, 33 bảng, 58 hàm api |
 | P1-04 | X | done | main (b0dd70c) | 2 lượt; 32 test |
 | P1-05 | X | done | main | CSP Report-Only; trước P6-02: style-src/upgrade-insecure-requests, render động route nonce |
-| P1-06 | G | doing | ag/P1-06-design-system | |
+| P1-06 | G | done | main (fddce10) | dọn sau: gỡ `next-themes` (không dùng); P6-02: hash CSP cho script theme inline; build tải font CJK đôi khi timeout (chạy lại) |
 | P1-07 | X | done | main (368e1a5) | 59 test; cấu hình Supabase Auth (mẫu email token_hash, Turnstile, Google) làm ở P1-02/P1-11 |
 | P1-08 | G | todo | | |
 | P1-09 | G | todo | | |
