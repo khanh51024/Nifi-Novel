@@ -1,0 +1,92 @@
+import { NextRequest } from "next/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { GET } from "@/app/api/v1/health/route";
+import { withApi } from "@/server/http/with-api";
+
+vi.mock("next/server", async (importOriginal) => ({
+  ...await importOriginal<typeof import("next/server")>(),
+  connection: async () => {},
+}));
+
+const url = "https://nifi.example/api/v1/health";
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe("withApi", () => {
+  it("returns health without making an auth request and generates per-request IDs", async () => {
+    const request = new NextRequest(url);
+    const first = await GET(request, {});
+    const second = await GET(request, {});
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ ok: true });
+    expect(first.headers.get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/);
+    expect(first.headers.get("x-request-id")).not.toBe(second.headers.get("x-request-id"));
+  });
+
+  it.each(["POST", "PUT", "PATCH", "DELETE"])("accepts a trusted Origin for %s", async (method) => {
+    vi.stubEnv("APP_ORIGIN", "https://nifi.example/");
+    const handler = vi.fn(() => Response.json({ ok: true }));
+    const request = new NextRequest("https://internal.example/api/v1/test", {
+      method, headers: { origin: "https://nifi.example" },
+    });
+    const response = await withApi(handler)(request, {});
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it.each([null, "null", "https://other.example", "https://nifi.example:444", "http://nifi.example"])(
+    "rejects the untrusted Origin %s before calling the handler", async (origin) => {
+      vi.stubEnv("APP_ORIGIN", "https://nifi.example");
+      const handler = vi.fn();
+      const request = new NextRequest(url, {
+        method: "POST", headers: origin === null ? undefined : { origin },
+      });
+      const response = await withApi(handler)(request, {});
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ code: "FORBIDDEN" });
+      expect(handler).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["23505", 409, "VALIDATION_FAILED"],
+    ["23514", 400, "VALIDATION_FAILED"],
+    ["22P02", 400, "VALIDATION_FAILED"],
+    ["42501", 403, "FORBIDDEN"],
+    ["PT404", 404, "FORBIDDEN"],
+    ["P0002", 404, "FORBIDDEN"],
+    ["PT422", 422, "CONTENT_BLOCKED"],
+    ["PT429", 429, "RATE_LIMITED"],
+    ["42P01", 500, "INTERNAL"],
+  ])("maps %s to %s and omits raw database details", async (code, status, problemCode) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const route = withApi(() => { throw { code, message: "raw SQL", details: "private data" }; });
+    const response = await route(new NextRequest(url), {});
+    const body = await response.text();
+    const requestId = response.headers.get("x-request-id");
+    expect(response.status).toBe(status);
+    expect(response.headers.get("content-type")).toBe("application/problem+json");
+    expect(JSON.parse(body)).toEqual({
+      type: expect.stringMatching(/^\/errors\//), title: expect.any(String), status,
+      code: problemCode, detail: expect.any(String), requestId,
+    });
+    expect(body).not.toMatch(/raw SQL|private data|stack/);
+    if (status === 429) expect(response.headers.get("retry-after")).toBe("60");
+    if (status === 500) expect(log).toHaveBeenCalledWith("API request failed", { requestId, code: "INTERNAL" });
+  });
+
+  it("uses the database delay for rate limiting when supplied in seconds", async () => {
+    const route = withApi(() => { throw { code: "PT429", details: "15" }; });
+    const response = await route(new NextRequest(url), {});
+    expect(response.headers.get("retry-after")).toBe("15");
+  });
+
+  it("returns a validation problem when an input schema rejects data", async () => {
+    const route = withApi(() => Response.json(z.number().parse("wrong type")));
+    const response = await route(new NextRequest(url), {});
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "VALIDATION_FAILED" });
+  });
+});
