@@ -1,0 +1,79 @@
+# CI — thiết kế §11.2, §9 A03. Không dùng secret thật: AI/GIPHY luôn mock trong test;
+# DB chỉ là Supabase local khởi động trong runner.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  app:
+    name: Lint · typecheck · test · build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4 # đọc phiên bản từ "packageManager" trong package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test --reporter=dot
+      - name: Build
+        run: pnpm build
+        env:
+          # Giá trị giả cho build; không có khóa thật trong CI.
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+          NEXT_PUBLIC_SITE_URL: http://localhost:3000
+          APP_ORIGIN: http://localhost:3000
+
+  audit:
+    name: pnpm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: pnpm audit --audit-level high --prod
+
+  db:
+    name: Supabase migrations + pgTAP
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start Supabase local (chỉ dịch vụ cần cho migration, seed, pgTAP)
+        run: >
+          pnpm exec supabase start
+          -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Reset DB (migration + seed)
+        run: pnpm exec supabase db reset
+      - name: pgTAP
+        run: pnpm exec supabase test db
+      - name: Stop Supabase
+        if: always()
+        run: pnpm exec supabase stop --no-backup
