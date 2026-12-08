@@ -31,7 +31,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
-      - run: pnpm typecheck
+      - run: pnpm typecheck # gồm `next typegen` để có LayoutProps/PageProps
       - run: pnpm test --reporter=dot
       - name: Build
         run: pnpm build
@@ -52,6 +52,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          package-manager-cache: false # job này không cài dependency
       - run: pnpm audit --audit-level high --prod
 
   db:
@@ -67,13 +68,26 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Start Supabase local (chỉ dịch vụ cần cho migration, seed, pgTAP)
-        run: >
-          pnpm exec supabase start
-          -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+        run: |
+          set -o pipefail
+          pnpm exec supabase start -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor 2>&1 | tee supabase-start.log
       - name: Reset DB (migration + seed)
-        run: pnpm exec supabase db reset
+        run: |
+          set -o pipefail
+          pnpm exec supabase db reset 2>&1 | tee -a supabase-start.log
       - name: pgTAP
         run: pnpm exec supabase test db
+      - name: Tóm tắt lỗi Supabase thành annotation
+        if: failure()
+        run: |
+          # 40 dòng cuối (đã lọc dòng có thể chứa khóa local) → một annotation, đọc được qua API.
+          {
+            printf '::error title=supabase::'
+            tail -n 40 supabase-start.log | grep -viE 'key|secret|jwt|password' | tr -d '\r' \
+              | awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}'
+            echo
+          } || true
+          docker ps -a --format '{{.Names}} {{.Status}}' | sed 's/^/::warning title=container::/'
       - name: Stop Supabase
         if: always()
         run: pnpm exec supabase stop --no-backup
