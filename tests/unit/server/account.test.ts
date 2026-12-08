@@ -114,6 +114,15 @@ describe("email and password routes", () => {
     });
   });
 
+  it("reports input errors on signup that do not depend on the address existing", async () => {
+    for (const code of ["weak_password", "email_address_invalid"]) {
+      client.auth.signUp.mockResolvedValueOnce({ error: { code, status: 422 } });
+      const response = await signUp(post(credentials), {});
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ code: "VALIDATION_FAILED" });
+    }
+  });
+
   it("logs in on the server and gives the same problem for rejected credentials", async () => {
     const response = await signIn(post(credentials), {});
     expect(await response.json()).toEqual({ ok: true });

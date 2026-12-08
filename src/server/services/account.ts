@@ -100,9 +100,12 @@ function authProblem(error: AuthError, rejected: "UNAUTHENTICATED" | "VALIDATION
   return new ApiProblem("INTERNAL");
 }
 
+// Lỗi đầu vào không phụ thuộc việc email đã tồn tại → trả cho người dùng sửa; các lỗi khác nuốt để không lộ tài khoản.
+const inputErrorCodes = new Set(["captcha_failed", "weak_password", "email_address_invalid", "validation_failed"]);
+
 function checkEmailRequest(error: AuthError | null) {
   if (!error) return;
-  if (error.code === "captcha_failed") throw authProblem(error);
+  if (error.code && inputErrorCodes.has(error.code)) throw authProblem(error);
   // Per-address throttling and mail delivery failures can reveal whether an address exists.
   if (!error.status || error.status >= 500) {
     console.error("Auth email request failed");
