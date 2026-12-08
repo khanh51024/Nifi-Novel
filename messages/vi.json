@@ -1,1 +1,325 @@
-{}
+{
+  "app": {
+    "name": "Nifi Novel",
+    "tagline": "Đọc truyện, dịch AI thông minh và nghe giọng đọc tự nhiên",
+    "skipToContent": "Bỏ qua tới nội dung"
+  },
+  "common": {
+    "actions": {
+      "close": "Đóng",
+      "cancel": "Hủy",
+      "confirm": "Xác nhận",
+      "save": "Lưu",
+      "saveChanges": "Lưu thay đổi",
+      "submit": "Gửi",
+      "retry": "Thử lại",
+      "clear": "Xóa",
+      "clearFilters": "Xóa bộ lọc",
+      "delete": "Xóa",
+      "remove": "Gỡ bỏ",
+      "restore": "Khôi phục",
+      "showAgain": "Hiện lại",
+      "withdraw": "Rút lại",
+      "appeal": "Kháng nghị",
+      "edit": "Sửa",
+      "exploreNovels": "Khám phá truyện",
+      "backHome": "Về trang chủ",
+      "uploadFile": "Tải tệp lên",
+      "chooseFile": "Chọn tệp",
+      "changeFile": "Đổi tệp khác",
+      "signIn": "Đăng nhập",
+      "signUp": "Đăng ký",
+      "loading": "Đang xử lý…"
+    },
+    "form": {
+      "requiredMark": "(bắt buộc)",
+      "optionalMark": "(không bắt buộc)",
+      "charCount": "{count}/{max} ký tự",
+      "charsRemaining": "Còn {remaining}/{max} ký tự",
+      "errorSummaryTitle": "Vui lòng kiểm tra {count} lỗi bên dưới:"
+    },
+    "search": {
+      "label": "Tìm kiếm truyện hoặc tác giả",
+      "placeholder": "Tìm tên truyện, tác giả…",
+      "clearLabel": "Xóa từ khóa tìm kiếm",
+      "minCharsHint": "Nhập ít nhất {min} ký tự để tìm kiếm"
+    },
+    "fileDrop": {
+      "prompt": "Kéo thả tệp vào đây hoặc bấm để chọn tệp",
+      "hint": "Định dạng hỗ trợ: {accept} · Tối đa {maxSize}",
+      "invalidType": "Định dạng tệp không hợp lệ. Vui lòng chọn tệp {accept}.",
+      "tooLarge": "Tệp vượt quá dung lượng tối đa {maxSize}.",
+      "removeFile": "Gỡ tệp đã chọn",
+      "selectedFile": "Đã chọn: {name} ({size})"
+    },
+    "status": {
+      "draft": "Nháp",
+      "pending": "Chờ duyệt",
+      "approved": "Đã duyệt",
+      "rejected": "Bị từ chối",
+      "hidden": "Tạm ẩn"
+    },
+    "dialog": {
+      "typeToConfirmLabel": "Nhập chính xác \"{expected}\" để xác nhận",
+      "typeToConfirmPlaceholder": "Nhập tên xác nhận…"
+    },
+    "states": {
+      "loading": "Đang tải dữ liệu…",
+      "emptyTitle": "Chưa có nội dung",
+      "errorTitle": "Không thể tải nội dung",
+      "requestIdLabel": "Mã yêu cầu: {requestId}"
+    }
+  },
+  "nav": {
+    "mainNavLabel": "Điều hướng chính",
+    "menuOpen": "Mở menu điều hướng",
+    "menuClose": "Đóng menu điều hướng",
+    "home": "Trang chủ",
+    "explore": "Tìm kiếm",
+    "rankings": "Bảng xếp hạng",
+    "notifications": "Thông báo",
+    "account": "Tài khoản",
+    "themeMenu": "Đổi giao diện màu"
+  },
+  "footer": {
+    "legalNavLabel": "Liên kết pháp lý và hỗ trợ",
+    "terms": "Điều khoản sử dụng",
+    "privacy": "Quyền riêng tư",
+    "communityGuide": "Hướng dẫn cộng đồng",
+    "copyright": "Bản quyền",
+    "help": "Trợ giúp",
+    "copyrightNotice": "Nifi Novel — Nền tảng đọc và dịch truyện hỗ trợ bởi AI."
+  },
+  "theme": {
+    "label": "Giao diện",
+    "system": "Theo hệ thống",
+    "light": "Sáng",
+    "dark": "Tối",
+    "sepia": "Giấy cũ (Sepia)"
+  },
+  "errors": {
+    "UNAUTHENTICATED": "Bạn cần đăng nhập để dùng chức năng này.",
+    "FORBIDDEN": "Bạn không có quyền thực hiện thao tác này.",
+    "VALIDATION_FAILED": "Một số thông tin chưa hợp lệ, vui lòng kiểm tra các ô được đánh dấu.",
+    "CONTENT_BLOCKED": "Nội dung có từ ngữ không phù hợp: {reason}. Vui lòng chỉnh sửa rồi gửi lại.",
+    "RATE_LIMITED": "Bạn thao tác hơi nhanh, vui lòng thử lại sau {seconds} giây.",
+    "QUOTA_EXCEEDED": "Bạn đã dùng hết lượt dịch hôm nay. Lượt dịch được làm mới lúc 00:00.",
+    "TRANSLATION_IN_PROGRESS": "Chương đang được dịch, kết quả sẽ hiện ngay khi xong.",
+    "AI_UNAVAILABLE": "Dịch vụ dịch đang bận, vui lòng thử lại sau ít phút. Bạn vẫn có thể đọc bản gốc.",
+    "INTERNAL": "Đã có lỗi xảy ra. Vui lòng thử lại; nếu vẫn lỗi, hãy báo cho chúng tôi kèm mã {requestId}.",
+    "INTERNAL_NO_ID": "Đã có lỗi xảy ra. Vui lòng thử lại sau ít phút.",
+    "NETWORK": "Không có kết nối mạng. Thay đổi sẽ được gửi khi có mạng lại.",
+    "UNKNOWN": "Đã có lỗi không xác định. Vui lòng thử lại."
+  },
+  "moderation": {
+    "NOVEL_DRAFT": {
+      "message": "Truyện đang là bản nháp, chưa gửi duyệt.",
+      "action": "Gửi duyệt"
+    },
+    "CHAPTER_DRAFT": {
+      "message": "Chương đang là bản nháp, chưa gửi duyệt.",
+      "action": "Gửi duyệt"
+    },
+    "NOVEL_PENDING": {
+      "message": "Truyện đang chờ kiểm duyệt.",
+      "action": "Rút lại để sửa"
+    },
+    "CHAPTER_PENDING": {
+      "message": "Chương đang chờ kiểm duyệt.",
+      "action": "Rút lại để sửa"
+    },
+    "NOVEL_REJECTED": {
+      "message": "Truyện bị từ chối: {reason}",
+      "action": "Sửa và gửi lại",
+      "appealAction": "Kháng nghị"
+    },
+    "CHAPTER_REJECTED": {
+      "message": "Chương bị từ chối: {reason}",
+      "action": "Sửa và gửi lại",
+      "appealAction": "Kháng nghị"
+    },
+    "COMMENT_REJECTED": {
+      "message": "Bình luận bị gỡ: {reason}",
+      "action": "Sửa và gửi lại",
+      "appealAction": "Kháng nghị"
+    },
+    "COMMENT_PENDING": {
+      "message": "Bình luận đang chờ duyệt vì có từ cần xem lại."
+    },
+    "COMMENT_FLAGGED": {
+      "message": "Bình luận tạm ẩn do bị báo cáo, đang chờ xem xét."
+    },
+    "NOVEL_HIDDEN_BY_AUTHOR": {
+      "message": "Bạn đang tạm ẩn truyện.",
+      "action": "Hiện lại"
+    },
+    "NOVEL_DELETED": {
+      "message": "Truyện đã bị xóa.",
+      "action": "Khôi phục"
+    },
+    "CHAPTER_DELETED": {
+      "message": "Chương đã bị xóa.",
+      "action": "Khôi phục"
+    },
+    "COMMENT_DELETED": {
+      "message": "Bình luận đã bị xóa.",
+      "action": "Khôi phục"
+    },
+    "NO_PUBLIC_CHAPTER": {
+      "message": "Truyện chưa có chương nào được duyệt nên chưa xuất hiện trong tìm kiếm.",
+      "action": "Gửi duyệt chương"
+    },
+    "MATURE_ONLY": {
+      "message": "Truyện gắn nhãn 18+, chỉ hiện với người đã bật xem 18+."
+    },
+    "NOVEL_REVISION_PENDING": {
+      "message": "Bản sửa truyện đang chờ duyệt; người đọc vẫn thấy bản cũ.",
+      "action": "Rút lại bản sửa"
+    },
+    "CHAPTER_REVISION_PENDING": {
+      "message": "Bản sửa chương đang chờ duyệt; người đọc vẫn thấy bản cũ.",
+      "action": "Rút lại bản sửa"
+    },
+    "NOT_AVAILABLE": {
+      "message": "Không tìm thấy nội dung này."
+    }
+  },
+  "home": {
+    "title": "Nifi Novel",
+    "subtitle": "Khung giao diện nền tảng đã sẵn sàng cho giai đoạn P1.",
+    "description": "Hỗ trợ 3 chủ đề màu (Sáng, Tối, Giấy cũ), bộ component dùng chung đạt chuẩn WCAG 2.2 AA và font tiếng Việt kết hợp chữ Hán.",
+    "openShowcase": "Mở trang kiểm thử component (/dev/components)",
+    "exploreHint": "Các màn hình chính (UI-01 đến UI-32) sẽ được xây dựng trong những task tiếp theo."
+  },
+  "dev": {
+    "title": "Hệ thống Design System & Component dùng chung",
+    "subtitle": "Trang kiểm thử nội bộ chỉ dùng trong môi trường phát triển (/dev/components).",
+    "sections": {
+      "themeAndFonts": "1. Chủ đề màu & Kiểu chữ (Tiếng Việt + Chữ Hán)",
+      "actions": "2. Nút hành động (Button & IconButton)",
+      "inputs": "3. Ô nhập liệu (FormField, TextInput, Textarea, SearchInput, Select, Switch, Checkbox, RadioGroup, Slider, FileDrop)",
+      "notifications": "4. Thông báo (Toast, InlineAlert, Banner, ModerationNotice)",
+      "overlays": "5. Lớp phủ (Dialog, ConfirmDialog, Sheet, Popover, DropdownMenu, Tooltip)",
+      "statesAndDisplay": "6. Trạng thái & Hiển thị (LoadingState, EmptyState, ErrorState, StatusBadge, ProgressBar, Avatar, Tabs)"
+    },
+    "sample": {
+      "viHeading": "Tiếng Việt có dấu chuẩn xác — Ă Â Đ Ê Ô Ơ Ư · Huyền sắc hỏi ngã nặng",
+      "viBody": "Trên đỉnh núi Côn Lôn sương mù bảng lảng, ánh trăng dịu nhẹ phản chiếu qua từng trang sách cũ.",
+      "zhBody": "昆仑山巅云雾缭绕，月色清冷地洒在古老的书页之上，字句间透出淡淡墨香。",
+      "monoCode": "GET /api/v1/novels?cursor=2026-12-08T00:00:00Z -> 200 OK",
+      "bannerTitle": "Thông báo hệ thống",
+      "bannerMessage": "Hệ thống đang chạy ở chế độ phát triển cục bộ. Mọi thay đổi chỉ hiển thị trên máy này.",
+      "inlineAiTitle": "Bản dịch AI",
+      "inlineAiDesc": "Chương này được dịch tự động từ nguyên tác tiếng Trung. Bạn có thể đóng góp sửa thuật ngữ.",
+      "inlineMatureTitle": "Nội dung 18+",
+      "inlineMatureDesc": "Tác phẩm có yếu tố dành cho độc giả trưởng thành.",
+      "fieldTitleLabel": "Tên truyện",
+      "fieldTitleHint": "Tên tiếng Việt từ 1 đến 300 ký tự",
+      "fieldTitlePlaceholder": "Ví dụ: Ánh Trăng Trên Đỉnh Côn Lôn",
+      "fieldTitleError": "Tên truyện cần từ 1 đến 300 ký tự.",
+      "fieldBioLabel": "Giới thiệu ngắn",
+      "fieldBioHint": "Tùy chọn, tối đa 120 ký tự (bộ đếm hiện khi còn dưới 20%)",
+      "fieldBioPlaceholder": "Nhập tóm tắt nội dung…",
+      "fieldBioInitial": "Câu chuyện tu tiên nhẹ nhàng về hành trình khám phá cổ tích phương Đông và những trang sách cũ đầy bí ẩn.",
+      "selectGenreLabel": "Thể loại chính",
+      "selectGenrePlaceholder": "Chọn thể loại",
+      "genres": {
+        "xianxia": "Tiên hiệp",
+        "fantasy": "Huyền huyễn",
+        "urban": "Đô thị",
+        "scifi": "Khoa huyễn"
+      },
+      "switchLabel": "Bật hiển thị nội dung 18+",
+      "checkboxLabel": "Tôi cam kết tác phẩm tuân thủ hướng dẫn cộng đồng",
+      "radioLabel": "Ngôn ngữ hiển thị mặc định",
+      "radioOptions": {
+        "translated": "Bản dịch tiếng Việt",
+        "original": "Bản gốc",
+        "bilingual": "Song ngữ đối chiếu"
+      },
+      "sliderLabel": "Cỡ chữ đọc truyện ({size} px)",
+      "fileDropLabel": "Tải tệp chương (.txt)",
+      "toastButtons": {
+        "success": "Toast Thành công",
+        "info": "Toast Thông tin",
+        "warning": "Toast Cảnh báo",
+        "error": "Toast Lỗi + Thử lại",
+        "problem": "Toast Lỗi API (INTERNAL)"
+      },
+      "toastMessages": {
+        "success": "Đã lưu cài đặt.",
+        "info": "Chương đang được người khác dịch, kết quả sẽ hiện khi xong.",
+        "warning": "Bạn còn 10% lượt dịch hôm nay.",
+        "error": "Chưa gửi được bình luận."
+      },
+      "dialogTrigger": "Mở hộp thoại thường",
+      "dialogTitle": "Xem trước thông tin truyện",
+      "dialogDesc": "Nhấn Esc hoặc bấm ra ngoài để đóng hộp thoại thông thường.",
+      "confirmTrigger": "Mở ConfirmDialog xóa chương",
+      "confirmTitle": "Xóa chương 12: Thức tỉnh?",
+      "confirmDesc": "Chương sẽ bị ẩn khỏi mục lục. Bạn có thể khôi phục trong 30 ngày.",
+      "confirmButton": "Xóa chương",
+      "dangerConfirmTrigger": "Mở ConfirmDialog xóa vĩnh viễn",
+      "dangerConfirmTitle": "Xóa truyện \"Hành Trình Vô Tận\"?",
+      "dangerConfirmDesc": "Hành động này sẽ xóa toàn bộ chương và bình luận, không thể hoàn tác.",
+      "dangerConfirmExpected": "Hành Trình Vô Tận",
+      "dangerConfirmButton": "Xóa truyện",
+      "sheetTrigger": "Mở bảng tùy chỉnh (Sheet)",
+      "sheetTitle": "Tùy chỉnh giao diện đọc",
+      "sheetDesc": "Hiển thị từ cạnh dưới trên di động và cạnh phải trên máy tính.",
+      "popoverTrigger": "Mở Popover",
+      "popoverBody": "Khung chọn nhanh biểu cảm hoặc chú thích thuật ngữ.",
+      "dropdownTrigger": "Menu thao tác",
+      "dropdownItems": {
+        "edit": "Chỉnh sửa",
+        "copy": "Sao chép liên kết",
+        "report": "Báo cáo vi phạm"
+      },
+      "loadingStageLabel": "Mô phỏng giai đoạn tải:",
+      "loadingStages": {
+        "instant": "< 100 ms (Ẩn)",
+        "spinner": "100 ms – 1 s (Spinner)",
+        "skeleton": "> 1 s (Skeleton)"
+      },
+      "emptyTitle": "Bạn chưa có truyện yêu thích.",
+      "emptyDesc": "Hãy đánh dấu những truyện bạn quan tâm để theo dõi chương mới nhanh hơn.",
+      "progressLabel": "Tiến độ dịch chương",
+      "tabs": {
+        "overview": "Tổng quan",
+        "chapters": "Mục lục",
+        "comments": "Bình luận"
+      },
+      "tabsOverview": "Nội dung tab Tổng quan được điều khiển bằng phím mũi tên trái/phải.",
+      "tabsChapters": "Danh sách chương mẫu sẽ dùng VirtualList khi vượt quá 200 chương.",
+      "tabsComments": "Khu vực bình luận hỗ trợ emoji, nhãn dán và báo cáo.",
+      "toggleErrorDemo": "Bật/tắt lỗi demo",
+      "toggleLoadingDemo": "Thử nút đang gửi",
+      "searchResultLabel": "Từ khóa đã tìm (debounce 300 ms): {query}",
+      "searchEmptyResult": "(chưa nhập đủ 2 ký tự)",
+      "formatDemoLabel": "Định dạng Intl (vi-VN):",
+      "moderationRejectReason": "Mô tả chứa liên kết quảng cáo ngoài.",
+      "moderationFeedbackToast": "Đã kích hoạt hành động kiểm duyệt mẫu.",
+      "retryFeedbackToast": "Đang thử lại tác vụ…",
+      "confirmFeedbackToast": "Đã xác nhận thao tác mẫu.",
+      "buttonPrimary": "Chính (Primary)",
+      "buttonSecondary": "Phụ (Secondary)",
+      "buttonOutline": "Viền (Outline)",
+      "buttonGhost": "Trong suốt (Ghost)",
+      "buttonDestructive": "Nguy hiểm (Destructive)",
+      "buttonLink": "Liên kết (Link)",
+      "tooltipSampleTitle": "Chú thích nhanh bằng Tooltip",
+      "tooltipSampleTrigger": "Rê hoặc focus vào đây",
+      "iconBookmarkLabel": "Đánh dấu trang",
+      "iconPlayLabel": "Nghe chương",
+      "iconSearchLabel": "Tìm kiếm nhanh",
+      "swatchLabels": {
+        "background": "Nền chính",
+        "card": "Thẻ nội dung",
+        "primary": "Màu nhấn chính",
+        "secondary": "Màu phụ",
+        "muted": "Nền dịu",
+        "destructive": "Cảnh báo nguy hiểm"
+      }
+    }
+  }
+}
