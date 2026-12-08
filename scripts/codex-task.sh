@@ -76,6 +76,8 @@ EOF
 
 ARGS=(exec -C "$(winpath "$WT")" -s workspace-write -c approval_policy="never" -c model_reasoning_effort="$EFFORT" --color never -o "$(winpath "$OUT")")
 [[ -n "$MODEL" ]] && ARGS+=(-m "$MODEL")
+# Lần đầu: lưu trust cho worktree để Codex nạp .codex/config.toml, .codex/rules và .agents/skills của dự án
+grep -qi "nifinovel-codex" "${CODEX_HOME:-$HOME/.codex}/config.toml" 2>/dev/null || ARGS+=(--trust)
 
 echo "▶ Codex đang làm $ID — worktree $WT, branch $BRANCH, effort=$EFFORT. Log: .agent-runs/${ID}.log"
 set +e
