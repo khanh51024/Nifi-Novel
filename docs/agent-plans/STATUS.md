@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P1 — Nền tảng** · Cập nhật: 2026-12-08
-Việc kế tiếp: P1-07 (Codex, auth server) ∥ P1-06 (Antigravity); P1-05 sau P1-07; P1-02/P1-03 chờ Docker.
-Đang chạy: Codex — (rảnh) · Antigravity — P1-06 (chờ người dùng dán prompt)
+Việc kế tiếp: P1-05 (Codex, proxy/CSP) ∥ P1-06 (Antigravity); P1-08 dùng contract P1-07; P1-02/P1-03 chờ Docker.
+Đang chạy: Codex — P1-05 · Antigravity — P1-06 (chờ người dùng dán prompt)
 Câu hỏi chờ người dùng: cài Docker Desktop (cho P1-02/P1-03).
 
 <!-- END-SUMMARY -->
@@ -19,15 +19,16 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P1-02 | X | todo | | effort high |
 | P1-03 | X | todo | | effort high |
 | P1-04 | X | done | main (b0dd70c) | 2 lượt; 32 test |
-| P1-05 | X | todo | | effort high |
+| P1-05 | X | doing | codex/P1-05 | effort high |
 | P1-06 | G | doing | ag/P1-06-design-system | |
-| P1-07 | X | todo | | |
+| P1-07 | X | done | main (368e1a5) | 59 test; cấu hình Supabase Auth (mẫu email token_hash, Turnstile, Google) làm ở P1-02/P1-11 |
 | P1-08 | G | todo | | |
 | P1-09 | G | todo | | |
 | P1-10 | X | todo | | effort low |
 | P1-11 | C | todo | main | |
 
 ## Nhật ký quyết định
+- 2026-12-08: Mẫu email Supabase dùng `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=signup|recovery` → `/auth/confirm`; token khôi phục chuyển qua fragment của `/dat-lai-mat-khau`.
 - 2026-12-08: Codex chỉ sửa file, `scripts/codex-task.sh` tự commit (sandbox Windows không ghi được `.git` của worktree).
 - 2026-12-08: Cookie phiên HttpOnly theo §9.2 → Auth và dữ liệu cá nhân đi qua route server; client Supabase trình duyệt chỉ đọc công khai (ẩn danh). Áp dụng P1-04 (fix), P1-07, P1-08.
 - 2026-12-08: `bannedUntil` — nguồn sự thật là `profiles.banned_until` kiểm tra trong mọi `api.*`; claim JWT chỉ để chặn sớm.
