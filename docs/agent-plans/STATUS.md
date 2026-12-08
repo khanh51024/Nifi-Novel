@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P1 — Nền tảng** · Cập nhật: 2026-12-08
-Việc kế tiếp: P1-05 (Codex, proxy/CSP) ∥ P1-06 (Antigravity); P1-08 dùng contract P1-07; P1-02/P1-03 chờ Docker.
-Đang chạy: Codex — P1-05 · Antigravity — P1-06 (chờ người dùng dán prompt)
+Việc kế tiếp: P1-06 → P1-08/P1-09 (Antigravity); Codex: P1-02 → P1-03 → P1-10 (cần Docker).
+Đang chạy: Codex — (rảnh, chờ Docker) · Antigravity — P1-06 (chờ người dùng dán prompt)
 Câu hỏi chờ người dùng: cài Docker Desktop (cho P1-02/P1-03).
 
 <!-- END-SUMMARY -->
@@ -19,7 +19,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P1-02 | X | todo | | effort high |
 | P1-03 | X | todo | | effort high |
 | P1-04 | X | done | main (b0dd70c) | 2 lượt; 32 test |
-| P1-05 | X | doing | codex/P1-05 | effort high |
+| P1-05 | X | done | main | CSP Report-Only; trước P6-02: style-src/upgrade-insecure-requests, render động route nonce |
 | P1-06 | G | doing | ag/P1-06-design-system | |
 | P1-07 | X | done | main (368e1a5) | 59 test; cấu hình Supabase Auth (mẫu email token_hash, Turnstile, Google) làm ở P1-02/P1-11 |
 | P1-08 | G | todo | | |
