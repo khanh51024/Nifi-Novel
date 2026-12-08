@@ -1,9 +1,9 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P1 — Nền tảng** · Cập nhật: 2026-12-08
-Việc kế tiếp: P1-06 → P1-08/P1-09 (Antigravity); Codex: P1-02 → P1-03 → P1-10 (cần Docker).
-Đang chạy: Codex — P1-02 viết xong, chờ Docker để db reset · Antigravity — P1-06 (chờ người dùng dán prompt)
-Câu hỏi chờ người dùng: cài Docker Desktop (cho P1-02/P1-03).
+Việc kế tiếp: P1-06 → P1-08/P1-09 (Antigravity); Codex: P1-03 → P1-10.
+Đang chạy: Codex — P1-03 · Antigravity — P1-06
+Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktopesourcesin` vào PATH.)
 
 <!-- END-SUMMARY -->
 
@@ -16,8 +16,8 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P0-02 | U | todo | — | Supabase CLI đã có qua devDependency; thiếu Docker |
 | P0-03 | U | todo | — | tùy chọn |
 | P1-01 | C | done | main | |
-| P1-02 | X | review | codex/P1-02 | SQL xong (33 bảng, 58 hàm api); chờ Docker: db reset + truy vấn catalog trong file task |
-| P1-03 | X | todo | | effort high |
+| P1-02 | X | done | main (e40f898) | local: 33 bảng RLS, 0 quyền ghi client, 58 hàm api definer; 7 cron chạy được. db lint: chỉ cảnh báo (assert_* STABLE gọi raise) |
+| P1-03 | X | doing | codex/P1-03 | effort high; Codex viết test, orchestrator chạy `pnpm db:test` (sandbox không có Docker) |
 | P1-04 | X | done | main (b0dd70c) | 2 lượt; 32 test |
 | P1-05 | X | done | main | CSP Report-Only; trước P6-02: style-src/upgrade-insecure-requests, render động route nonce |
 | P1-06 | G | doing | ag/P1-06-design-system | |
