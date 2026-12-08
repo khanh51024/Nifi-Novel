@@ -3,7 +3,7 @@
 Giai đoạn hiện tại: **P1 — Nền tảng** · Cập nhật: 2026-12-08
 Việc kế tiếp: P1-04 (Codex) ∥ P1-06 (Antigravity); P1-02/P1-03 chờ Docker.
 Đang chạy: Codex — P1-04 · Antigravity — P1-06 (chờ người dùng dán prompt)
-Câu hỏi chờ người dùng: push lên GitHub cần đăng nhập tài khoản khanh51024; cài Docker Desktop.
+Câu hỏi chờ người dùng: cài Docker Desktop (cho P1-02/P1-03).
 
 <!-- END-SUMMARY -->
 
@@ -12,7 +12,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 
 | ID | Owner | Trạng thái | Branch | Ghi chú |
 |---|---|---|---|---|
-| P0-01 | C+U | doing | main | đã commit; chờ push (403 sai tài khoản GitHub) |
+| P0-01 | C+U | done | main | đã push lên github.com/khanh51024/Nifi-Novel |
 | P0-02 | U | todo | — | Supabase CLI đã có qua devDependency; thiếu Docker |
 | P0-03 | U | todo | — | tùy chọn |
 | P1-01 | C | done | main | |
