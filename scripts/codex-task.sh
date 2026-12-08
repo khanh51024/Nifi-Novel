@@ -42,8 +42,9 @@ if [[ -n "$(git status --porcelain)" ]]; then
   echo "Worktree Codex ($WT) đang có thay đổi chưa commit — kiểm tra trước khi giao task mới:" >&2
   git status --short >&2; exit 65
 fi
-SLUG="$(git show "$BASE:$TASK" | grep -m1 -E '^# ' | sed -E 's/^# *[A-Za-z0-9-]+[: —-]*//; s/[^A-Za-z0-9]+/-/g; s/^-+|-+$//g' | tr 'A-Z' 'a-z' | cut -c1-40)"
-BRANCH="codex/${ID}${SLUG:+-$SLUG}"
+# Branch theo ID (tiêu đề tiếng Việt không chuyển thành slug ASCII đẹp được); dùng lại branch cũ nếu đã có
+BRANCH="$(git for-each-ref --format='%(refname:short)' "refs/heads/codex/${ID}" "refs/heads/codex/${ID}-*" | head -n1)"
+BRANCH="${BRANCH:-codex/${ID}}"
 if git show-ref --verify --quiet "refs/heads/$BRANCH"; then
   git switch -q "$BRANCH"
   [[ -z "$FIX" ]] || git merge -q --no-edit "$BASE" || { echo "Xung đột khi cập nhật $BRANCH từ $BASE" >&2; exit 65; }
@@ -78,6 +79,9 @@ ARGS=(exec -C "$(winpath "$WT")" -s workspace-write -c approval_policy="never" -
 [[ -n "$MODEL" ]] && ARGS+=(-m "$MODEL")
 # Lần đầu: lưu trust cho worktree để Codex nạp .codex/config.toml, .codex/rules và .agents/skills của dự án
 grep -qi "nifinovel-codex" "${CODEX_HOME:-$HOME/.codex}/config.toml" 2>/dev/null || ARGS+=(--trust)
+# Metadata git của worktree nằm trong .git của repo chính (ngoài workspace) → cấp quyền ghi để Codex commit được.
+# git push vẫn bị cấm bởi .codex/rules/nifinovel.rules.
+ARGS+=(--add-dir "$(winpath "$(git rev-parse --path-format=absolute --git-common-dir)")")
 
 echo "▶ Codex đang làm $ID — worktree $WT, branch $BRANCH, effort=$EFFORT. Log: .agent-runs/${ID}.log"
 set +e
