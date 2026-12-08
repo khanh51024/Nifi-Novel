@@ -3,8 +3,7 @@
 Giai đoạn hiện tại: **P1 — Nền tảng** · Cập nhật: 2026-12-08
 Việc kế tiếp: P1-06 → P1-08/P1-09 (Antigravity); Codex: P1-03 → P1-10.
 Đang chạy: Codex — P1-03 · Antigravity — P1-06
-Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktopesourcesin` vào PATH.)
-esourcesin` vào PATH.)
+Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` vào PATH.)
 
 <!-- END-SUMMARY -->
 
