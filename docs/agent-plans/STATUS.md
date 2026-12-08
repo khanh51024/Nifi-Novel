@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P1 — Nền tảng** · Cập nhật: 2026-12-08
-Việc kế tiếp: P1-09 (Antigravity) → hết P1, lập task P2. Codex: rảnh.
-Đang chạy: Codex — (rảnh) · Antigravity — P1-09 (chờ người dùng gửi prompt)
+Việc kế tiếp: P1 xong → lập task P2 (`/phase-plan P2`). Trên Vercel nhớ đặt NEXT_PUBLIC_SITE_URL (canonical).
+Đang chạy: Codex — (rảnh) · Antigravity — (rảnh)
 Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` vào PATH.)
 
 <!-- END-SUMMARY -->
@@ -23,7 +23,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P1-06 | G | done | main (fddce10) | dọn sau: gỡ `next-themes` (không dùng); P6-02: hash CSP cho script theme inline; build tải font CJK đôi khi timeout (chạy lại) |
 | P1-07 | X | done | main (368e1a5) | 59 test; cấu hình Supabase Auth (mẫu email token_hash, Turnstile, Google) làm ở P1-02/P1-11 |
 | P1-08 | G | done | main (77e91c1) | E2E mock 12/12; orchestrator chạy luồng thật với Supabase local (sign-in/out, /me, MFA enroll, Origin 403, /mod aal1→MFA). Phát hiện lỗi seed UUID → sửa ở 1aef32b |
-| P1-09 | G | todo | | |
+| P1-09 | G | done | main (6b4aa50) | route bản quyền là /ban-quyen (UI-31), không phải /chinh-sach-ban-quyen như task ghi nhầm |
 | P1-10 | X | done | main | seed 6 truyện/18 chương/4 tài khoản (mật khẩu local trong scripts/seed/README.md) |
 | P1-11 | C | done | main (dbc11bc) | CI xanh: app, audit, db (pgTAP), Dependabot |
 
