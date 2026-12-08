@@ -42,8 +42,9 @@ if [[ -n "$(git status --porcelain)" ]]; then
   echo "Worktree Codex ($WT) đang có thay đổi chưa commit — kiểm tra trước khi giao task mới:" >&2
   git status --short >&2; exit 65
 fi
-SLUG="$(git show "$BASE:$TASK" | grep -m1 -E '^# ' | sed -E 's/^# *[A-Za-z0-9-]+[: —-]*//; s/[^A-Za-z0-9]+/-/g; s/^-+|-+$//g' | tr 'A-Z' 'a-z' | cut -c1-40)"
-BRANCH="codex/${ID}${SLUG:+-$SLUG}"
+# Branch theo ID (tiêu đề tiếng Việt không chuyển thành slug ASCII đẹp được); dùng lại branch cũ nếu đã có
+BRANCH="$(git for-each-ref --format='%(refname:short)' "refs/heads/codex/${ID}" "refs/heads/codex/${ID}-*" | head -n1)"
+BRANCH="${BRANCH:-codex/${ID}}"
 if git show-ref --verify --quiet "refs/heads/$BRANCH"; then
   git switch -q "$BRANCH"
   [[ -z "$FIX" ]] || git merge -q --no-edit "$BASE" || { echo "Xung đột khi cập nhật $BRANCH từ $BASE" >&2; exit 65; }
