@@ -9,7 +9,7 @@ export async function createServerSupabaseClient({ readOnly = false } = {}) {
   const cookieStore = await cookies();
 
   return createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
-    cookieOptions: { sameSite: "lax", secure: process.env.NODE_ENV === "production" },
+    cookieOptions: { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" },
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll(cookiesToSet) {

@@ -1,7 +1,9 @@
 import { AuthSessionMissingError } from "@supabase/supabase-js";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getActor, requireActor } from "@/server/auth/get-actor";
 import { rpc } from "@/server/db/rpc";
+import { withApi } from "@/server/http/with-api";
 
 const { createServerSupabaseClient, getServiceClient } = vi.hoisted(() => ({
   createServerSupabaseClient: vi.fn(),
@@ -10,6 +12,10 @@ const { createServerSupabaseClient, getServiceClient } = vi.hoisted(() => ({
 
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient }));
 vi.mock("@/server/db/service-client", () => ({ getServiceClient }));
+vi.mock("next/server", async (importOriginal) => ({
+  ...await importOriginal<typeof import("next/server")>(),
+  connection: async () => {},
+}));
 
 const userId = "8c47e127-9e2b-499f-8e7e-3396b99fb5dd";
 const getClaims = vi.fn();
@@ -69,15 +75,32 @@ describe("requireActor", () => {
 });
 
 describe("rpc", () => {
-  it("overrides any supplied p_actor with the verified subject", async () => {
+  const origin = "https://nifi.example";
+  const request = new NextRequest(`${origin}/api/v1/settings`, { method: "PATCH", headers: { origin } });
+  const route = withApi(async (_request, { actor }) => {
+    if (!actor) throw new Error("Missing actor on authenticated route");
+    const data = await rpc("update_settings", { p_actor: "spoofed", p_theme: "dark" }, actor);
+    return Response.json(data);
+  }, { auth: true });
+
+  beforeEach(() => vi.stubEnv("APP_ORIGIN", origin));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("uses the verified actor from withApi and overrides any supplied p_actor", async () => {
     invokeRpc.mockResolvedValue({ data: { ok: true }, error: null });
-    await expect(rpc("update_settings", { p_actor: "spoofed", p_theme: "dark" })).resolves.toEqual({ ok: true });
+    const response = await route(request, {});
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
     expect(invokeRpc).toHaveBeenCalledWith("update_settings", { p_actor: userId, p_theme: "dark" });
+    expect(getClaims).toHaveBeenCalledOnce();
+    expect(from).toHaveBeenCalledOnce();
   });
 
-  it("requires a verified actor before calling the service client", async () => {
+  it("rejects an unauthenticated write before calling the service client", async () => {
     getClaims.mockResolvedValue({ data: null });
-    await expect(rpc("update_settings")).rejects.toMatchObject({ kind: "UNAUTHENTICATED" });
+    const response = await route(request, {});
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ code: "UNAUTHENTICATED" });
     expect(getServiceClient).not.toHaveBeenCalled();
   });
 });

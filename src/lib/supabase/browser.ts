@@ -1,11 +1,12 @@
 "use client";
 
-import { createBrowserClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import { getPublicEnv } from "@/env";
 
+// Anonymous client for public reads. All Auth operations go through server routes (P1-07).
 export function createBrowserSupabaseClient() {
   const env = getPublicEnv();
-  return createBrowserClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
-    cookieOptions: { sameSite: "lax", secure: process.env.NODE_ENV === "production" },
+  return createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 }
