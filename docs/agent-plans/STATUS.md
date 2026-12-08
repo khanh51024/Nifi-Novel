@@ -4,6 +4,7 @@ Giai đoạn hiện tại: **P1 — Nền tảng** · Cập nhật: 2026-12-08
 Việc kế tiếp: P1-06 → P1-08/P1-09 (Antigravity); Codex: P1-03 → P1-10.
 Đang chạy: Codex — P1-03 · Antigravity — P1-06
 Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktopesourcesin` vào PATH.)
+esourcesin` vào PATH.)
 
 <!-- END-SUMMARY -->
 
@@ -13,7 +14,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | ID | Owner | Trạng thái | Branch | Ghi chú |
 |---|---|---|---|---|
 | P0-01 | C+U | done | main | đã push lên github.com/khanh51024/Nifi-Novel |
-| P0-02 | U | todo | — | Supabase CLI đã có qua devDependency; thiếu Docker |
+| P0-02 | U | done | — | Docker Desktop + Supabase local chạy được |
 | P0-03 | U | todo | — | tùy chọn |
 | P1-01 | C | done | main | |
 | P1-02 | X | done | main (e40f898) | local: 33 bảng RLS, 0 quyền ghi client, 58 hàm api definer; 7 cron chạy được. db lint: chỉ cảnh báo (assert_* STABLE gọi raise) |
