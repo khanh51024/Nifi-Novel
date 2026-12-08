@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P1 — Nền tảng** · Cập nhật: 2026-12-08
-Việc kế tiếp: P1-06 → P1-08/P1-09 (Antigravity); Codex: P1-10 (seed).
-Đang chạy: Codex — P1-10 · Antigravity — P1-06
+Việc kế tiếp: P1-11 (Claude) ∥ P1-06 → P1-08/P1-09 (Antigravity). Codex: rảnh tới P2.
+Đang chạy: Codex — (rảnh) · Antigravity — P1-06
 Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` vào PATH.)
 
 <!-- END-SUMMARY -->
@@ -24,7 +24,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P1-07 | X | done | main (368e1a5) | 59 test; cấu hình Supabase Auth (mẫu email token_hash, Turnstile, Google) làm ở P1-02/P1-11 |
 | P1-08 | G | todo | | |
 | P1-09 | G | todo | | |
-| P1-10 | X | doing | codex/P1-10 | effort low; orchestrator chạy db reset |
+| P1-10 | X | done | main | seed 6 truyện/18 chương/4 tài khoản (mật khẩu local trong scripts/seed/README.md) |
 | P1-11 | C | todo | main | |
 
 ## Nhật ký quyết định
