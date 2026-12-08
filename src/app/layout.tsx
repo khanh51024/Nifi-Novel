@@ -53,6 +53,9 @@ const cjkSerif = Noto_Serif_SC({
 })
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"
+  ),
   title: {
     default: t("app.name"),
     template: `%s | ${t("app.name")}`,
