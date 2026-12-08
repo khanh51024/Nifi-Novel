@@ -1,7 +1,7 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P1 — Nền tảng** · Cập nhật: 2026-12-08
-Việc kế tiếp: P1-11 (Claude) ∥ P1-06 → P1-08/P1-09 (Antigravity). Codex: rảnh tới P2.
+Việc kế tiếp: P1-06 → P1-08 → P1-09 (Antigravity). Codex: rảnh tới P2 (lập task P2 khi P1 xong).
 Đang chạy: Codex — (rảnh) · Antigravity — P1-06
 Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` vào PATH.)
 
@@ -25,7 +25,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P1-08 | G | todo | | |
 | P1-09 | G | todo | | |
 | P1-10 | X | done | main | seed 6 truyện/18 chương/4 tài khoản (mật khẩu local trong scripts/seed/README.md) |
-| P1-11 | C | todo | main | |
+| P1-11 | C | done | main (dbc11bc) | CI xanh: app, audit, db (pgTAP), Dependabot |
 
 ## Nhật ký quyết định
 - 2026-12-08: Supabase cloud `bsqvzhyzduoobneuhosv` = staging. Chỉ đẩy migration lên sau khi local đạt; người dùng tự chạy lệnh link/đẩy schema và tự giữ khóa (agent không dùng secret thật).
