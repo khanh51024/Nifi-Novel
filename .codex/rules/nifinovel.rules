@@ -18,7 +18,14 @@ prefix_rule(pattern=["supabase", "status"], decision="allow")
 prefix_rule(pattern=["supabase", "test", "db"], decision="allow")
 prefix_rule(pattern=["supabase", "migration", "new"], decision="allow")
 
+prefix_rule(pattern=["pnpm", "db:test"], decision="allow")
+prefix_rule(pattern=["pnpm", "exec", "supabase", "status"], decision="allow")
+prefix_rule(pattern=["pnpm", "exec", "supabase", "test", "db"], decision="allow")
+prefix_rule(pattern=["pnpm", "exec", "supabase", "migration", "new"], decision="allow")
+
 # --- Hỏi trước ---
+prefix_rule(pattern=["pnpm", "db:reset"], decision="prompt")
+prefix_rule(pattern=["pnpm", "db:start"], decision="prompt")
 prefix_rule(pattern=["pnpm", "add"], decision="prompt")
 prefix_rule(pattern=["pnpm", "install"], decision="prompt")
 prefix_rule(pattern=["pnpm", "remove"], decision="prompt")
@@ -33,6 +40,7 @@ prefix_rule(pattern=["git", "rebase"], decision="prompt")
 prefix_rule(pattern=["git", "stash"], decision="prompt")
 
 # --- Cấm ---
+prefix_rule(pattern=["pnpm", "exec", "supabase", "link"], decision="forbidden")
 prefix_rule(pattern=["git", "push"], decision="forbidden")
 prefix_rule(pattern=["git", "reset", "--hard"], decision="forbidden")
 prefix_rule(pattern=["git", "clean"], decision="forbidden")

@@ -36,7 +36,10 @@
       "Read(./src/**)",
       "Read(./supabase/**)",
       "Read(./tests/**)",
-      "Read(./node_modules/next/dist/docs/**)"
+      "Read(./node_modules/next/dist/docs/**)",
+      "Bash(pnpm db:test*)",
+      "Bash(pnpm exec supabase status*)",
+      "Bash(pnpm exec supabase test db*)"
     ],
     "ask": [
       "Bash(git push*)",
@@ -50,7 +53,10 @@
       "Bash(supabase db reset*)",
       "Bash(supabase start*)",
       "Bash(supabase stop*)",
-      "Bash(codex exec*)"
+      "Bash(codex exec*)",
+      "Bash(pnpm db:reset*)",
+      "Bash(pnpm db:start*)",
+      "Bash(pnpm db:stop*)"
     ],
     "deny": [
       "Read(./.env)",
@@ -78,24 +84,44 @@
     ]
   },
   "enableAllProjectMcpServers": false,
-  "enabledMcpjsonServers": ["next-devtools"],
+  "enabledMcpjsonServers": [
+    "next-devtools"
+  ],
   "hooks": {
     "SessionStart": [
       {
         "matcher": "startup|resume|clear|compact",
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-status.mjs\"", "timeout": 10 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-status.mjs\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PreToolUse": [
       {
         "matcher": "Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep",
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.mjs\"", "timeout": 10 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.mjs\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write|MultiEdit",
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/lint-file.mjs\"", "timeout": 90 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/lint-file.mjs\"",
+            "timeout": 90
+          }
+        ]
       }
     ]
   }

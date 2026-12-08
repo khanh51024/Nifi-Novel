@@ -1,9 +1,9 @@
 # STATUS — Nifi Novel
 
-Giai đoạn hiện tại: **P0 — Chuẩn bị** · Cập nhật: 2026-12-08
-Việc kế tiếp: P0-01 (commit cấu hình, tạo worktree), P0-02 (người dùng cài Docker/Supabase CLI, lấy khóa) → P1-01.
+Giai đoạn hiện tại: **P1 — Nền tảng** · Cập nhật: 2026-12-08
+Việc kế tiếp: P1-04 (Codex) ∥ P1-06 (Antigravity); P1-02/P1-03 chờ Docker.
 Đang chạy: Codex — (trống) · Antigravity — (trống)
-Câu hỏi chờ người dùng: (không)
+Câu hỏi chờ người dùng: push lên GitHub cần đăng nhập tài khoản khanh51024; cài Docker Desktop.
 
 <!-- END-SUMMARY -->
 
@@ -12,10 +12,10 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 
 | ID | Owner | Trạng thái | Branch | Ghi chú |
 |---|---|---|---|---|
-| P0-01 | C+U | todo | main | |
-| P0-02 | U | todo | — | |
+| P0-01 | C+U | doing | main | đã commit; chờ push (403 sai tài khoản GitHub) |
+| P0-02 | U | todo | — | Supabase CLI đã có qua devDependency; thiếu Docker |
 | P0-03 | U | todo | — | tùy chọn |
-| P1-01 | C | todo | main | |
+| P1-01 | C | done | main | |
 | P1-02 | X | todo | | effort high |
 | P1-03 | X | todo | | effort high |
 | P1-04 | X | todo | | |

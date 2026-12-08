@@ -35,7 +35,7 @@ pnpm lint         # eslint
 pnpm typecheck    # tsc --noEmit
 pnpm test         # vitest (khi đã cài)
 pnpm build        # build production — chạy trước khi báo xong task lớn
-supabase start | supabase db reset | supabase test db   # CHỈ trên Supabase local (Docker)
+pnpm db:start | pnpm db:reset | pnpm db:test   # Supabase CLI (devDependency) — CHỈ local (Docker)
 ```
 
 ## Kiến trúc bắt buộc (thiết kế §3, §8, §9)
