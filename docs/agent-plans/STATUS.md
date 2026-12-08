@@ -18,7 +18,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P1-01 | C | done | main | |
 | P1-02 | X | todo | | effort high |
 | P1-03 | X | todo | | effort high |
-| P1-04 | X | doing | codex/P1-04-* | |
+| P1-04 | X | review | codex/P1-04-* | lượt sửa 1: rpc nhận actor, cookie HttpOnly |
 | P1-05 | X | todo | | effort high |
 | P1-06 | G | doing | ag/P1-06-design-system | |
 | P1-07 | X | todo | | |
@@ -28,4 +28,6 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P1-11 | C | todo | main | |
 
 ## Nhật ký quyết định
+- 2026-12-08: Cookie phiên HttpOnly theo §9.2 → Auth và dữ liệu cá nhân đi qua route server; client Supabase trình duyệt chỉ đọc công khai (ẩn danh). Áp dụng P1-04 (fix), P1-07, P1-08.
+- 2026-12-08: `bannedUntil` — nguồn sự thật là `profiles.banned_until` kiểm tra trong mọi `api.*`; claim JWT chỉ để chặn sớm.
 - 2026-12-08: Chọn workflow Claude (orchestrator) + Codex (backend, worktree `nifinovel-codex`) + Antigravity (frontend, worktree `nifinovel-ag`).

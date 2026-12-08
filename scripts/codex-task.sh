@@ -79,6 +79,9 @@ ARGS=(exec -C "$(winpath "$WT")" -s workspace-write -c approval_policy="never" -
 [[ -n "$MODEL" ]] && ARGS+=(-m "$MODEL")
 # Lần đầu: lưu trust cho worktree để Codex nạp .codex/config.toml, .codex/rules và .agents/skills của dự án
 grep -qi "nifinovel-codex" "${CODEX_HOME:-$HOME/.codex}/config.toml" 2>/dev/null || ARGS+=(--trust)
+# Metadata git của worktree nằm trong .git của repo chính (ngoài workspace) → cấp quyền ghi để Codex commit được.
+# git push vẫn bị cấm bởi .codex/rules/nifinovel.rules.
+ARGS+=(--add-dir "$(winpath "$(git rev-parse --path-format=absolute --git-common-dir)")")
 
 echo "▶ Codex đang làm $ID — worktree $WT, branch $BRANCH, effort=$EFFORT. Log: .agent-runs/${ID}.log"
 set +e
