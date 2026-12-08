@@ -28,6 +28,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P1-11 | C | todo | main | |
 
 ## Nhật ký quyết định
+- 2026-12-08: Supabase cloud `bsqvzhyzduoobneuhosv` = staging. Chỉ đẩy migration lên sau khi local đạt; người dùng tự chạy lệnh link/đẩy schema và tự giữ khóa (agent không dùng secret thật).
 - 2026-12-08: Mẫu email Supabase dùng `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=signup|recovery` → `/auth/confirm`; token khôi phục chuyển qua fragment của `/dat-lai-mat-khau`.
 - 2026-12-08: Codex chỉ sửa file, `scripts/codex-task.sh` tự commit (sandbox Windows không ghi được `.git` của worktree).
 - 2026-12-08: Cookie phiên HttpOnly theo §9.2 → Auth và dữ liệu cá nhân đi qua route server; client Supabase trình duyệt chỉ đọc công khai (ẩn danh). Áp dụng P1-04 (fix), P1-07, P1-08.
