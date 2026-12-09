@@ -37,9 +37,6 @@ import {
   historySyncInputSchema,
   progressInputSchema,
 } from "@/lib/schemas/library";
-import {
-  getChapter, getGenre, getNovel, getRankings, getSimilar, getToc, listGenres, searchNovels,
-} from "@/server/services/catalog";
 import { getBookmarks, getFavorites, getHistory, getRecommendations, getSettings, isFavorite } from "@/server/services/library";
 import type { Actor } from "@/server/auth/get-actor";
 
@@ -67,27 +64,27 @@ describe("P2 contract fixtures", () => {
     expect(userSettingsSchema.parse(settingsFixture)).toEqual(settingsFixture);
   });
 
-  it("reads paginated catalog data, ranges and chapter navigation", async () => {
-    const query = searchQuerySchema.parse({ sort: "favorites", limit: "2" });
-    const first = novelPageSchema.parse(await searchNovels(query));
-    expect(first.items).toEqual(novelCardFixtures.slice(0, 2));
-    expect(first.nextCursor).not.toBeNull();
-    const second = await searchNovels({ ...query, cursor: first.nextCursor ?? undefined });
-    expect(second.items).toEqual(novelCardFixtures.slice(2, 4));
-    expect((await searchNovels(searchQuerySchema.parse({ q: "ga cuoi troi", genres: "fantasy" }))).items)
-      .toEqual([novelCardFixtures[0]]);
+  it("validates fixture pages, ranges and chapter navigation against their contracts", () => {
+    const firstPage = {
+      items: novelCardFixtures.slice(0, 2),
+      nextCursor: Buffer.from(JSON.stringify({ v: novelCardFixtures[1].favoriteCount, i: novelCardFixtures[1].id }))
+        .toString("base64url"),
+    };
+    expect(novelPageSchema.parse(firstPage)).toEqual(firstPage);
+    const lastPage = { items: novelCardFixtures.slice(2, 4), nextCursor: null };
+    expect(novelPageSchema.parse(lastPage)).toEqual(lastPage);
+
     const { slug } = novelCardFixtures[0];
-    expect(tocRangeSchema.parse(await getToc(slug, 201, 400))).toMatchObject({ total: 300, from: 201, to: 400 });
-    expect((await getToc(slug, 201, 400))?.items).toHaveLength(100);
-    expect(await getChapter(slug, 300)).toMatchObject({ prevNumber: 299, nextNumber: null });
-    expect(await getChapter(slug, 301)).toBeNull();
-    expect(novelResultSchema.parse(await getNovel(slug))).toEqual({ kind: "ok", novel: novelDetailFixtures[0] });
-    expect(await getNovel("nha-ga-cuoi-troi")).toEqual({ kind: "redirect", slug });
-    expect(await getNovel("chuyen-tau-da-go")).toEqual({ kind: "gone" });
-    expect(await getNovel("khong-co")).toEqual({ kind: "not_found" });
-    expect(await getGenre("fantasy")).toEqual((await listGenres()).find((genre) => genre.slug === "fantasy"));
-    expect(await getRankings("featured", 2)).toHaveLength(2);
-    expect(await getSimilar(slug, 1)).toEqual([novelCardFixtures[4]]);
+    const toc = tocFixtures.get(slug)!;
+    const range = tocRangeSchema.parse({ total: toc.length, from: 201, to: 400, items: toc.slice(200, 400) });
+    expect(range.items).toHaveLength(100);
+    expect(range.items[0].number).toBe(201);
+    const lastChapter = chapterFixtures.find(({ novel, chapter }) => novel.slug === slug && chapter.number === 300);
+    expect(chapterPayloadSchema.parse(lastChapter)).toMatchObject({ prevNumber: 299, nextNumber: null });
+    for (const result of [
+      { kind: "ok", novel: novelDetailFixtures[0] }, { kind: "redirect", slug },
+      { kind: "gone" }, { kind: "not_found" },
+    ]) expect(novelResultSchema.parse(result)).toEqual(result);
   });
 
   it("reads personal data through the service stubs", async () => {

@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { isIPv4, isIPv6 } from "node:net";
 import type { NextRequest } from "next/server";
+import { getCatalogViewer } from "@/server/db/public-client";
 import { getServiceClient } from "@/server/db/service-client";
 import { ApiProblem } from "./errors";
 import { withApi } from "./with-api";
@@ -43,15 +44,24 @@ export async function enforcePublicRateLimit(request: NextRequest, bucket: "sear
 }
 
 export function withPublicCatalogApi<Route = unknown>(
-  handler: Parameters<typeof withApi<Route>>[0],
-  bucket: "search" | "catalog" = "catalog",
+  handler: (request: NextRequest, context: {
+    route: Route;
+    requestId: string;
+    includeMature: boolean;
+  }) => Response | Promise<Response>,
+  { bucket = "catalog", variesByMaturity = false }: {
+    bucket?: "search" | "catalog";
+    variesByMaturity?: boolean;
+  } = {},
 ) {
   return withApi<Route>(async (request, context) => {
     await enforcePublicRateLimit(request, bucket);
-    const response = await handler(request, context);
+    const viewer = variesByMaturity ? await getCatalogViewer() : null;
+    const response = await handler(request, { ...context, includeMature: viewer?.includeMature ?? false });
     if (!response.ok && response.status !== 301) return response;
     const headers = new Headers(response.headers);
-    headers.set("Cache-Control", cacheControl);
+    if (variesByMaturity) headers.append("Vary", "Cookie");
+    headers.set("Cache-Control", viewer?.signedIn ? "private, no-store" : cacheControl);
     return new Response(response.body, { status: response.status, headers });
   });
 }

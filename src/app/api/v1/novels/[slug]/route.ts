@@ -4,9 +4,9 @@ import { ApiProblem } from "@/server/http/errors";
 import { withPublicCatalogApi } from "@/server/http/rate-limit";
 import { getNovel } from "@/server/services/catalog";
 
-export const GET = withPublicCatalogApi<RouteContext<"/api/v1/novels/[slug]">>(async (_request, { route, requestId }) => {
+export const GET = withPublicCatalogApi<RouteContext<"/api/v1/novels/[slug]">>(async (_request, { route, requestId, includeMature }) => {
   const slug = novelSlugSchema.parse((await route.params).slug);
-  const result = await getNovel(slug);
+  const result = await getNovel(slug, { includeMature });
   switch (result.kind) {
     case "ok":
       return Response.json(result.novel);
@@ -26,4 +26,4 @@ export const GET = withPublicCatalogApi<RouteContext<"/api/v1/novels/[slug]">>(a
     case "not_found":
       throw new ApiProblem("NOT_FOUND");
   }
-});
+}, { variesByMaturity: true });

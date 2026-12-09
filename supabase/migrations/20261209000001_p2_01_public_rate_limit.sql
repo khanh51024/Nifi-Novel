@@ -15,7 +15,7 @@ revoke all on function api.check_public_rate_limit(text, text, int, int) from pu
 grant execute on function api.check_public_rate_limit(text, text, int, int) to service_role;
 
 -- RLS hides the novel row. Only disclose removal for a previously public, non-mature slug.
-create function private.is_public_novel_gone(p_slug text)
+create function api.novel_gone(p_slug text)
 returns boolean language sql stable security definer set search_path = '' as
 $$
   select exists (
@@ -29,17 +29,11 @@ $$
   )
 $$;
 
-create function public.is_public_novel_gone(p_slug text)
-returns boolean language sql stable security invoker set search_path = '' as
-$$ select private.is_public_novel_gone(p_slug) $$;
-
-revoke all on function private.is_public_novel_gone(text), public.is_public_novel_gone(text)
-  from public, anon, authenticated;
-grant execute on function private.is_public_novel_gone(text), public.is_public_novel_gone(text)
-  to anon, authenticated, service_role;
+revoke all on function api.novel_gone(text) from public, anon, authenticated;
+grant execute on function api.novel_gone(text) to service_role;
 
 -- Compare the internal hashes without granting readers access to their columns.
-create function private.public_translation_is_stale(p_translation uuid)
+create function api.translation_is_stale(p_translation uuid)
 returns boolean language sql stable security definer set search_path = '' as
 $$
   select t.source_hash <> c.content_hash
@@ -48,11 +42,11 @@ $$
   where t.id = p_translation
     and t.status <> 'superseded'
     and c.moderation_status = 'approved' and c.deleted_at is null
-    and private.novel_visible(c.novel_id)
+    and private.novel_public(c.novel_id)
 $$;
 
-revoke all on function private.public_translation_is_stale(uuid) from public, anon, authenticated;
-grant execute on function private.public_translation_is_stale(uuid) to anon, authenticated, service_role;
+revoke all on function api.translation_is_stale(uuid) from public, anon, authenticated;
+grant execute on function api.translation_is_stale(uuid) to service_role;
 
 create or replace function public.get_chapter_with_nav(p_slug text, p_number int)
 returns jsonb language sql stable security invoker set search_path = '' as
@@ -66,7 +60,7 @@ $$
     'translation', (
       select jsonb_build_object('id', t.id, 'title', t.title, 'paragraphs', t.paragraphs,
         'totalParagraphs', t.total_paragraphs, 'status', t.status, 'provider', t.provider,
-        'glossaryFingerprint', t.glossary_fingerprint, 'isStale', private.public_translation_is_stale(t.id))
+        'glossaryFingerprint', t.glossary_fingerprint)
       from public.chapter_translations t
       where t.chapter_id = c.id and t.status <> 'superseded'
       order by t.is_canonical desc, t.created_at desc, t.id limit 1

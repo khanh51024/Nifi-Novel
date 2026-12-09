@@ -2,9 +2,20 @@ import { cacheTag } from "next/cache";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { novelDetailSchema, novelPageSchema } from "@/lib/contracts/catalog";
 import { searchQuerySchema } from "@/lib/schemas/catalog";
-import { getChapter, getNovel, getRankings, getSimilar, getToc, searchNovels } from "@/server/services/catalog";
+import {
+  getChapter, getNovel, getRankings, getSimilar, getToc, requiresMatureAccess, searchNovels,
+} from "@/server/services/catalog";
 
 vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
+vi.mock("@/server/auth/get-actor", () => ({ getActor: async () => null }));
+vi.mock("@/lib/supabase/server", async () => {
+  const { createClient } = await import("@supabase/supabase-js");
+  return {
+    createServerSupabaseClient: async () => createClient("https://supabase.example", "sb_publishable_test", {
+      accessToken: async () => "member-session",
+    }),
+  };
+});
 vi.mock("@/env", () => ({
   getPublicEnv: () => ({
     NEXT_PUBLIC_SUPABASE_URL: "https://supabase.example",
@@ -45,8 +56,12 @@ beforeEach(() => {
   fetchMock.mockReset();
   vi.mocked(cacheTag).mockClear();
   vi.stubGlobal("fetch", fetchMock);
+  vi.stubEnv("SUPABASE_SECRET_KEY", "sb_secret_test");
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe("catalog public reads", () => {
   it("maps RPC hits to public cards and round-trips the last item's keyset", async () => {
@@ -67,6 +82,7 @@ describe("catalog public reads", () => {
     expect(rpc.headers.get("cookie")).toBeNull();
     expect(await rpc.json()).toMatchObject({
       p_q: "truyen mau", p_genres: [1], p_sort: "relevance", p_after_value: null, p_after_id: null, p_limit: 2,
+      p_include_mature: false,
     });
     expect(await searchNovels({ ...query, cursor: first.nextCursor! })).toMatchObject({
       items: [{ id: second, coverUrl: null, hasVietnamese: true }], nextCursor: null,
@@ -113,6 +129,10 @@ describe("catalog public reads", () => {
     expect(await getNovel("ten-cu")).toEqual({ kind: "redirect", slug: "truyen-mau" });
     expect(await getNovel("da-go")).toEqual({ kind: "gone" });
     expect(await getNovel("khong-co")).toEqual({ kind: "not_found" });
+    const tombstone = requestAt(4);
+    expect(new URL(tombstone.url).pathname).toBe("/rest/v1/rpc/novel_gone");
+    expect(tombstone.headers.get("content-profile")).toBe("api");
+    expect(tombstone.headers.get("apikey")).toBe("sb_secret_test");
     expect(cacheTag).toHaveBeenCalledWith(`novel:${id}`, "novel-slug:truyen-mau");
   });
 
@@ -133,28 +153,73 @@ describe("catalog public reads", () => {
       chapter: { id: chapterId, novelId: id, number: 2, title: "A chapter", label: null, volume: null,
         publishedAt: date, charCount: 18, content: "First.\r\n \r\nSecond." },
       translation: { id: translationId, title: null, paragraphs: { 1: "Đoạn hai." },
-        status: "processing", totalParagraphs: 2, isStale: true },
+        status: "processing", totalParagraphs: 2 },
       prev: 1, next: 5,
-    }, null);
+    }, true, null);
     expect(await getChapter("truyen-mau", 2)).toMatchObject({
       novel: { id, coverUrl: null }, chapter: { id: chapterId, paragraphs: ["First.", "Second."], publishedAt: date },
       translation: { paragraphs: { 1: "Đoạn hai." }, isStale: true }, prevNumber: 1, nextNumber: 5,
     });
     expect(cacheTag).toHaveBeenCalledWith(`chapter:${chapterId}`, `novel:${id}`, `toc:${id}`);
+    const stale = requestAt(1);
+    expect(new URL(stale.url).pathname).toBe("/rest/v1/rpc/translation_is_stale");
+    expect(stale.headers.get("content-profile")).toBe("api");
+    expect(stale.headers.get("cookie")).toBeNull();
+    expect(await stale.json()).toEqual({ p_translation: translationId });
     expect(await getChapter("truyen-mau", 3)).toBeNull();
   });
 
   it("honors similarity RPC order when hydrating cards from the table", async () => {
     reply([{ id: chapterId }], [{ id: second }, { id }], [novelRow, { ...novelRow, id: second }]);
     expect((await getSimilar("truyen-mau", 25)).map((card) => card.id)).toEqual([second, id]);
-    expect(await requestAt(1).json()).toMatchObject({ p_novel: chapterId, p_limit: 12 });
+    expect(await requestAt(1).json()).toMatchObject({ p_novel: chapterId, p_limit: 12, p_include_mature: false });
   });
 
   it("uses the seven-day score for views and filters expired featured novels", async () => {
     reply([], [novelRow]);
     expect(await getRankings("views7d", 10)).toEqual([]);
-    expect(await requestAt(0).json()).toMatchObject({ p_sort: "views" });
+    expect(await requestAt(0).json()).toMatchObject({ p_sort: "views", p_include_mature: false });
     expect(await getRankings("featured", 10)).toMatchObject([{ id }]);
     expect(new URL(requestAt(1).url).searchParams.get("featured_until")).toMatch(/^gt\./);
+    expect(new URL(requestAt(1).url).searchParams.get("is_mature")).toBe("eq.false");
+  });
+
+  it("uses the authenticated RLS client and SQL opt-in on lists and rankings", async () => {
+    const mature = { ...novelRow, id: second, is_mature: true };
+    reply([{ id: 1 }], [{ id: second, sort_value: 10 }], [mature],
+      [{ id }], [{ id: second }], [mature],
+      [{ id: second, sort_value: 10 }], [mature], [mature]);
+    const opts = { includeMature: true };
+    const query = searchQuerySchema.parse({ genres: "tien-hiep" });
+    expect((await searchNovels(query, opts)).items).toMatchObject([{ id: second, isMature: true }]);
+    expect(await getSimilar(novelRow.slug, 1, opts)).toMatchObject([{ id: second, isMature: true }]);
+    expect(await getRankings("rating", 1, opts)).toMatchObject([{ id: second, isMature: true }]);
+    expect(await getRankings("featured", 1, opts)).toMatchObject([{ id: second, isMature: true }]);
+    for (const index of [1, 4, 6]) {
+      const rpc = requestAt(index);
+      expect(rpc.headers.get("authorization")).toBe("Bearer member-session");
+      expect(await rpc.json()).toMatchObject({ p_include_mature: true });
+    }
+    const featured = requestAt(8);
+    expect(featured.headers.get("authorization")).toBe("Bearer member-session");
+    expect(new URL(featured.url).searchParams.has("is_mature")).toBe(false);
+    expect(cacheTag).not.toHaveBeenCalled();
+  });
+
+  it("signals an age gate and reads mature details and chapters with the opted-in session", async () => {
+    const mature = { ...novelRow, is_mature: true, description: null, author_name: null, published_at: date, uploader: null };
+    reply(true, [], [], false, [mature], [chapterRow], [chapterRow], null, {
+      novel: { id, slug: novelRow.slug, title: novelRow.title, coverPath: null, sourceLang: "en", isMature: true },
+      chapter: { id: chapterId, novelId: id, number: 2, title: "A chapter", label: null, volume: null,
+        publishedAt: date, charCount: 6, content: "First." },
+      translation: null,
+      prev: null, next: null,
+    });
+    const opts = { includeMature: true };
+    expect(await requiresMatureAccess(novelRow.slug)).toBe(true);
+    expect(await getNovel(novelRow.slug, opts)).toMatchObject({ kind: "ok", novel: { isMature: true } });
+    expect(await getChapter(novelRow.slug, 2, opts)).toMatchObject({ novel: { isMature: true } });
+    expect(requestAt(4).headers.get("authorization")).toBe("Bearer member-session");
+    expect(requestAt(8).headers.get("authorization")).toBe("Bearer member-session");
   });
 });

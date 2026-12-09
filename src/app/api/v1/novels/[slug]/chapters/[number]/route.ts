@@ -10,10 +10,11 @@ const chapterParamsSchema = z.object({
 });
 
 export const GET = withPublicCatalogApi<RouteContext<"/api/v1/novels/[slug]/chapters/[number]">>(
-  async (_request, { route }) => {
+  async (_request, { route, includeMature }) => {
     const { slug, number } = chapterParamsSchema.parse(await route.params);
-    const chapter = await getChapter(slug, number);
+    const chapter = await getChapter(slug, number, { includeMature });
     if (!chapter) throw new ApiProblem("NOT_FOUND");
     return Response.json(chapter);
   },
+  { variesByMaturity: true },
 );

@@ -9,13 +9,20 @@ import { GET as chapter } from "@/app/api/v1/novels/[slug]/chapters/[number]/rou
 import { GET as similar } from "@/app/api/v1/novels/[slug]/similar/route";
 import { GET as rankings } from "@/app/api/v1/rankings/route";
 import { novelDetailFixtures, chapterFixtures } from "@/lib/contracts/fixtures/catalog";
+import { getActor, type Actor } from "@/server/auth/get-actor";
 import * as catalog from "@/server/services/catalog";
 
-const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
+const { rpc, settingsFrom, settingsMaybeSingle } = vi.hoisted(() => ({
+  rpc: vi.fn(), settingsFrom: vi.fn(), settingsMaybeSingle: vi.fn(),
+}));
 vi.mock("next/server", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/server")>(), connection: async () => {},
 }));
 vi.mock("@/server/db/service-client", () => ({ getServiceClient: () => ({ rpc }) }));
+vi.mock("@/server/auth/get-actor", () => ({ getActor: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({
+  createServerSupabaseClient: async () => ({ from: settingsFrom }),
+}));
 vi.mock("@/server/services/catalog", () => ({
   searchNovels: vi.fn(), getNovel: vi.fn(), getToc: vi.fn(), getChapter: vi.fn(),
   getSimilar: vi.fn(), listGenres: vi.fn(), getRankings: vi.fn(),
@@ -24,6 +31,7 @@ vi.mock("@/server/services/catalog", () => ({
 const cacheHeader = "public, s-maxage=60, stale-while-revalidate=300";
 const fixture = novelDetailFixtures[0];
 const novelPath = `/novels/${fixture.slug}`;
+const actor: Actor = { userId: fixture.id, roles: ["reader"], aal: "aal1", bannedUntil: null };
 
 function request(path: string, headers?: HeadersInit) {
   return new NextRequest(`https://nifi.example/api/v1${path}`, { headers });
@@ -35,6 +43,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("VERCEL", "1");
   rpc.mockResolvedValue({ data: true, error: null });
+  vi.mocked(getActor).mockResolvedValue(null);
+  settingsFrom.mockReturnValue({ select: () => ({ eq: () => ({ maybeSingle: settingsMaybeSingle }) }) });
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -49,8 +59,12 @@ describe("public catalog API", () => {
       p_bucket: "search", p_key_hash: createHash("sha256").update("2001:db8::1").digest("hex"),
       p_window: 60, p_limit: 60,
     });
-    expect(catalog.searchNovels).toHaveBeenCalledWith({ q: "truyen", viOnly: true, sort: "relevance", limit: 2 });
+    expect(catalog.searchNovels).toHaveBeenCalledWith(
+      { q: "truyen", viOnly: true, sort: "relevance", limit: 2 }, { includeMature: false },
+    );
     expect(response.headers.get("cache-control")).toBe(cacheHeader);
+    expect(response.headers.get("vary")).toBe("Cookie");
+    expect(settingsFrom).not.toHaveBeenCalled();
     expect(await response.json()).toEqual({ items: [], nextCursor: null });
   });
 
@@ -100,7 +114,7 @@ describe("public catalog API", () => {
     const bad = await toc(request(`${novelPath}/chapters?from=100&to=300`), slugParams);
     expect(good.status).toBe(200);
     expect(bad.status).toBe(400);
-    expect(catalog.getToc).toHaveBeenCalledExactlyOnceWith(fixture.slug, 100, 299);
+    expect(catalog.getToc).toHaveBeenCalledExactlyOnceWith(fixture.slug, 100, 299, { includeMature: false });
   });
 
   it("serves chapters and rejects a non-decimal chapter number", async () => {
@@ -112,7 +126,7 @@ describe("public catalog API", () => {
     expect(await response.json()).toEqual(payload);
     const invalid = await chapter(request(`${path}/1e2`), params("1e2"));
     expect(invalid.status).toBe(400);
-    expect(catalog.getChapter).toHaveBeenCalledExactlyOnceWith(payload.novel.slug, 1);
+    expect(catalog.getChapter).toHaveBeenCalledExactlyOnceWith(payload.novel.slug, 1, { includeMature: false });
   });
 
   it("limits similar novels to 12 and validates ranking types", async () => {
@@ -120,10 +134,40 @@ describe("public catalog API", () => {
     vi.mocked(catalog.getRankings).mockResolvedValueOnce([]);
     expect((await similar(request(`${novelPath}/similar`), slugParams)).status).toBe(200);
     expect((await similar(request(`${novelPath}/similar?limit=13`), slugParams)).status).toBe(400);
-    expect(catalog.getSimilar).toHaveBeenCalledExactlyOnceWith(fixture.slug, 12);
+    expect(catalog.getSimilar).toHaveBeenCalledExactlyOnceWith(fixture.slug, 12, { includeMature: false });
     expect((await rankings(request("/rankings?type=views7d&limit=15"), {})).status).toBe(200);
     expect((await rankings(request("/rankings?type=invalid"), {})).status).toBe(400);
-    expect(catalog.getRankings).toHaveBeenCalledExactlyOnceWith("views7d", 15);
+    expect(catalog.getRankings).toHaveBeenCalledExactlyOnceWith("views7d", 15, { includeMature: false });
+  });
+
+  it.each([true, false])("uses show_mature=%s for authenticated catalog lists and keeps them private", async (showMature) => {
+    vi.mocked(getActor).mockResolvedValue(actor);
+    settingsMaybeSingle.mockResolvedValue({ data: { show_mature: showMature }, error: null });
+    vi.mocked(catalog.searchNovels).mockResolvedValueOnce({ items: [], nextCursor: null });
+    vi.mocked(catalog.getSimilar).mockResolvedValueOnce([]);
+    vi.mocked(catalog.getRankings).mockResolvedValueOnce([]);
+    const headers = { Cookie: "session=test" };
+    const responses = await Promise.all([
+      search(request("/novels?genres=tien-hiep", headers), {}),
+      similar(request(`${novelPath}/similar`, headers), slugParams),
+      rankings(request("/rankings?type=featured", headers), {}),
+    ]);
+    const opts = { includeMature: showMature };
+    expect(catalog.searchNovels).toHaveBeenCalledWith(expect.objectContaining({ genres: ["tien-hiep"] }), opts);
+    expect(catalog.getSimilar).toHaveBeenCalledWith(fixture.slug, 12, opts);
+    expect(catalog.getRankings).toHaveBeenCalledWith("featured", 20, opts);
+    expect(settingsFrom).toHaveBeenCalledWith("user_settings");
+    for (const response of responses) {
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      expect(response.headers.get("vary")).toBe("Cookie");
+    }
+  });
+
+  it("rejects a caller-supplied maturity override", async () => {
+    const response = await search(request("/novels?includeMature=true"), {});
+    expect(response.status).toBe(400);
+    expect(catalog.searchNovels).not.toHaveBeenCalled();
   });
 
   it("serves genres from the shared 30/minute bucket for other public reads", async () => {
