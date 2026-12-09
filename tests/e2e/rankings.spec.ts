@@ -166,7 +166,8 @@ test.describe("Rankings page & session header (P2-09)", () => {
 
   test("header shows guest sign-in, authenticated member menu for seed-reader, and signs out back to guest", async ({
     page,
-  }) => {
+  }, testInfo) => {
+    const origin = new URL(testInfo.project.use.baseURL ?? "http://localhost:3000").origin
     const runtime = await trackRuntimeErrors(page)
 
     await page.setViewportSize({ width: 1280, height: 720 })
@@ -184,7 +185,7 @@ test.describe("Rankings page & session header (P2-09)", () => {
 
     // Sign in as seed-reader via API and verify header updates on reload/navigation.
     const signInRes = await page.request.post("/api/v1/auth/sign-in", {
-      headers: { Origin: "http://localhost:3000" },
+      headers: { Origin: origin },
       data: { email: SEED_READER_EMAIL, password: SEED_PASSWORD },
     })
     expect(signInRes.ok()).toBe(true)
