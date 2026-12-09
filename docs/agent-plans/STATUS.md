@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
-Giai đoạn hiện tại: **P1 — Nền tảng** · Cập nhật: 2026-12-08
-Việc kế tiếp: P1 xong → lập task P2 (`/phase-plan P2`). Trên Vercel nhớ đặt NEXT_PUBLIC_SITE_URL (canonical).
-Đang chạy: Codex — (rảnh) · Antigravity — (rảnh)
+Giai đoạn hiện tại: **P2 — Đọc truyện** · Cập nhật: 2026-12-09
+Việc kế tiếp: review P2-00 → giao P2-01 (Codex) + P2-03 (Antigravity) song song. Mục lục: tải theo khoảng + content-visibility (không thư viện ảo hóa).
+Đang chạy: Codex — P2-00 · Antigravity — (rảnh)
 Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` vào PATH.)
 
 <!-- END-SUMMARY -->
@@ -26,7 +26,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P1-09 | G | done | main (6b4aa50) | route bản quyền là /ban-quyen (UI-31), không phải /chinh-sach-ban-quyen như task ghi nhầm |
 | P1-10 | X | done | main | seed 6 truyện/18 chương/4 tài khoản (mật khẩu local trong scripts/seed/README.md) |
 | P1-11 | C | done | main (dbc11bc) | CI xanh: app, audit, db (pgTAP), Dependabot |
-| P2-00 | X | todo | — | contract + fixture + service stub; chặn mọi task P2 khác |
+| P2-00 | X | doing | codex/P2-00 | contract + fixture + service stub; chặn mọi task P2 khác |
 | P2-01 | X | todo | — | dep P2-00 · API đọc công khai, rate limit IP |
 | P2-02 | X | todo | — | dep P2-00 (sau P2-01) · API cá nhân, `api.update_bookmark_note` |
 | P2-03 | G | todo | — | dep P2-00 · UI-01/02/03 (song song P2-01) |
