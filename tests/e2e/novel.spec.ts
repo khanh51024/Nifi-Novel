@@ -1,69 +1,18 @@
-import AxeBuilder from "@axe-core/playwright"
-import { expect, type Page, test } from "@playwright/test"
+import { expect, test } from "@playwright/test"
 
 import { GUEST_HISTORY_KEY } from "../../src/lib/history/guest-history"
 import { CATALOG_E2E_DATA } from "./fixtures/catalog-data"
-
-async function trackRuntimeErrors(
-  page: Page,
-  options?: { allowStatuses?: number[] }
-) {
-  const consoleErrors: string[] = []
-  const pageErrors: string[] = []
-
-  page.on("console", (message) => {
-    const text = message.text()
-    if (
-      text.includes("Content-Security-Policy") ||
-      text.includes("Content Security Policy")
-    ) {
-      return
-    }
-    if (
-      options?.allowStatuses?.some((status) =>
-        text.includes(`status of ${status}`)
-      )
-    ) {
-      return
-    }
-    if (message.type() === "error") {
-      consoleErrors.push(text)
-    }
-  })
-
-  page.on("pageerror", (error) => {
-    pageErrors.push(error.message)
-  })
-
-  return {
-    assertClean: () => {
-      expect(pageErrors, "Page runtime errors").toEqual([])
-      expect(consoleErrors, "Console errors").toEqual([])
-    },
-  }
-}
-
-async function assertNoHorizontalOverflow(page: Page) {
-  const hasOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth
-  )
-  expect(hasOverflow).toBe(false)
-}
-
-async function assertAccessible(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze()
-  expect(results.violations).toEqual([])
-}
+import {
+  assertAccessible,
+  assertNoHorizontalOverflow,
+  trackRuntimeErrors,
+} from "./helpers/runtime"
 
 test.describe("Novel detail UI (P2-04)", () => {
   test("renders novel detail, JSON-LD Book, guest continue reading, view beacon, and switches TOC ranges", async ({
     page,
   }) => {
-    const runtime = await trackRuntimeErrors(page, {
-      allowStatuses: [404],
-    })
+    const runtime = await trackRuntimeErrors(page)
     const { featuredNovel, lanternNovel } = CATALOG_E2E_DATA
 
     let viewRecorded = false
@@ -194,8 +143,9 @@ test.describe("Novel detail UI (P2-04)", () => {
     const { novelLifecycle } = CATALOG_E2E_DATA
 
     // Old slug permanently redirects to canonical slug.
-    await page.goto(`/truyen/${novelLifecycle.oldRedirectSlug}`)
-    await page.waitForURL(
+    // The streamed old-slug response can start a second navigation.
+    await page.goto(`/truyen/${novelLifecycle.oldRedirectSlug}`, { waitUntil: "commit" })
+    await expect(page).toHaveURL(
       (url) => url.pathname === `/truyen/${novelLifecycle.redirectTargetSlug}`
     )
     await expect(

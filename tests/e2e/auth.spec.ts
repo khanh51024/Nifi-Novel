@@ -1,63 +1,16 @@
-import AxeBuilder from "@axe-core/playwright"
-import { expect, type Page, test } from "@playwright/test"
+import { expect, test } from "@playwright/test"
+
+import {
+  assertAccessible,
+  assertNoHorizontalOverflow,
+  trackRuntimeErrors,
+} from "./helpers/runtime"
 
 const SAMPLE_QR_DATA_URL =
   "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22120%22%20height%3D%22120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20fill%3D%22white%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2220%22%20width%3D%2280%22%20height%3D%2280%22%20fill%3D%22black%22%2F%3E%3C%2Fsvg%3E"
 
 const MOCK_FACTOR_ID = "80000000-0000-4000-8000-000000000002"
 const MOCK_CHALLENGE_ID = "80000000-0000-4000-8000-000000000003"
-
-async function trackRuntimeErrors(
-  page: Page,
-  options?: { allow401ResourceError?: boolean }
-) {
-  const consoleErrors: string[] = []
-  const pageErrors: string[] = []
-  const cspReports: string[] = []
-
-  page.on("console", (message) => {
-    const text = message.text()
-    if (text.includes("Content-Security-Policy") || text.includes("Content Security Policy")) {
-      cspReports.push(text)
-      return
-    }
-    if (
-      options?.allow401ResourceError &&
-      text.includes("status of 401")
-    ) {
-      return
-    }
-    if (message.type() === "error") {
-      consoleErrors.push(text)
-    }
-  })
-
-  page.on("pageerror", (error) => {
-    pageErrors.push(error.message)
-  })
-
-  return {
-    cspReports,
-    assertClean: () => {
-      expect(pageErrors, "Page runtime errors").toEqual([])
-      expect(consoleErrors, "Console errors").toEqual([])
-    },
-  }
-}
-
-async function assertNoHorizontalOverflow(page: Page) {
-  const hasOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth
-  )
-  expect(hasOverflow).toBe(false)
-}
-
-async function assertAccessible(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze()
-  expect(results.violations).toEqual([])
-}
 
 test.describe("Auth UI (P1-08)", () => {
   test("renders /dang-nhap across desktop and mobile without a11y or layout issues", async ({
@@ -100,9 +53,8 @@ test.describe("Auth UI (P1-08)", () => {
   test("validates in Vietnamese, toggles password visibility, shows problem+json requestId, and reloads on sign-in", async ({
     page,
   }) => {
-    const runtime = await trackRuntimeErrors(page, {
-      allow401ResourceError: true,
-    })
+    // The sign-in mock intentionally returns HTTP 401 for invalid credentials.
+    const runtime = await trackRuntimeErrors(page, { allowStatuses: [401] })
     await page.goto("/dang-nhap?next=%2F")
 
     await page.getByRole("button", { name: "Đăng nhập" }).click()
@@ -272,9 +224,8 @@ test.describe("Auth UI (P1-08)", () => {
   test("/xac-minh-mfa redirects 401 to sign-in and verifies 6-digit TOTP", async ({
     page,
   }) => {
-    const runtime = await trackRuntimeErrors(page, {
-      allow401ResourceError: true,
-    })
+    // The MFA mock intentionally returns HTTP 401 to test the sign-in redirect.
+    const runtime = await trackRuntimeErrors(page, { allowStatuses: [401] })
 
     await page.route("**/api/v1/auth/mfa", async (route) => {
       await route.fulfill({

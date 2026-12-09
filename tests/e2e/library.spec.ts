@@ -1,85 +1,46 @@
-import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, type TestInfo, test } from "@playwright/test"
 
 import { DEFAULT_READER_SETTINGS } from "../../src/lib/contracts/library"
 import { GUEST_HISTORY_KEY } from "../../src/lib/history/guest-history"
 import { historySyncInputSchema } from "../../src/lib/schemas/library"
 import { CATALOG_E2E_DATA } from "./fixtures/catalog-data"
+import { resolveBaseOrigin } from "./helpers/reading-flow"
+import {
+  assertAccessible,
+  assertNoHorizontalOverflow,
+  trackRuntimeErrors,
+} from "./helpers/runtime"
 
 const SEED_PASSWORD = "NifiSeed-local-2026!"
 
-function pickMemberEmail(testInfo: TestInfo): string {
-  // Split seeded accounts across Playwright projects so chromium & mobile don't race on DB state.
-  return testInfo.project.name === "mobile"
-    ? "seed-moderator@example.test"
-    : "seed-reader@example.test"
+// Each project mutates the history, bookmarks, favorites and settings of its own seeded account.
+const MEMBER_EMAILS: Record<string, string> = {
+  chromium: "seed-reader@example.test",
+  firefox: "seed-author@example.test",
+  webkit: "seed-admin@example.test",
+  mobile: "seed-moderator@example.test",
 }
 
-async function signInMember(page: Page, email: string) {
+function pickMemberEmail(testInfo: TestInfo): string {
+  const email = MEMBER_EMAILS[testInfo.project.name]
+  if (!email) {
+    throw new Error(`No library account for Playwright project: ${testInfo.project.name}`)
+  }
+  return email
+}
+
+async function signInMember(page: Page, email: string, origin: string) {
   const response = await page.request.post("/api/v1/auth/sign-in", {
-    headers: { Origin: "http://localhost:3000" },
+    headers: { Origin: origin },
     data: { email, password: SEED_PASSWORD },
   })
   return response.ok()
 }
 
-async function signOutMember(page: Page) {
+async function signOutMember(page: Page, origin: string) {
   await page.request.post("/api/v1/auth/sign-out", {
-    headers: { Origin: "http://localhost:3000" },
+    headers: { Origin: origin },
   })
-}
-
-async function trackRuntimeErrors(
-  page: Page,
-  options?: { allowStatuses?: number[] }
-) {
-  const consoleErrors: string[] = []
-  const pageErrors: string[] = []
-
-  page.on("console", (message) => {
-    const text = message.text()
-    if (
-      text.includes("Content-Security-Policy") ||
-      text.includes("Content Security Policy")
-    ) {
-      return
-    }
-    if (
-      options?.allowStatuses?.some((status) =>
-        text.includes(`status of ${status}`)
-      )
-    ) {
-      return
-    }
-    if (message.type() === "error") {
-      consoleErrors.push(text)
-    }
-  })
-
-  page.on("pageerror", (error) => {
-    pageErrors.push(error.message)
-  })
-
-  return {
-    assertClean: () => {
-      expect(pageErrors, "Page runtime errors").toEqual([])
-      expect(consoleErrors, "Console errors").toEqual([])
-    },
-  }
-}
-
-async function assertNoHorizontalOverflow(page: Page) {
-  const hasOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth
-  )
-  expect(hasOverflow).toBe(false)
-}
-
-async function assertAccessible(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze()
-  expect(results.violations).toEqual([])
 }
 
 test.describe("Member library & personal settings (P2-06)", () => {
@@ -88,6 +49,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
   test("redirects unauthenticated visitors on /me/* and returns 404 on unknown settings tab", async ({
     page,
   }) => {
+    // The unknown settings tab intentionally returns HTTP 404.
     const runtime = await trackRuntimeErrors(page, { allowStatuses: [404] })
 
     for (const targetPath of [
@@ -120,12 +82,14 @@ test.describe("Member library & personal settings (P2-06)", () => {
     page,
   }, testInfo) => {
     const email = pickMemberEmail(testInfo)
-    const signedIn = await signInMember(page, email)
+    const { origin } = resolveBaseOrigin(testInfo.project.use.baseURL)
+    const signedIn = await signInMember(page, email, origin)
     test.skip(
       !signedIn,
       "Local Supabase auth is not running/seeded for authenticated E2E test"
     )
 
+    // The first history sync is mocked to return HTTP 500.
     const runtime = await trackRuntimeErrors(page, { allowStatuses: [500] })
     const { featuredNovel, lanternNovel } = CATALOG_E2E_DATA
 
@@ -240,7 +204,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
         .toBeNull()
     } finally {
       await page.unroute("**/api/v1/me/history/sync")
-      await signOutMember(page)
+      await signOutMember(page, origin)
     }
 
     runtime.assertClean()
@@ -250,7 +214,8 @@ test.describe("Member library & personal settings (P2-06)", () => {
     page,
   }, testInfo) => {
     const email = pickMemberEmail(testInfo)
-    const signedIn = await signInMember(page, email)
+    const { origin } = resolveBaseOrigin(testInfo.project.use.baseURL)
+    const signedIn = await signInMember(page, email, origin)
     test.skip(
       !signedIn,
       "Local Supabase auth is not running/seeded for authenticated E2E test"
@@ -267,7 +232,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
         `/api/v1/me/progress/${featuredNovel.id}`,
         {
           headers: {
-            Origin: "http://localhost:3000",
+            Origin: origin,
             "Content-Type": "application/json",
           },
           data: {
@@ -284,7 +249,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
         `/api/v1/me/progress/${novelLifecycle.redirectTargetId}`,
         {
           headers: {
-            Origin: "http://localhost:3000",
+            Origin: origin,
             "Content-Type": "application/json",
           },
           data: {
@@ -369,9 +334,9 @@ test.describe("Member library & personal settings (P2-06)", () => {
       await assertAccessible(page)
     } finally {
       await page.request.delete("/api/v1/me/history/all", {
-        headers: { Origin: "http://localhost:3000" },
+        headers: { Origin: origin },
       })
-      await signOutMember(page)
+      await signOutMember(page, origin)
     }
 
     runtime.assertClean()
@@ -381,7 +346,8 @@ test.describe("Member library & personal settings (P2-06)", () => {
     page,
   }, testInfo) => {
     const email = pickMemberEmail(testInfo)
-    const signedIn = await signInMember(page, email)
+    const { origin } = resolveBaseOrigin(testInfo.project.use.baseURL)
+    const signedIn = await signInMember(page, email, origin)
     test.skip(
       !signedIn,
       "Local Supabase auth is not running/seeded for authenticated E2E test"
@@ -399,7 +365,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
         `/api/v1/me/favorites/${lanternNovel.id}`,
         {
           headers: {
-            Origin: "http://localhost:3000",
+            Origin: origin,
             "Content-Type": "application/json",
           },
           data: { notifyNewChapter: false },
@@ -438,7 +404,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
       // 2. Seed bookmark + test ?p= link, edit note, delete on /me/dau-trang.
       const bmRes = await page.request.post("/api/v1/me/bookmarks", {
         headers: {
-          Origin: "http://localhost:3000",
+          Origin: origin,
           "Content-Type": "application/json",
         },
         data: {
@@ -508,13 +474,13 @@ test.describe("Member library & personal settings (P2-06)", () => {
     } finally {
       if (createdBookmarkId) {
         await page.request.delete(`/api/v1/me/bookmarks/${createdBookmarkId}`, {
-          headers: { Origin: "http://localhost:3000" },
+          headers: { Origin: origin },
         })
       }
       await page.request.delete(`/api/v1/me/favorites/${lanternNovel.id}`, {
-        headers: { Origin: "http://localhost:3000" },
+        headers: { Origin: origin },
       })
-      await signOutMember(page)
+      await signOutMember(page, origin)
     }
 
     runtime.assertClean()
@@ -524,7 +490,8 @@ test.describe("Member library & personal settings (P2-06)", () => {
     page,
   }, testInfo) => {
     const email = pickMemberEmail(testInfo)
-    const signedIn = await signInMember(page, email)
+    const { origin } = resolveBaseOrigin(testInfo.project.use.baseURL)
+    const signedIn = await signInMember(page, email, origin)
     test.skip(
       !signedIn,
       "Local Supabase auth is not running/seeded for authenticated E2E test"
@@ -662,12 +629,12 @@ test.describe("Member library & personal settings (P2-06)", () => {
       await page.unroute("**/api/v1/me/settings")
       await page.request.put("/api/v1/me/settings", {
         headers: {
-          Origin: "http://localhost:3000",
+          Origin: origin,
           "Content-Type": "application/json",
         },
         data: { showMature: false, reader: DEFAULT_READER_SETTINGS },
       })
-      await signOutMember(page)
+      await signOutMember(page, origin)
     }
 
     runtime.assertClean()

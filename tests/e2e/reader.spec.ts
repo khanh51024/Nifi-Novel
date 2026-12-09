@@ -1,63 +1,15 @@
-import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, test } from "@playwright/test"
 
 import { GUEST_HISTORY_KEY } from "../../src/lib/history/guest-history"
 import { progressInputSchema } from "../../src/lib/schemas/library"
 import { READER_SETTINGS_STORAGE_KEY } from "../../src/features/reader/reader-settings-store"
 import { CATALOG_E2E_DATA } from "./fixtures/catalog-data"
-
-async function trackRuntimeErrors(
-  page: Page,
-  options?: { allowStatuses?: number[] }
-) {
-  const consoleErrors: string[] = []
-  const pageErrors: string[] = []
-
-  page.on("console", (message) => {
-    const text = message.text()
-    if (
-      text.includes("Content-Security-Policy") ||
-      text.includes("Content Security Policy")
-    ) {
-      return
-    }
-    if (
-      options?.allowStatuses?.some((status) =>
-        text.includes(`status of ${status}`)
-      )
-    ) {
-      return
-    }
-    if (message.type() === "error") {
-      consoleErrors.push(text)
-    }
-  })
-
-  page.on("pageerror", (error) => {
-    pageErrors.push(error.message)
-  })
-
-  return {
-    assertClean: () => {
-      expect(pageErrors, "Page runtime errors").toEqual([])
-      expect(consoleErrors, "Console errors").toEqual([])
-    },
-  }
-}
-
-async function assertNoHorizontalOverflow(page: Page) {
-  const hasOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth
-  )
-  expect(hasOverflow).toBe(false)
-}
-
-async function assertAccessible(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze()
-  expect(results.violations).toEqual([])
-}
+import { resolveBaseOrigin } from "./helpers/reading-flow"
+import {
+  assertAccessible,
+  assertNoHorizontalOverflow,
+  trackRuntimeErrors,
+} from "./helpers/runtime"
 
 function visibleReader(page: Page) {
   return page.locator('[data-reader-root="true"]:visible')
@@ -357,11 +309,12 @@ test.describe("Chapter reader UI (P2-05)", () => {
       page.getByRole("heading", { level: 1, name: "Không tìm thấy chương này" })
     ).toBeVisible()
 
-    // Old slug redirects permanently to canonical slug chapter.
+    // The streamed old-slug response can start a second navigation before load.
     await page.goto(
-      `/truyen/${novelLifecycle.oldRedirectSlug}/chuong-${novelLifecycle.redirectTargetFirstChapter.number}`
+      `/truyen/${novelLifecycle.oldRedirectSlug}/chuong-${novelLifecycle.redirectTargetFirstChapter.number}`,
+      { waitUntil: "commit" }
     )
-    await page.waitForURL(
+    await expect(page).toHaveURL(
       (url) =>
         url.pathname ===
         `/truyen/${novelLifecycle.redirectTargetSlug}/chuong-${novelLifecycle.redirectTargetFirstChapter.number}`
@@ -401,9 +354,10 @@ test.describe("Chapter reader UI (P2-05)", () => {
 
   test("authenticated member sends progress POST body matching progressInputSchema", async ({
     page,
-  }) => {
+  }, testInfo) => {
+    const { origin } = resolveBaseOrigin(testInfo.project.use.baseURL)
     const signInResponse = await page.request.post("/api/v1/auth/sign-in", {
-      headers: { Origin: "http://localhost:3000" },
+      headers: { Origin: origin },
       data: {
         email: "seed-author@example.test",
         password: "NifiSeed-local-2026!",
@@ -512,7 +466,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
 
     // Clean up session cookie so other tests stay guest.
     await page.request.post("/api/v1/auth/sign-out", {
-      headers: { Origin: "http://localhost:3000" },
+      headers: { Origin: origin },
     })
 
     runtime.assertClean()

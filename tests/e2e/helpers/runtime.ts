@@ -59,7 +59,9 @@ export async function assertNoHorizontalOverflow(page: Page) {
   expect(hasOverflow).toBe(false)
 }
 
-export async function assertAccessible(page: Page) {
+export async function assertAccessible(page: Page, title: string | RegExp = /\S/) {
+  // Next.js can render the page content before its metadata is ready.
+  await expect(page).toHaveTitle(title)
   const results = await new AxeBuilder({ page })
     .withTags([...WCAG_AXE_TAGS])
     .analyze()
