@@ -1,6 +1,7 @@
 import { createServerClient, type SetAllCookies } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getPublicEnv } from "@/env";
+import { sessionCookieOptions } from "@/lib/supabase/cookie-options";
 import { accountPaths } from "@/lib/contracts/account";
 import { createNoncePolicy } from "@/server/security/csp";
 import { cspReportOnlyHeader } from "@/server/security/headers";
@@ -12,7 +13,7 @@ export async function proxy(request: NextRequest) {
   const responseHeaders = new Headers({ "Cache-Control": "private, no-store" });
   const env = getPublicEnv();
   const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
-    cookieOptions: { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" },
+    cookieOptions: sessionCookieOptions(),
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(cookiesToSet, headers) {

@@ -41,3 +41,16 @@ it.each(["development", "production"])("sets HttpOnly session cookies in %s", as
     expect(/;\s*Secure(?:;|$)/i.test(cookie)).toBe(nodeEnv === "production");
   }
 });
+
+it.each([
+  ["https://nifinovel.example", true],
+  ["http://localhost:3100", false],
+  ["http://127.0.0.1:3000", false],
+  ["http://nifinovel.example", true],
+  [undefined, true],
+])("production cookies with APP_ORIGIN=%s are Secure=%s", async (origin, secure) => {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("APP_ORIGIN", origin);
+  const { sessionCookieOptions } = await import("@/lib/supabase/cookie-options");
+  expect(sessionCookieOptions()).toEqual({ httpOnly: true, sameSite: "lax", secure });
+});
