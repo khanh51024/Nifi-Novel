@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P2 — Đọc truyện** · Cập nhật: 2026-12-09
-Việc kế tiếp: review P2-00 → giao P2-01 (Codex) + P2-03 (Antigravity) song song. Mục lục: tải theo khoảng + content-visibility (không thư viện ảo hóa).
-Đang chạy: Codex — P2-00 · Antigravity — (rảnh)
+Việc kế tiếp: review P2-01 + P2-03; sau đó P2-02 (Codex) + P2-04 (Antigravity). Mục lục: tải theo khoảng + content-visibility (không thư viện ảo hóa).
+Đang chạy: Codex — P2-01 · Antigravity — P2-03
 Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` vào PATH.)
 
 <!-- END-SUMMARY -->
@@ -26,10 +26,10 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P1-09 | G | done | main (6b4aa50) | route bản quyền là /ban-quyen (UI-31), không phải /chinh-sach-ban-quyen như task ghi nhầm |
 | P1-10 | X | done | main | seed 6 truyện/18 chương/4 tài khoản (mật khẩu local trong scripts/seed/README.md) |
 | P1-11 | C | done | main (dbc11bc) | CI xanh: app, audit, db (pgTAP), Dependabot |
-| P2-00 | X | doing | codex/P2-00 | contract + fixture + service stub; chặn mọi task P2 khác |
-| P2-01 | X | todo | — | dep P2-00 · API đọc công khai, rate limit IP |
+| P2-00 | X | done | main | contract + fixture + stub; 92 test |
+| P2-01 | X | doing | codex/P2-01 | dep P2-00 · API đọc công khai, rate limit IP |
 | P2-02 | X | todo | — | dep P2-00 (sau P2-01) · API cá nhân, `api.update_bookmark_note` |
-| P2-03 | G | todo | — | dep P2-00 · UI-01/02/03 (song song P2-01) |
+| P2-03 | G | doing | ag/P2-03-home-search | dep P2-00 · UI-01/02/03 (song song P2-01) |
 | P2-04 | G | todo | — | dep P2-03 · UI-04 + mục lục theo khoảng + JSON-LD |
 | P2-05 | G | todo | — | dep P2-00 (thật: P2-01/02) · UI-05 trang đọc |
 | P2-06 | G | todo | — | dep P2-02, P2-07, P2-05 · me/ + sync sau đăng nhập |
