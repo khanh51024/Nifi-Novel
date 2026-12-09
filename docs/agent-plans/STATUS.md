@@ -37,6 +37,8 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P2-08 | G | todo | — | dep tất cả · E2E với Supabase local |
 
 ## Nhật ký quyết định
+- 2026-12-09: Truyện 18+ ẩn khỏi mọi danh sách với khách và người chưa bật xem 18+; lọc trong SQL (`p_include_mature`), service nhận `opts.includeMature` (bổ sung P2-01). Trang truyện 18+ có cổng tuổi (khách → đăng nhập).
+- 2026-12-09: Mục lục tải theo khoảng + content-visibility, không thư viện ảo hóa. Cache đọc công khai nằm ở service (P2-01), UI không bọc "use cache" thêm.
 - 2026-12-08: Supabase cloud `bsqvzhyzduoobneuhosv` = staging. Chỉ đẩy migration lên sau khi local đạt; người dùng tự chạy lệnh link/đẩy schema và tự giữ khóa (agent không dùng secret thật).
 - 2026-12-08: Mẫu email Supabase dùng `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=signup|recovery` → `/auth/confirm`; token khôi phục chuyển qua fragment của `/dat-lai-mat-khau`.
 - 2026-12-08: Codex chỉ sửa file, `scripts/codex-task.sh` tự commit (sandbox Windows không ghi được `.git` của worktree).
