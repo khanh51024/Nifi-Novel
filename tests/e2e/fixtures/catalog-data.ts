@@ -14,6 +14,31 @@ export const CATALOG_E2E_DATA = {
       id: "20000000-0000-4001-8000-000000001001",
       number: 1,
       title: "Tín hiệu trong sương",
+      translatedParagraph0: "Đèn sân ga chớp hai lần.",
+      originalParagraph0: "The platform lights blinked twice.",
+    },
+    secondChapter: {
+      id: "20000000-0000-4001-8000-000000001002",
+      number: 2,
+      title: "Tấm vé cuối cùng",
+      originalParagraph0: "The last ticket bore no destination.",
+    },
+    thirdChapter: {
+      id: "20000000-0000-4001-8000-000000001003",
+      number: 3,
+      title: "Bản đồ trên kính",
+      translatedParagraph0: "Tấm bản đồ dịch chuyển mỗi khi trời mưa.",
+      originalParagraph1: "A new line crossed the river.",
+    },
+  },
+  vietnameseNovel: {
+    id: "20000000-0000-4000-8000-000000000003",
+    slug: "nhung-ngay-mua-ben-song",
+    title: "Những ngày mưa bên sông",
+    firstChapter: {
+      id: "20000000-0000-4001-8000-000000003001",
+      number: 1,
+      paragraph0: "Mưa gõ nhẹ trên mái nhà.",
     },
   },
   genrePage: {
@@ -27,7 +52,10 @@ export const CATALOG_E2E_DATA = {
     goneSlug: "chuyen-tau-da-go",
     matureSlug: "den-tat-o-hem-sau",
     matureTitle: "Đèn tắt ở hẻm sâu",
+    matureFirstChapterNumber: 1,
     missingSlug: "khong-co-truyen-nay",
+    invalidChapterSegment: "chuong-abc",
+    missingChapterSegment: "chuong-99999",
   },
   emptySearchQuery: "khongcochuoikhopnao",
 } as const

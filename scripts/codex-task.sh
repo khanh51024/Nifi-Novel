@@ -82,7 +82,7 @@ grep -qi "nifinovel-codex" "${CODEX_HOME:-$HOME/.codex}/config.toml" 2>/dev/null
 
 echo "▶ Codex đang làm $ID — worktree $WT, branch $BRANCH, effort=$EFFORT. Log: .agent-runs/${ID}.log"
 set +e
-codex "${ARGS[@]}" "$PROMPT" >"$LOG" 2>&1
+codex "${ARGS[@]}" "$PROMPT" </dev/null >"$LOG" 2>&1  # stdin đóng: chạy nền không treo chờ stdin
 RC=$?
 set -e
 

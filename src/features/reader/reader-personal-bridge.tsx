@@ -1,0 +1,55 @@
+"use client"
+
+import * as React from "react"
+
+import { useReaderSessionStore } from "@/features/reader/reader-session-store"
+import { useReaderSettingsStore } from "@/features/reader/reader-settings-store"
+import type { Bookmark, ReaderSettings } from "@/lib/contracts/library"
+
+export interface ReaderPersonalBridgeProps {
+  chapterKey: string
+  isAuthenticated: boolean
+  userId: string | null
+  serverSettings: ReaderSettings | null
+  bookmarks: Bookmark[]
+  serverParagraphIndex: number | null
+}
+
+export function ReaderPersonalBridge({
+  chapterKey,
+  isAuthenticated,
+  userId,
+  serverSettings,
+  bookmarks,
+  serverParagraphIndex,
+}: ReaderPersonalBridgeProps) {
+  const setSession = useReaderSessionStore((state) => state.setSession)
+  const syncFromServerOnce = useReaderSettingsStore(
+    (state) => state.syncFromServerOnce
+  )
+
+  React.useEffect(() => {
+    setSession(chapterKey, {
+      isAuthenticated,
+      userId,
+      bookmarks,
+      serverParagraphIndex,
+    })
+
+    if (isAuthenticated && userId && serverSettings) {
+      useReaderSettingsStore.persist.rehydrate()
+      syncFromServerOnce(userId, serverSettings)
+    }
+  }, [
+    chapterKey,
+    isAuthenticated,
+    userId,
+    serverSettings,
+    bookmarks,
+    serverParagraphIndex,
+    setSession,
+    syncFromServerOnce,
+  ])
+
+  return null
+}

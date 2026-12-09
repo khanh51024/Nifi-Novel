@@ -15,10 +15,16 @@ import { MatureBadge } from "@/features/catalog/mature-badge"
 export interface MatureGateProps {
   isAuthenticated: boolean
   novelSlug: string
+  returnTo?: string
 }
 
-export function MatureGate({ isAuthenticated, novelSlug }: MatureGateProps) {
-  const signInHref = `/dang-nhap?next=${encodeURIComponent(`/truyen/${novelSlug}`)}`
+export function MatureGate({
+  isAuthenticated,
+  novelSlug,
+  returnTo,
+}: MatureGateProps) {
+  const nextPath = returnTo ?? `/truyen/${novelSlug}`
+  const signInHref = `/dang-nhap?next=${encodeURIComponent(nextPath)}`
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col justify-center px-4 py-12 sm:py-16">

@@ -1,0 +1,467 @@
+"use client"
+
+import * as React from "react"
+import dynamic from "next/dynamic"
+import { useRouter } from "next/navigation"
+
+import { notify } from "@/components/common/notify"
+import { t } from "@/components/i18n/t"
+import { BookmarkDialog } from "@/features/reader/bookmark-button"
+import {
+  ChapterInlineNav,
+  ChapterNavBar,
+} from "@/features/reader/chapter-nav"
+import { parseReaderProblem } from "@/features/reader/reader-api"
+import { ReaderInlineScript } from "@/features/reader/reader-inline-script"
+import { useChapterSession } from "@/features/reader/reader-session-store"
+import {
+  applyReaderSettingsToElement,
+  useReaderSettingsStore,
+} from "@/features/reader/reader-settings-store"
+import { ReaderToolbar } from "@/features/reader/reader-toolbar"
+import { useReadingProgress } from "@/features/reader/use-reading-progress"
+import type { ChapterPayload } from "@/lib/contracts/catalog"
+import "@/features/reader/reader.css"
+
+const DisplaySettingsPanel = dynamic(
+  () =>
+    import("@/features/reader/display-settings-panel").then(
+      (mod) => mod.DisplaySettingsPanel
+    ),
+  { ssr: false }
+)
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect
+
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  if (
+    target.closest(
+      'input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"], [role="slider"]'
+    )
+  ) {
+    return true
+  }
+  return false
+}
+
+export interface ReaderShellProps {
+  novel: ChapterPayload["novel"]
+  chapter: Pick<
+    ChapterPayload["chapter"],
+    "id" | "number" | "title" | "label"
+  > & {
+    paragraphCount: number
+  }
+  chapterHeading: string
+  hasTranslation: boolean
+  prevNumber: number | null
+  nextNumber: number | null
+  children: React.ReactNode
+}
+
+export function ReaderShell({
+  novel,
+  chapter,
+  chapterHeading,
+  hasTranslation,
+  prevNumber,
+  nextNumber,
+  children,
+}: ReaderShellProps) {
+  const router = useRouter()
+  const rootRef = React.useRef<HTMLDivElement>(null)
+  const contentRef = React.useRef<HTMLDivElement>(null)
+
+  const settings = useReaderSettingsStore((state) => state.settings)
+  const keyboardShortcutsEnabled = useReaderSettingsStore(
+    (state) => state.keyboardShortcutsEnabled
+  )
+  const localEditVersion = useReaderSettingsStore(
+    (state) => state.localEditVersion
+  )
+  const markHydrated = useReaderSettingsStore((state) => state.markHydrated)
+
+  const { isAuthenticated, bookmarks } = useChapterSession(chapter.id)
+
+  const [barsVisible, setBarsVisible] = React.useState(true)
+  const [settingsOpen, setSettingsOpen] = React.useState(false)
+  const [settingsMounted, setSettingsMounted] = React.useState(false)
+  const [bookmarkOpen, setBookmarkOpen] = React.useState(false)
+  const [selectedParagraphIndex, setSelectedParagraphIndex] = React.useState<
+    number | null
+  >(null)
+  const [bookmarkExcerpt, setBookmarkExcerpt] = React.useState("")
+
+  const lastScrollYRef = React.useRef(0)
+  const lastSyncedEditVersionRef = React.useRef(localEditVersion)
+
+  // Close transient overlays when Next.js <Activity> hides this route on navigation.
+  useIsomorphicLayoutEffect(() => {
+    return () => {
+      setSettingsOpen(false)
+      setBookmarkOpen(false)
+    }
+  }, [])
+
+  // Rehydrate settings synchronously before paint on client navigations & keep #reader-root synced.
+  useIsomorphicLayoutEffect(() => {
+    useReaderSettingsStore.persist.rehydrate()
+    markHydrated()
+    const current = useReaderSettingsStore.getState().settings
+    applyReaderSettingsToElement(rootRef.current, current, {
+      isVietnameseSource: novel.sourceLang === "vi",
+      hasTranslation,
+    })
+  }, [hasTranslation, markHydrated, novel.sourceLang])
+
+  React.useEffect(() => {
+    applyReaderSettingsToElement(rootRef.current, settings, {
+      isVietnameseSource: novel.sourceLang === "vi",
+      hasTranslation,
+    })
+  }, [hasTranslation, novel.sourceLang, settings])
+
+  const { activeParagraphIndex, percent, resumedStatus } = useReadingProgress({
+    novel,
+    chapter,
+    totalParagraphs: chapter.paragraphCount,
+    containerRef: contentRef,
+    displayLanguage: settings.displayLanguage,
+  })
+
+  // Auto-hide toolbars on scroll down; reveal on scroll up / near top / near bottom.
+  React.useEffect(() => {
+    lastScrollYRef.current = window.scrollY
+    const handleScroll = () => {
+      const y = window.scrollY
+      const delta = y - lastScrollYRef.current
+      if (y <= 64) {
+        setBarsVisible(true)
+      } else if (delta > 18 && !settingsOpen && !bookmarkOpen) {
+        setBarsVisible(false)
+      } else if (delta < -14) {
+        setBarsVisible(true)
+      }
+      lastScrollYRef.current = y
+    }
+
+    window.addEventListener("scroll", handleScroll, { passive: true })
+    return () => window.removeEventListener("scroll", handleScroll)
+  }, [bookmarkOpen, settingsOpen])
+
+  // Sync authenticated member reader settings with 1s debounce on user edits only.
+  React.useEffect(() => {
+    if (!isAuthenticated) {
+      lastSyncedEditVersionRef.current = localEditVersion
+      return
+    }
+    if (localEditVersion === lastSyncedEditVersionRef.current) return
+
+    const timer = window.setTimeout(() => {
+      lastSyncedEditVersionRef.current = localEditVersion
+      void (async () => {
+        try {
+          const response = await fetch("/api/v1/me/settings", {
+            method: "PUT",
+            credentials: "same-origin",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ reader: settings }),
+          })
+
+          if (!response.ok) {
+            const problem = await parseReaderProblem(
+              response,
+              t("reader.settingsSaveError")
+            )
+            notify.fromProblem(problem)
+          }
+        } catch {
+          notify.fromProblem({ code: "NETWORK" })
+        }
+      })()
+    }, 1000)
+
+    return () => window.clearTimeout(timer)
+  }, [isAuthenticated, localEditVersion, settings])
+
+  // Keep screen awake when user opts into "always".
+  React.useEffect(() => {
+    if (
+      settings.keepAwake !== "always" ||
+      typeof navigator === "undefined" ||
+      !("wakeLock" in navigator)
+    ) {
+      return
+    }
+
+    let sentinel: WakeLockSentinel | null = null
+    let cancelled = false
+
+    const acquire = async () => {
+      try {
+        if (document.visibilityState !== "visible") return
+        sentinel = await navigator.wakeLock.request("screen")
+        if (cancelled) {
+          await sentinel.release()
+        }
+      } catch {
+        // Wake lock is best-effort and may be rejected by browser policies.
+      }
+    }
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void acquire()
+      }
+    }
+
+    void acquire()
+    document.addEventListener("visibilitychange", handleVisibility)
+
+    return () => {
+      cancelled = true
+      document.removeEventListener("visibilitychange", handleVisibility)
+      if (sentinel) {
+        void sentinel.release().catch(() => {})
+      }
+    }
+  }, [settings.keepAwake])
+
+  // Highlight bookmarked & selected paragraphs on DOM without clientizing ChapterContent.
+  React.useEffect(() => {
+    const container = contentRef.current
+    if (!container) return
+
+    const bookmarkedSet = new Set(
+      bookmarks.map((item) => item.paragraphIndex)
+    )
+    const nodes = container.querySelectorAll<HTMLElement>(
+      "[data-paragraph-index]"
+    )
+    for (const node of nodes) {
+      const index = Number(node.getAttribute("data-paragraph-index"))
+      if (bookmarkedSet.has(index)) {
+        node.setAttribute("data-bookmarked", "true")
+      } else {
+        node.removeAttribute("data-bookmarked")
+      }
+
+      if (
+        bookmarkOpen &&
+        selectedParagraphIndex !== null &&
+        index === selectedParagraphIndex
+      ) {
+        node.setAttribute("data-selected-paragraph", "true")
+      } else {
+        node.removeAttribute("data-selected-paragraph")
+      }
+    }
+  }, [bookmarkOpen, bookmarks, selectedParagraphIndex])
+
+  const getParagraphText = React.useCallback(
+    (index: number): string => {
+      const container = contentRef.current
+      if (!container) return chapterHeading
+      const nodes = container.querySelectorAll<HTMLElement>(
+        `[data-paragraph-index="${index}"]`
+      )
+      for (const node of nodes) {
+        if (window.getComputedStyle(node).display !== "none") {
+          return node.textContent?.trim() || chapterHeading
+        }
+      }
+      return nodes[0]?.textContent?.trim() || chapterHeading
+    },
+    [chapterHeading]
+  )
+
+  const openBookmarkForParagraph = React.useCallback(
+    (index: number) => {
+      const clamped = Math.max(
+        0,
+        Math.min(Math.max(0, chapter.paragraphCount - 1), index)
+      )
+      setSelectedParagraphIndex(clamped)
+      setBookmarkExcerpt(getParagraphText(clamped))
+      setBarsVisible(true)
+      setBookmarkOpen(true)
+    },
+    [chapter.paragraphCount, getParagraphText]
+  )
+
+  // Reader keyboard shortcuts (F08): ArrowLeft, ArrowRight, B. Never capture Space.
+  React.useEffect(() => {
+    if (!keyboardShortcutsEnabled) return
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey
+      ) {
+        return
+      }
+      if (settingsOpen || bookmarkOpen) return
+      if (document.querySelector('[role="dialog"]')) return
+      if (isEditableElement(event.target)) return
+
+      if (event.key === "ArrowLeft" && prevNumber !== null) {
+        event.preventDefault()
+        router.push(`/truyen/${novel.slug}/chuong-${prevNumber}`)
+        return
+      }
+      if (event.key === "ArrowRight" && nextNumber !== null) {
+        event.preventDefault()
+        router.push(`/truyen/${novel.slug}/chuong-${nextNumber}`)
+        return
+      }
+      if (!event.shiftKey && event.key.toLowerCase() === "b") {
+        event.preventDefault()
+        openBookmarkForParagraph(selectedParagraphIndex ?? activeParagraphIndex)
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [
+    activeParagraphIndex,
+    bookmarkOpen,
+    keyboardShortcutsEnabled,
+    nextNumber,
+    novel.slug,
+    openBookmarkForParagraph,
+    prevNumber,
+    router,
+    selectedParagraphIndex,
+    settingsOpen,
+  ])
+
+  const handleContentTap = (event: React.MouseEvent<HTMLDivElement>) => {
+    const selection = window.getSelection()?.toString() ?? ""
+    if (selection.length > 0) return
+
+    const target = event.target as HTMLElement | null
+    if (target?.closest("a, button, input, textarea, select, [role='button']")) {
+      return
+    }
+
+    const paragraphNode = target?.closest<HTMLElement>("[data-paragraph-index]")
+    if (paragraphNode) {
+      const idx = Number(paragraphNode.getAttribute("data-paragraph-index"))
+      if (Number.isInteger(idx) && idx >= 0) {
+        setSelectedParagraphIndex(idx)
+      }
+    }
+
+    setBarsVisible((prev) => !prev)
+  }
+
+  const effectiveDisplayLang =
+    novel.sourceLang === "vi" || !hasTranslation
+      ? "original"
+      : settings.displayLanguage
+
+  const isActiveParagraphBookmarked = bookmarks.some(
+    (item) =>
+      item.paragraphIndex === (selectedParagraphIndex ?? activeParagraphIndex)
+  )
+
+  return (
+    <div
+      ref={rootRef}
+      data-reader-root="true"
+      data-source-lang={novel.sourceLang}
+      data-has-translation={hasTranslation ? "true" : "false"}
+      data-reader-theme={settings.theme}
+      data-reader-font={settings.fontFamily}
+      data-content-width={settings.contentWidth}
+      data-text-align={settings.textAlign}
+      data-indent={settings.indentFirstLine ? "true" : "false"}
+      data-display-lang={effectiveDisplayLang}
+      suppressHydrationWarning
+      className="flex min-h-[calc(100vh-3.5rem)] flex-col pb-16"
+    >
+      <ReaderInlineScript />
+
+      <ReaderToolbar
+        novelSlug={novel.slug}
+        novelTitle={novel.title}
+        chapterLabel={chapterHeading}
+        percent={percent}
+        barsVisible={barsVisible}
+        isActiveParagraphBookmarked={isActiveParagraphBookmarked}
+        onRevealBars={() => setBarsVisible(true)}
+        onOpenSettings={() => {
+          setSettingsMounted(true)
+          setSettingsOpen(true)
+          setBarsVisible(true)
+        }}
+        onOpenBookmark={() =>
+          openBookmarkForParagraph(
+            selectedParagraphIndex ?? activeParagraphIndex
+          )
+        }
+      />
+
+      <div aria-live="polite" className="sr-only">
+        {resumedStatus ?? ""}
+      </div>
+
+      <div
+        ref={contentRef}
+        onClick={handleContentTap}
+        className="flex-1"
+      >
+        {children}
+      </div>
+
+      <ChapterInlineNav
+        novelSlug={novel.slug}
+        prevNumber={prevNumber}
+        nextNumber={nextNumber}
+      />
+
+      <ChapterNavBar
+        novelSlug={novel.slug}
+        prevNumber={prevNumber}
+        nextNumber={nextNumber}
+        barsVisible={barsVisible}
+        isActiveParagraphBookmarked={isActiveParagraphBookmarked}
+        onRevealBars={() => setBarsVisible(true)}
+        onOpenBookmark={() =>
+          openBookmarkForParagraph(
+            selectedParagraphIndex ?? activeParagraphIndex
+          )
+        }
+      />
+
+      {settingsMounted ? (
+        <DisplaySettingsPanel
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          sourceLang={novel.sourceLang}
+          hasTranslation={hasTranslation}
+        />
+      ) : null}
+
+      <BookmarkDialog
+        open={bookmarkOpen}
+        onOpenChange={setBookmarkOpen}
+        novelId={novel.id}
+        novelSlug={novel.slug}
+        novelTitle={novel.title}
+        chapterId={chapter.id}
+        chapterNumber={chapter.number}
+        chapterTitle={chapter.title}
+        paragraphIndex={selectedParagraphIndex ?? activeParagraphIndex}
+        excerpt={bookmarkExcerpt}
+      />
+    </div>
+  )
+}
