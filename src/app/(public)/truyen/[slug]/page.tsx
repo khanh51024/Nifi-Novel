@@ -18,7 +18,12 @@ import { SimilarNovels } from "@/features/novel/similar-novels"
 import { TocSection } from "@/features/novel/toc-section"
 import type { NovelDetail, TocItem, TocRange } from "@/lib/contracts/catalog"
 import { getActor } from "@/server/auth/get-actor"
-import { getNovel, getToc, searchNovels } from "@/server/services/catalog"
+import {
+  getNovel,
+  getToc,
+  requiresMatureAccess,
+  searchNovels,
+} from "@/server/services/catalog"
 import { getHistory, getSettings, isFavorite } from "@/server/services/library"
 
 export async function generateStaticParams() {
@@ -52,7 +57,7 @@ export async function generateMetadata({
   }
 
   if (result.kind === "not_found") {
-    // TODO(P2-01): kiểm tra requiresMatureAccess(slug) khi P2-01 merge.
+    // Truyện 18+ người xem chưa được phép cũng rơi vào đây: noindex như 404.
     return {
       title: t("novel.metaNotFoundTitle"),
       description: t("novel.metaNotFoundDesc"),
@@ -211,14 +216,14 @@ function NovelPublicView({
       </section>
 
       <Suspense fallback={<HomeSectionSkeleton count={3} />}>
-        <SimilarNovels slug={novel.slug} />
+        <SimilarNovels slug={novel.slug} includeMature={novel.isMature} />
       </Suspense>
     </div>
   )
 }
 
 async function MatureCheckedNovelPage({ novel }: { novel: NovelDetail }) {
-  // TODO(P2-01): xác nhận lại khi P2-01 merge xem getNovel có trả truyện 18+ cho thành viên đã bật showMature hay cần requiresMatureAccess(slug).
+  // getNovel chỉ trả truyện 18+ khi phiên đã bật showMature; kiểm tra lại ở đây để phòng thủ nhiều lớp.
   const actor = await getActor()
   if (!actor) {
     return <MatureGate isAuthenticated={false} novelSlug={novel.slug} />
@@ -256,7 +261,11 @@ async function NovelRouteContent({
   }
 
   if (result.kind === "not_found") {
-    // TODO(P2-01): kiểm tra requiresMatureAccess(slug) để render MatureGate thay vì notFound().
+    // Truyện 18+ bị ẩn với người xem này → cổng xác nhận tuổi thay vì 404.
+    if (await requiresMatureAccess(slug)) {
+      const actor = await getActor()
+      return <MatureGate isAuthenticated={actor !== null} novelSlug={slug} />
+    }
     notFound()
   }
 

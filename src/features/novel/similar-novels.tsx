@@ -4,12 +4,14 @@ import { getSimilar, listGenres } from "@/server/services/catalog"
 
 export async function SimilarNovels({
   slug,
+  includeMature = false,
 }: {
   slug: string
+  /** Chỉ bật khi trang đang hiển thị truyện 18+ (người xem đã được phép). */
+  includeMature?: boolean
 }) {
-  // TODO(P2-01): truyền { includeMature } sau khi P2-01 bổ sung tham số tùy chọn cho getSimilar.
   const [similar, genres] = await Promise.all([
-    getSimilar(slug, 6),
+    getSimilar(slug, 6, includeMature ? { includeMature: true } : undefined),
     listGenres(),
   ])
 

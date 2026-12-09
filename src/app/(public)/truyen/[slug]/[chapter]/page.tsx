@@ -14,7 +14,12 @@ import { ReaderShell } from "@/features/reader/reader-shell"
 import { ReaderPageSkeleton } from "@/features/reader/reader-skeleton"
 import { chapterNumberSchema, type ChapterPayload } from "@/lib/contracts/catalog"
 import { getActor } from "@/server/auth/get-actor"
-import { getChapter, getNovel, searchNovels } from "@/server/services/catalog"
+import {
+  getChapter,
+  getNovel,
+  requiresMatureAccess,
+  searchNovels,
+} from "@/server/services/catalog"
 import { getSettings } from "@/server/services/library"
 
 const CHAPTER_PARAM_RE = /^chuong-([1-9]\d*)$/
@@ -64,7 +69,7 @@ export async function generateMetadata({
     if (novelResult.kind === "redirect") {
       permanentRedirect(`/truyen/${novelResult.slug}/chuong-${chapterNumber}`)
     }
-    // TODO(P2-01): kiểm tra requiresMatureAccess(slug) khi P2-01 merge.
+    // Truyện 18+ người xem chưa được phép cũng rơi vào đây: noindex như 404.
     return {
       title:
         novelResult.kind === "gone"
@@ -159,7 +164,7 @@ async function MatureCheckedChapterPage({
 }: {
   payload: ChapterPayload
 }) {
-  // TODO(P2-01): nối includeMature / requiresMatureAccess khi P2-01 merge.
+  // getChapter chỉ trả chương truyện 18+ khi phiên đã bật showMature; kiểm tra lại để phòng thủ nhiều lớp.
   const actor = await getActor()
   const returnTo = `/truyen/${payload.novel.slug}/chuong-${payload.chapter.number}`
 
@@ -207,7 +212,17 @@ async function ChapterRouteContent({
     if (novelResult.kind === "gone") {
       return <NovelGoneState />
     }
-    // TODO(P2-01): kiểm tra requiresMatureAccess(slug) khi P2-01 merge để hiện MatureGate thay vì notFound().
+    // Truyện 18+ bị ẩn với người xem này → cổng xác nhận tuổi thay vì 404.
+    if (await requiresMatureAccess(slug)) {
+      const actor = await getActor()
+      return (
+        <MatureGate
+          isAuthenticated={actor !== null}
+          novelSlug={slug}
+          returnTo={`/truyen/${slug}/chuong-${chapterNumber}`}
+        />
+      )
+    }
     notFound()
   }
 
