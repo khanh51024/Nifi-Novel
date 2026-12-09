@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P2 — Đọc truyện** · Cập nhật: 2026-12-09
-Việc kế tiếp: P2-10 (AG) spec E2E cũ chạy được trên firefox/webkit → đóng P2.
-Đang chạy: Codex — (rảnh) · Antigravity — P2-10 (chờ dán prompt)
+Việc kế tiếp: P2-10 (Codex) spec E2E cũ chạy được trên firefox/webkit → đóng P2.
+Đang chạy: Codex — P2-10 · Antigravity — (rảnh)
 Câu hỏi chờ người dùng: không (Firefox/WebKit Playwright đã cài).
 
 <!-- END-SUMMARY -->
@@ -36,7 +36,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P2-07 | X | done | main | `api.sync_history` + POST /me/history/sync (200 {synced}) |
 | P2-09 | G | done | main | `/xep-hang` + header theo phiên; E2E_PROD toàn bộ 46/46 (chromium+mobile) |
 | P2-08 | G | done | main | reading-flow E2E 4 project (khách + thành viên sync thật); orchestrator: cookie không Secure trên http://localhost, rate limit đăng nhập local 300 |
-| P2-10 | G | todo | — | dep P2-08 · spec cũ đạt trên firefox/webkit (helper chung, Origin động, axe title, crash firefox) |
+| P2-10 | X | doing | codex/P2-10 | dep P2-08 · spec cũ đạt trên firefox/webkit (helper chung, Origin động, axe title, crash firefox) |
 
 ## Nhật ký quyết định
 - 2026-12-09: Người dùng cho phép điều chỉnh bảng/hàm DB (migration mới, không sửa migration đã áp dụng) để hợp với web và mở rộng sau này; giữ RLS/`api.*`/pgTAP. Lỗi SQL gốc thiết kế (keyset numeric↔double, embed PostgREST mơ hồ) sửa bằng migration.
