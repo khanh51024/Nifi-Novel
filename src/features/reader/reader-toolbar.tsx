@@ -1,0 +1,130 @@
+"use client"
+
+import Link from "next/link"
+import { ArrowLeftIcon, ListOrderedIcon, SlidersHorizontalIcon } from "lucide-react"
+
+import { IconButton } from "@/components/common/icon-button"
+import { formatNumber, t } from "@/components/i18n/t"
+import { Button } from "@/components/ui/button"
+import { BookmarkButton } from "@/features/reader/bookmark-button"
+
+export interface ReaderToolbarProps {
+  novelSlug: string
+  novelTitle: string
+  chapterLabel: string
+  percent: number
+  barsVisible: boolean
+  isActiveParagraphBookmarked: boolean
+  onRevealBars: () => void
+  onOpenSettings: () => void
+  onOpenBookmark: () => void
+}
+
+export function ReaderToolbar({
+  novelSlug,
+  novelTitle,
+  chapterLabel,
+  percent,
+  barsVisible,
+  isActiveParagraphBookmarked,
+  onRevealBars,
+  onOpenSettings,
+  onOpenBookmark,
+}: ReaderToolbarProps) {
+  const pct = Math.round(percent * 100)
+
+  return (
+    <div
+      role="region"
+      aria-label={t("reader.toolbarTopAria")}
+      onFocusCapture={onRevealBars}
+      className={`reader-surface reader-bar-transition sticky top-14 z-30 border-b backdrop-blur-sm transition-all duration-200 ${
+        barsVisible
+          ? "translate-y-0 opacity-100"
+          : "-translate-y-full opacity-0 pointer-events-none"
+      }`}
+    >
+      <div className="mx-auto flex h-13 max-w-5xl items-center justify-between gap-2 px-3 sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            className="min-h-9 min-w-9 shrink-0 text-current hover:bg-current/10"
+          >
+            <Link
+              href={`/truyen/${novelSlug}`}
+              aria-label={t("reader.backToNovel")}
+            >
+              <ArrowLeftIcon aria-hidden="true" className="size-4" />
+            </Link>
+          </Button>
+
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-medium text-[var(--reader-muted-fg)]">
+              <Link
+                href={`/truyen/${novelSlug}`}
+                className="hover:underline underline-offset-2"
+              >
+                {novelTitle}
+              </Link>
+            </p>
+            <p className="truncate text-sm font-semibold">{chapterLabel}</p>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            className="min-h-9 min-w-9 text-current hover:bg-current/10"
+          >
+            <Link
+              href={`/truyen/${novelSlug}#novel-toc-heading`}
+              aria-label={t("reader.tocButton")}
+            >
+              <ListOrderedIcon aria-hidden="true" className="size-4" />
+            </Link>
+          </Button>
+
+          <BookmarkButton
+            isBookmarked={isActiveParagraphBookmarked}
+            onOpenBookmark={onOpenBookmark}
+          />
+
+          <IconButton
+            icon={
+              <span className="inline-flex items-center gap-1 text-xs font-semibold">
+                <SlidersHorizontalIcon className="size-3.5" />
+                <span>{t("reader.settingsShortButton")}</span>
+              </span>
+            }
+            label={t("reader.settingsButton")}
+            size="sm"
+            variant="outline"
+            tooltipSide="bottom"
+            className="min-h-9 border-[var(--reader-border)] bg-transparent px-2.5 text-current hover:bg-current/10"
+            onClick={onOpenSettings}
+          />
+        </div>
+      </div>
+
+      <div
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-label={t("reader.readingProgressAria", {
+          percent: formatNumber(pct),
+        })}
+        className="h-0.5 w-full bg-[var(--reader-border)]"
+      >
+        <div
+          className="h-full bg-[var(--reader-accent)] transition-[width] duration-150"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  )
+}
