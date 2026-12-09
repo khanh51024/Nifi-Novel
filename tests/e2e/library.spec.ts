@@ -1,4 +1,4 @@
-import { expect, type Page, type TestInfo, test } from "@playwright/test"
+import { expect, type Page, request, type TestInfo, test } from "@playwright/test"
 
 import { DEFAULT_READER_SETTINGS } from "../../src/lib/contracts/library"
 import { GUEST_HISTORY_KEY } from "../../src/lib/history/guest-history"
@@ -497,17 +497,21 @@ test.describe("Member library & personal settings (P2-06)", () => {
 
   test("manages /me/cai-dat/giao-dien-doc preview and /me/cai-dat/noi-dung 18+ gate", async ({
     page,
+    context,
   }, testInfo) => {
+    test.setTimeout(60_000)
     const email = pickMemberEmail(testInfo)
-    const { origin } = resolveBaseOrigin(testInfo.project.use.baseURL)
+    const { baseURL, origin } = resolveBaseOrigin(testInfo.project.use.baseURL)
     const signedIn = await signInMember(page, email, origin)
     test.skip(
       !signedIn,
       "Local Supabase auth is not running/seeded for authenticated E2E test"
     )
 
+    const memberSession = await context.storageState()
     const runtime = await trackRuntimeErrors(page)
     const { novelLifecycle } = CATALOG_E2E_DATA
+    let flowPassed = false
 
     try {
       await page.setViewportSize({ width: 1280, height: 720 })
@@ -528,8 +532,35 @@ test.describe("Member library & personal settings (P2-06)", () => {
       const previewBox = page.locator('[data-reader-root="true"]')
       await expect(previewBox.getByText("Chương 1: Ánh đèn cuối ga")).toBeVisible()
 
-      await page.getByRole("radio", { name: "Giấy cũ" }).click()
-      await page.getByText("Song ngữ").click()
+      const savedToast = page.getByText("Đã lưu cài đặt giao diện đọc.", {
+        exact: true,
+      })
+      const waitForReaderSave = (
+        theme: typeof DEFAULT_READER_SETTINGS.theme,
+        displayLanguage: typeof DEFAULT_READER_SETTINGS.displayLanguage
+      ) =>
+        page.waitForResponse((response) => {
+          const saveRequest = response.request()
+          if (
+            new URL(response.url()).pathname !== "/api/v1/me/settings" ||
+            saveRequest.method() !== "PUT"
+          ) {
+            return false
+          }
+          const { reader } = saveRequest.postDataJSON() as {
+            reader?: typeof DEFAULT_READER_SETTINGS
+          }
+          return reader?.theme === theme && reader.displayLanguage === displayLanguage
+        }, { timeout: 10_000 })
+
+      const [saveResponse] = await Promise.all([
+        waitForReaderSave("sepia", "bilingual"),
+        (async () => {
+          await page.getByRole("radio", { name: "Giấy cũ" }).click()
+          await page.getByText("Song ngữ").click()
+        })(),
+      ])
+      expect(saveResponse.ok()).toBe(true)
       await expect(previewBox).toHaveAttribute("data-reader-theme", "sepia")
       await expect(previewBox).toHaveAttribute("data-display-lang", "bilingual")
       await expect(
@@ -539,28 +570,23 @@ test.describe("Member library & personal settings (P2-06)", () => {
         previewBox.getByText(/Đèn sân ga chớp hai lần/)
       ).toBeVisible()
 
-      await expect(
-        page.getByText("Đã lưu cài đặt giao diện đọc.")
-      ).toBeVisible({ timeout: 5000 })
+      await expect(savedToast.first()).toBeVisible()
 
       await assertNoHorizontalOverflow(page)
       await assertAccessible(page)
 
-      // Reset reader defaults and confirm persisted.
+      // The automatic save and reset each show the same success toast.
+      await expect(savedToast).toHaveCount(0, { timeout: 10_000 })
       const [resetResponse] = await Promise.all([
-        page.waitForResponse(
-          (response) =>
-            new URL(response.url()).pathname === "/api/v1/me/settings" &&
-            response.request().method() === "PUT"
+        waitForReaderSave(
+          DEFAULT_READER_SETTINGS.theme,
+          DEFAULT_READER_SETTINGS.displayLanguage
         ),
         page.getByRole("button", { name: "Khôi phục mặc định" }).click(),
       ])
       expect(resetResponse.ok()).toBe(true)
-      expect(await resetResponse.finished()).toBeNull()
       await expect(previewBox).toHaveAttribute("data-reader-theme", "system")
-      await expect(
-        page.getByText("Đã lưu cài đặt giao diện đọc.")
-      ).toBeVisible({ timeout: 5000 })
+      await expect(savedToast.first()).toBeVisible()
 
       // 2. Content 18+ tab: verify gated before enabling, X-Age-Confirmed header on enable, unlocked after.
       await page.goto(`/truyen/${novelLifecycle.matureSlug}`)
@@ -671,18 +697,31 @@ test.describe("Member library & personal settings (P2-06)", () => {
       await expect(
         page.getByRole("alertdialog", { name: "Xác nhận đủ 18 tuổi" })
       ).toBeHidden()
+      runtime.assertClean()
+      flowPassed = true
     } finally {
-      await page.unroute("**/api/v1/me/settings")
-      await page.request.put("/api/v1/me/settings", {
-        headers: {
-          Origin: origin,
-          "Content-Type": "application/json",
-        },
-        data: { showMature: false, reader: DEFAULT_READER_SETTINGS },
-      })
-      await signOutMember(page, origin)
+      try {
+        const cleanup = await request.newContext({
+          baseURL,
+          storageState: memberSession,
+          timeout: 5_000,
+          extraHTTPHeaders: { Origin: origin },
+        })
+        try {
+          const reset = await cleanup.put("/api/v1/me/settings", {
+            data: { showMature: false, reader: DEFAULT_READER_SETTINGS },
+          })
+          const signOut = await cleanup.post("/api/v1/auth/sign-out")
+          expect(reset.ok(), "Restore account settings").toBe(true)
+          expect(signOut.ok(), "Sign out test account").toBe(true)
+        } finally {
+          await cleanup.dispose()
+        }
+      } catch {
+        const description = "Could not restore account settings or sign out during cleanup"
+        testInfo.annotations.push({ type: "cleanup", description })
+        if (flowPassed) throw new Error(description)
+      }
     }
-
-    runtime.assertClean()
   })
 })

@@ -312,16 +312,20 @@ test.describe("Chapter reader UI (P2-05)", () => {
 
     // A streamed permanentRedirect can commit the old URL before the canonical document.
     const redirectedPath = `/truyen/${novelLifecycle.redirectTargetSlug}/chuong-${novelLifecycle.redirectTargetFirstChapter.number}`
-    await Promise.all([
-      page.waitForURL((url) => url.pathname === redirectedPath, {
-        waitUntil: "domcontentloaded",
-        timeout: 15_000,
-      }),
-      page.goto(
+    try {
+      await page.goto(
         `/truyen/${novelLifecycle.oldRedirectSlug}/chuong-${novelLifecycle.redirectTargetFirstChapter.number}`,
         { waitUntil: "commit" }
-      ),
-    ])
+      )
+    } catch (error) {
+      // Firefox can abort the old document as the streamed redirect takes over.
+      if (!(error instanceof Error && error.message.includes("NS_BINDING_ABORTED"))) {
+        throw error
+      }
+    }
+    await expect(page).toHaveURL((url) => url.pathname === redirectedPath, {
+      timeout: 10_000,
+    })
     const redirectedReader = visibleReader(page)
     await expect(
       redirectedReader.getByRole("heading", {
