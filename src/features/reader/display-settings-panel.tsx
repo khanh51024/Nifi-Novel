@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { cn } from "cn"
 import { RotateCcwIcon } from "lucide-react"
 
 import { InlineAlert } from "@/components/common/inline-alert"
@@ -84,19 +85,17 @@ const KEEP_AWAKE_OPTIONS: ReadonlyArray<ReaderSettings["keepAwake"]> = [
   "always",
 ]
 
-export interface DisplaySettingsPanelProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
+export interface DisplaySettingsControlsProps {
   sourceLang: ChapterPayload["novel"]["sourceLang"]
   hasTranslation: boolean
+  className?: string
 }
 
-export function DisplaySettingsPanel({
-  open,
-  onOpenChange,
+export function DisplaySettingsControls({
   sourceLang,
   hasTranslation,
-}: DisplaySettingsPanelProps) {
+  className,
+}: DisplaySettingsControlsProps) {
   const settings = useReaderSettingsStore((state) => state.settings)
   const keyboardShortcutsEnabled = useReaderSettingsStore(
     (state) => state.keyboardShortcutsEnabled
@@ -106,15 +105,6 @@ export function DisplaySettingsPanel({
   const setKeyboardShortcutsEnabled = useReaderSettingsStore(
     (state) => state.setKeyboardShortcutsEnabled
   )
-
-  const [isMobile, setIsMobile] = React.useState(false)
-  React.useEffect(() => {
-    const media = window.matchMedia("(max-width: 767px)")
-    const sync = () => setIsMobile(media.matches)
-    sync()
-    media.addEventListener("change", sync)
-    return () => media.removeEventListener("change", sync)
-  }, [])
 
   const contrastRatio = getContrastRatio(
     settings.backgroundColor,
@@ -127,17 +117,7 @@ export function DisplaySettingsPanel({
   const showDisplayLanguage = sourceLang !== "vi"
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side={isMobile ? "bottom" : "right"}
-        className="max-h-[85vh] overflow-y-auto sm:max-h-screen sm:w-96 sm:max-w-sm"
-      >
-        <SheetHeader className="border-b border-border pb-3">
-          <SheetTitle>{t("reader.settingsTitle")}</SheetTitle>
-          <SheetDescription>{t("reader.settingsDesc")}</SheetDescription>
-        </SheetHeader>
-
-        <div className="space-y-5 px-4 pb-6">
+    <div className={cn("space-y-5", className)}>
           {/* Theme */}
           <fieldset className="space-y-2.5">
             <legend className="text-sm font-medium text-foreground">
@@ -589,6 +569,47 @@ export function DisplaySettingsPanel({
             <span>{t("reader.resetDefaults")}</span>
           </Button>
         </div>
+  )
+}
+
+export interface DisplaySettingsPanelProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  sourceLang: ChapterPayload["novel"]["sourceLang"]
+  hasTranslation: boolean
+}
+
+export function DisplaySettingsPanel({
+  open,
+  onOpenChange,
+  sourceLang,
+  hasTranslation,
+}: DisplaySettingsPanelProps) {
+  const [isMobile, setIsMobile] = React.useState(false)
+  React.useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)")
+    const sync = () => setIsMobile(media.matches)
+    sync()
+    media.addEventListener("change", sync)
+    return () => media.removeEventListener("change", sync)
+  }, [])
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side={isMobile ? "bottom" : "right"}
+        className="max-h-[85vh] overflow-y-auto sm:max-h-screen sm:w-96 sm:max-w-sm"
+      >
+        <SheetHeader className="border-b border-border pb-3">
+          <SheetTitle>{t("reader.settingsTitle")}</SheetTitle>
+          <SheetDescription>{t("reader.settingsDesc")}</SheetDescription>
+        </SheetHeader>
+
+        <DisplaySettingsControls
+          sourceLang={sourceLang}
+          hasTranslation={hasTranslation}
+          className="px-4 pb-6"
+        />
       </SheetContent>
     </Sheet>
   )

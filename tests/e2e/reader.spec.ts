@@ -103,7 +103,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
       `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.firstChapter.number}`
     )
 
-    // ArrowRight goes to chapter 2 (no translation yet).
+    // ArrowRight goes to chapter 2 (stale translation after original edit).
     await page.keyboard.press("ArrowRight")
     await page.waitForURL(
       (url) =>
@@ -111,15 +111,18 @@ test.describe("Chapter reader UI (P2-05)", () => {
         `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.secondChapter.number}`
     )
     const reader2 = visibleReader(page)
-    await expect(reader2.getByText("Chưa có bản dịch tiếng Việt")).toBeVisible()
     await expect(
-      reader2.getByRole("button", { name: "Dịch sang tiếng Việt (sắp có)" })
-    ).toBeDisabled()
+      reader2.getByRole("heading", {
+        level: 1,
+        name: new RegExp(featuredNovel.secondChapter.title),
+      })
+    ).toBeVisible()
+    await expect(reader2.getByText("Có thể cập nhật thuật ngữ")).toBeVisible()
     await expect(
-      reader2.locator('[data-paragraph-index="0"][lang="en"]')
-    ).toContainText(featuredNovel.secondChapter.originalParagraph0)
+      reader2.locator('[data-paragraph-index="0"][data-reader-part="translation"]')
+    ).toContainText(featuredNovel.secondChapter.translatedParagraph0)
 
-    // Next chapter link goes to chapter 3 (partial processing translation).
+    // Next chapter link goes to chapter 3 (untranslated EN original).
     await reader2.getByRole("link", { name: "Chương sau" }).first().click()
     await page.waitForURL(
       (url) =>
@@ -127,10 +130,13 @@ test.describe("Chapter reader UI (P2-05)", () => {
         `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.thirdChapter.number}`
     )
     const reader3 = visibleReader(page)
-    await expect(reader3.getByText("Chưa dịch xong")).toBeVisible()
+    await expect(reader3.getByText("Chưa có bản dịch tiếng Việt")).toBeVisible()
     await expect(
-      reader3.locator('[data-paragraph-index="0"][lang="vi"]')
-    ).toContainText(featuredNovel.thirdChapter.translatedParagraph0)
+      reader3.getByRole("button", { name: "Dịch sang tiếng Việt (sắp có)" })
+    ).toBeDisabled()
+    await expect(
+      reader3.locator('[data-paragraph-index="0"][lang="en"]')
+    ).toContainText(featuredNovel.thirdChapter.originalParagraph0)
     await expect(
       reader3.locator('[data-paragraph-index="1"][lang="en"]')
     ).toContainText(featuredNovel.thirdChapter.originalParagraph1)
@@ -352,18 +358,18 @@ test.describe("Chapter reader UI (P2-05)", () => {
 
     // Old slug redirects permanently to canonical slug chapter.
     await page.goto(
-      `/truyen/${novelLifecycle.oldRedirectSlug}/chuong-${featuredNovel.firstChapter.number}`
+      `/truyen/${novelLifecycle.oldRedirectSlug}/chuong-${novelLifecycle.redirectTargetFirstChapter.number}`
     )
     await page.waitForURL(
       (url) =>
         url.pathname ===
-        `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.firstChapter.number}`
+        `/truyen/${novelLifecycle.redirectTargetSlug}/chuong-${novelLifecycle.redirectTargetFirstChapter.number}`
     )
     const redirectedReader = visibleReader(page)
     await expect(
       redirectedReader.getByRole("heading", {
         level: 1,
-        name: new RegExp(featuredNovel.firstChapter.title),
+        name: new RegExp(novelLifecycle.redirectTargetFirstChapter.title),
       })
     ).toBeVisible()
     await expect(
@@ -372,7 +378,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
 
     // Ensure reader shell is focused/hydrated and press B to open guest bookmark invitation.
     await redirectedReader
-      .locator('[data-paragraph-index="0"][data-reader-part="translation"]')
+      .locator('[data-paragraph-index="0"][lang="vi"]')
       .click()
     await page.keyboard.press("b")
     const bookmarkDialog = page.getByRole("dialog", {
@@ -384,7 +390,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
     ).toHaveAttribute(
       "href",
       `/dang-nhap?next=${encodeURIComponent(
-        `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.firstChapter.number}`
+        `/truyen/${novelLifecycle.redirectTargetSlug}/chuong-${novelLifecycle.redirectTargetFirstChapter.number}`
       )}`
     )
     await page.keyboard.press("Escape")
@@ -398,7 +404,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
     const signInResponse = await page.request.post("/api/v1/auth/sign-in", {
       headers: { Origin: "http://localhost:3000" },
       data: {
-        email: "seed-reader@example.test",
+        email: "seed-author@example.test",
         password: "NifiSeed-local-2026!",
       },
     })

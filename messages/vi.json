@@ -1027,5 +1027,123 @@
     "selectParagraphForBookmark": "Đánh dấu đoạn {number}",
     "readingProgressAria": "Tiến độ đọc chương: {percent}%",
     "resumedLiveStatus": "Đã cuộn tới đoạn {number} theo tiến độ đã lưu."
+  },
+  "library": {
+    "meta": {
+      "historyTitle": "Lịch sử đọc",
+      "favoritesTitle": "Truyện yêu thích",
+      "bookmarksTitle": "Dấu trang của tôi",
+      "settingsReaderTitle": "Cài đặt giao diện đọc",
+      "settingsMatureTitle": "Cài đặt nội dung 18+"
+    },
+    "nav": {
+      "accountHeading": "Thư viện & Cài đặt cá nhân",
+      "ariaLabel": "Điều hướng khu vực cá nhân",
+      "history": "Lịch sử đọc",
+      "favorites": "Yêu thích",
+      "bookmarks": "Dấu trang",
+      "readerSettings": "Giao diện đọc",
+      "matureSettings": "Nội dung 18+",
+      "securitySettings": "Bảo mật"
+    },
+    "history": {
+      "title": "Lịch sử đọc",
+      "description": "Tiếp tục đọc nhanh từ chương và vị trí đoạn gần nhất bạn đã xem.",
+      "emptyTitle": "Bạn chưa có lịch sử đọc nào.",
+      "emptyDesc": "Khi bạn đọc một chương truyện, tiến độ sẽ tự động được lưu tại đây.",
+      "continueAction": "Đọc tiếp",
+      "removeAction": "Xóa",
+      "removeAria": "Xóa lịch sử đọc của truyện {title}",
+      "removeSuccess": "Đã xóa truyện khỏi lịch sử đọc.",
+      "clearAllAction": "Xóa tất cả",
+      "clearAllConfirmTitle": "Xóa toàn bộ lịch sử đọc?",
+      "clearAllConfirmDesc": "Mọi tiến độ đọc đã lưu trên tài khoản sẽ bị xóa và không thể khôi phục.",
+      "clearAllConfirmButton": "Xóa tất cả lịch sử",
+      "clearAllSuccess": "Đã xóa toàn bộ lịch sử đọc.",
+      "loadMore": "Tải thêm lịch sử",
+      "loadingMore": "Đang tải thêm…",
+      "progressLabel": "Tiến độ chương",
+      "chapterLabel": "Chương {number}: {title}",
+      "removedNovelTitle": "Truyện không còn khả dụng",
+      "errorFallback": "Không thể cập nhật lịch sử đọc. Vui lòng thử lại sau."
+    },
+    "favorites": {
+      "title": "Truyện yêu thích",
+      "description": "Theo dõi các tác phẩm quan tâm và quản lý thông báo khi có chương mới.",
+      "emptyTitle": "Bạn chưa có truyện yêu thích.",
+      "emptyDesc": "Hãy bấm nút Yêu thích trên trang truyện để theo dõi và nhận thông báo chương mới.",
+      "newChapterBadge": "Có chương mới",
+      "notifyLabel": "Nhận thông báo chương mới",
+      "notifyAria": "Nhận thông báo chương mới cho truyện {title}",
+      "notifyOnToast": "Đã bật thông báo chương mới.",
+      "notifyOffToast": "Đã tắt thông báo chương mới.",
+      "removeAction": "Bỏ yêu thích",
+      "removedToast": "Đã bỏ khỏi danh sách yêu thích.",
+      "removedNovelTitle": "Truyện đã gỡ",
+      "removedNovelDesc": "Tác phẩm này hiện đã bị gỡ hoặc tạm ẩn khỏi hệ thống.",
+      "errorFallback": "Không thể cập nhật danh sách yêu thích. Vui lòng thử lại sau."
+    },
+    "bookmarks": {
+      "title": "Dấu trang của tôi",
+      "description": "Xem lại các đoạn truyện đã đánh dấu và ghi chú cá nhân của bạn.",
+      "emptyTitle": "Bạn chưa lưu dấu trang nào.",
+      "emptyDesc": "Khi đọc chương, bấm biểu tượng dấu trang hoặc phím B để lưu đoạn hay cùng ghi chú.",
+      "openAction": "Mở đúng đoạn",
+      "paragraphLabel": "Đoạn {number}",
+      "editNoteAction": "Sửa ghi chú",
+      "editDialogTitle": "Sửa ghi chú dấu trang",
+      "editDialogDesc": "Cập nhật ghi chú ngắn cho đoạn trích dẫn đã lưu.",
+      "noteLabel": "Ghi chú",
+      "notePlaceholder": "Nhập ghi chú của bạn…",
+      "noteHint": "Tối đa 300 ký tự; để trống nếu muốn xóa ghi chú.",
+      "saveNoteAction": "Lưu ghi chú",
+      "noteSavedToast": "Đã cập nhật ghi chú dấu trang.",
+      "deleteAction": "Xóa dấu trang",
+      "deleteConfirmTitle": "Xóa dấu trang này?",
+      "deleteConfirmDesc": "Dấu trang và ghi chú đi kèm sẽ bị xóa vĩnh viễn.",
+      "deleteConfirmButton": "Xóa dấu trang",
+      "deletedToast": "Đã xóa dấu trang.",
+      "removedNovelTitle": "Truyện không còn khả dụng",
+      "chapterFallbackTitle": "Chương {number}",
+      "countBadge": "{count} dấu trang",
+      "errorFallback": "Không thể cập nhật dấu trang. Vui lòng thử lại sau."
+    }
+  },
+  "settings": {
+    "tabs": {
+      "ariaLabel": "Nhóm cài đặt tài khoản",
+      "reader": "Giao diện đọc",
+      "mature": "Nội dung 18+",
+      "security": "Bảo mật"
+    },
+    "reader": {
+      "title": "Cài đặt giao diện đọc",
+      "description": "Tùy chỉnh mặc định cho trang đọc chương và đồng bộ trên tài khoản của bạn.",
+      "previewHeading": "Xem trước trực tiếp",
+      "previewBadge": "Mẫu hiển thị",
+      "previewTitle": "Chương 1: Ánh đèn cuối ga",
+      "previewOriginal": "The platform lights blinked twice while the night train slowed into view.",
+      "previewTranslated": "Đèn sân ga chớp hai lần khi đoàn tàu đêm chậm rãi tiến vào tầm mắt.",
+      "previewParagraphSecondOriginal": "A quiet breeze carried the scent of rain across the empty stone steps.",
+      "previewParagraphSecondTranslated": "Làn gió khẽ mang theo hơi mưa lướt qua những bậc đá vắng người.",
+      "previewHint": "Các thay đổi được lưu tự động lên tài khoản sau 1 giây.",
+      "savingLabel": "Đang đồng bộ cài đặt…",
+      "savedToast": "Đã lưu cài đặt giao diện đọc.",
+      "errorFallback": "Không thể lưu cài đặt giao diện đọc. Vui lòng thử lại sau."
+    },
+    "mature": {
+      "title": "Nội dung 18+",
+      "description": "Kiểm soát việc hiển thị các truyện được gắn nhãn dành cho độc giả đủ 18 tuổi.",
+      "switchLabel": "Hiển thị truyện 18+",
+      "switchHint": "Khi tắt, truyện 18+ sẽ bị ẩn khỏi trang chủ, tìm kiếm, gợi ý và bảng xếp hạng.",
+      "enabledStatus": "Đang bật: bạn có thể xem danh sách và đọc truyện gắn nhãn 18+.",
+      "disabledStatus": "Đang tắt: nội dung gắn nhãn 18+ đang được ẩn.",
+      "confirmTitle": "Xác nhận đủ 18 tuổi",
+      "confirmDesc": "Truyện gắn nhãn 18+ có thể chứa nội dung người lớn, bạo lực hoặc tâm lý nặng. Bạn xác nhận mình đã đủ 18 tuổi và muốn bật hiển thị?",
+      "confirmButton": "Tôi đã đủ 18 tuổi, bật hiển thị",
+      "enabledToast": "Đã bật hiển thị truyện 18+.",
+      "disabledToast": "Đã tắt hiển thị truyện 18+.",
+      "errorFallback": "Không thể cập nhật cài đặt nội dung 18+. Vui lòng thử lại sau."
+    }
   }
 }

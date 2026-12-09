@@ -31,6 +31,10 @@ import { AuthCard } from "@/features/auth/auth-card"
 import { AuthProblemAlert } from "@/features/auth/auth-problem-alert"
 import { AuthCardSkeleton } from "@/features/auth/auth-skeleton"
 import {
+  clearGuestHistorySyncSessionFlag,
+  syncGuestHistory,
+} from "@/features/library/sync-guest-history"
+import {
   accountEndpoints,
   type MfaChallengeResponse,
   type MfaFactor,
@@ -242,6 +246,8 @@ export function MfaVerifyPanel() {
 
     if (result.ok) {
       notify.success(t("auth.mfa.verifySuccess"))
+      clearGuestHistorySyncSessionFlag()
+      await syncGuestHistory()
       window.location.assign(safeNext)
       return
     }
