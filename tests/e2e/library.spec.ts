@@ -239,7 +239,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
             chapterId: featuredNovel.firstChapter.id,
             paragraphIndex: 1,
             percent: 0.5,
-            clientTs: "2026-12-08T11:00:00Z",
+            clientTs: new Date().toISOString(),
           },
         }
       )
@@ -256,7 +256,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
             chapterId: novelLifecycle.redirectTargetFirstChapter.id,
             paragraphIndex: 0,
             percent: 0.25,
-            clientTs: "2026-12-08T10:00:00Z",
+            clientTs: new Date().toISOString(),
           },
         }
       )
@@ -283,7 +283,12 @@ test.describe("Member library & personal settings (P2-06)", () => {
       await assertAccessible(page)
 
       // Clicking "Đọc tiếp" jumps client-side to paragraph 1 on chapter page.
-      await Promise.all([
+      const [readerProgress] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === `/api/v1/me/progress/${featuredNovel.id}` &&
+            response.request().method() === "POST"
+        ),
         page.waitForURL(
           (url) =>
             url.pathname ===
@@ -292,6 +297,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
         ),
         continueLink.click(),
       ])
+      expect(readerProgress.status()).toBe(204)
 
       await expect(
         page.getByText("Đã cuộn tới đoạn 2 theo tiến độ đã lưu.")
@@ -304,9 +310,8 @@ test.describe("Member library & personal settings (P2-06)", () => {
           name: `Xóa lịch sử đọc của truyện ${featuredNovel.title}`,
         })
         .click()
-      await expect(
-        page.getByText("Đã xóa truyện khỏi lịch sử đọc.")
-      ).toBeVisible()
+      const removedToast = page.getByText("Đã xóa truyện khỏi lịch sử đọc.")
+      await expect(removedToast).toBeVisible()
       await expect(
         page.getByRole("link", { name: featuredNovel.title })
       ).toHaveCount(0)
@@ -314,6 +319,8 @@ test.describe("Member library & personal settings (P2-06)", () => {
       await page.setViewportSize({ width: 375, height: 812 })
       await assertNoHorizontalOverflow(page)
 
+      // Wait for Sonner's stacked-toast fade so axe sees the clear result at its normal opacity.
+      await expect(removedToast).toHaveCount(0, { timeout: 7_500 })
       await page.getByRole("button", { name: "Xóa tất cả" }).click()
       const confirmClear = page.getByRole("alertdialog", {
         name: "Xóa toàn bộ lịch sử đọc?",
@@ -322,15 +329,17 @@ test.describe("Member library & personal settings (P2-06)", () => {
       await confirmClear
         .getByRole("button", { name: "Xóa tất cả lịch sử" })
         .click()
-      await expect(
-        page.getByText("Đã xóa toàn bộ lịch sử đọc.")
-      ).toBeVisible()
+      const clearToast = page.getByText("Đã xóa toàn bộ lịch sử đọc.")
+      await expect(clearToast).toBeVisible()
       await expect(
         page.getByRole("heading", {
           level: 3,
           name: "Bạn chưa có lịch sử đọc nào.",
         })
       ).toBeVisible()
+      await expect(
+        page.locator("[data-sonner-toast]").filter({ has: clearToast })
+      ).toHaveCSS("opacity", "1")
       await assertAccessible(page)
     } finally {
       await page.request.delete("/api/v1/me/history/all", {
@@ -538,7 +547,16 @@ test.describe("Member library & personal settings (P2-06)", () => {
       await assertAccessible(page)
 
       // Reset reader defaults and confirm persisted.
-      await page.getByRole("button", { name: "Khôi phục mặc định" }).click()
+      const [resetResponse] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === "/api/v1/me/settings" &&
+            response.request().method() === "PUT"
+        ),
+        page.getByRole("button", { name: "Khôi phục mặc định" }).click(),
+      ])
+      expect(resetResponse.ok()).toBe(true)
+      expect(await resetResponse.finished()).toBeNull()
       await expect(previewBox).toHaveAttribute("data-reader-theme", "system")
       await expect(
         page.getByText("Đã lưu cài đặt giao diện đọc.")
@@ -556,7 +574,8 @@ test.describe("Member library & personal settings (P2-06)", () => {
         page.locator('a[href="/me/cai-dat/noi-dung"]')
       ).toBeVisible()
 
-      await page.goto("/me/cai-dat/noi-dung")
+      const matureSettingsPath = "/me/cai-dat/noi-dung"
+      await page.goto(matureSettingsPath)
       await expect(
         page.getByRole("heading", { level: 1, name: "Nội dung 18+" })
       ).toBeVisible()
@@ -583,15 +602,34 @@ test.describe("Member library & personal settings (P2-06)", () => {
         name: "Xác nhận đủ 18 tuổi",
       })
       await expect(confirmMatureDialog).toBeVisible()
-      await confirmMatureDialog
-        .getByRole("button", { name: "Tôi đã đủ 18 tuổi, bật hiển thị" })
-        .click()
+      const waitForMatureRefresh = () =>
+        page.waitForResponse((response) => {
+          const url = new URL(response.url())
+          return (
+            url.pathname === matureSettingsPath &&
+            url.searchParams.has("_rsc") &&
+            !response.request().headers()["next-router-prefetch"]
+          )
+        })
+      const [enableRefresh] = await Promise.all([
+        waitForMatureRefresh(),
+        confirmMatureDialog
+          .getByRole("button", { name: "Tôi đã đủ 18 tuổi, bật hiển thị" })
+          .click(),
+      ])
 
       await expect.poll(() => sawAgeHeader).toBe(true)
       await expect(
         page.getByText("Đã bật hiển thị truyện 18+.")
       ).toBeVisible()
       await expect(matureSwitch).toBeChecked()
+
+      // The success toast can render before router.refresh() finishes reading its RSC payload.
+      expect(enableRefresh.ok()).toBe(true)
+      expect(await enableRefresh.finished()).toBeNull()
+      await page.waitForURL((url) => url.pathname === matureSettingsPath, {
+        waitUntil: "load",
+      })
 
       // Verify 18+ novel is now accessible when enabled.
       await page.goto(`/truyen/${novelLifecycle.matureSlug}`)
@@ -600,18 +638,26 @@ test.describe("Member library & personal settings (P2-06)", () => {
       ).toBeVisible()
 
       // Turn 18+ back OFF and verify 375px layout & accessibility.
-      await page.goto("/me/cai-dat/noi-dung")
+      await page.goto(matureSettingsPath)
       await page.setViewportSize({ width: 375, height: 812 })
       await assertNoHorizontalOverflow(page)
       await assertAccessible(page)
 
-      await page.getByRole("switch", { name: "Hiển thị truyện 18+" }).click()
+      const [disableRefresh] = await Promise.all([
+        waitForMatureRefresh(),
+        matureSwitch.click(),
+      ])
       await expect(
         page.getByText("Đã tắt hiển thị truyện 18+.")
       ).toBeVisible()
       await expect(
         page.getByRole("switch", { name: "Hiển thị truyện 18+" })
       ).not.toBeChecked()
+      expect(disableRefresh.ok()).toBe(true)
+      expect(await disableRefresh.finished()).toBeNull()
+      await page.waitForURL((url) => url.pathname === matureSettingsPath, {
+        waitUntil: "load",
+      })
 
       // Verify keyboard navigation between Settings tabs and Esc closing confirm dialog.
       await page.getByRole("switch", { name: "Hiển thị truyện 18+" }).click()

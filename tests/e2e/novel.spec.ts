@@ -82,7 +82,7 @@ test.describe("Novel detail UI (P2-04)", () => {
     ).toBeFocused()
 
     await assertNoHorizontalOverflow(page)
-    await assertAccessible(page)
+    await assertAccessible(page, undefined, { settleLayout: true })
 
     // Guest reading history updates CTA to "Đọc tiếp".
     await page.evaluate(

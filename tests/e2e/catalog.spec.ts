@@ -95,7 +95,7 @@ test.describe("Catalog UI (P2-03)", () => {
 
     await page.setViewportSize({ width: 375, height: 812 })
     await assertNoHorizontalOverflow(page)
-    await assertAccessible(page)
+    await assertAccessible(page, undefined, { settleLayout: true })
 
     await page.setViewportSize({ width: 1280, height: 720 })
     await header.getByRole("link", { name: "Bảng xếp hạng" }).click()
