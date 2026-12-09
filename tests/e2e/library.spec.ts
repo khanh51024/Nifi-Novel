@@ -1,85 +1,46 @@
-import AxeBuilder from "@axe-core/playwright"
-import { expect, type Page, type TestInfo, test } from "@playwright/test"
+import { expect, type Page, request, type TestInfo, test } from "@playwright/test"
 
 import { DEFAULT_READER_SETTINGS } from "../../src/lib/contracts/library"
 import { GUEST_HISTORY_KEY } from "../../src/lib/history/guest-history"
 import { historySyncInputSchema } from "../../src/lib/schemas/library"
 import { CATALOG_E2E_DATA } from "./fixtures/catalog-data"
+import { resolveBaseOrigin } from "./helpers/reading-flow"
+import {
+  assertAccessible,
+  assertNoHorizontalOverflow,
+  trackRuntimeErrors,
+} from "./helpers/runtime"
 
 const SEED_PASSWORD = "NifiSeed-local-2026!"
 
-function pickMemberEmail(testInfo: TestInfo): string {
-  // Split seeded accounts across Playwright projects so chromium & mobile don't race on DB state.
-  return testInfo.project.name === "mobile"
-    ? "seed-moderator@example.test"
-    : "seed-reader@example.test"
+// Each project mutates the history, bookmarks, favorites and settings of its own seeded account.
+const MEMBER_EMAILS: Record<string, string> = {
+  chromium: "seed-reader@example.test",
+  firefox: "seed-author@example.test",
+  webkit: "seed-admin@example.test",
+  mobile: "seed-moderator@example.test",
 }
 
-async function signInMember(page: Page, email: string) {
+function pickMemberEmail(testInfo: TestInfo): string {
+  const email = MEMBER_EMAILS[testInfo.project.name]
+  if (!email) {
+    throw new Error(`No library account for Playwright project: ${testInfo.project.name}`)
+  }
+  return email
+}
+
+async function signInMember(page: Page, email: string, origin: string) {
   const response = await page.request.post("/api/v1/auth/sign-in", {
-    headers: { Origin: "http://localhost:3000" },
+    headers: { Origin: origin },
     data: { email, password: SEED_PASSWORD },
   })
   return response.ok()
 }
 
-async function signOutMember(page: Page) {
+async function signOutMember(page: Page, origin: string) {
   await page.request.post("/api/v1/auth/sign-out", {
-    headers: { Origin: "http://localhost:3000" },
+    headers: { Origin: origin },
   })
-}
-
-async function trackRuntimeErrors(
-  page: Page,
-  options?: { allowStatuses?: number[] }
-) {
-  const consoleErrors: string[] = []
-  const pageErrors: string[] = []
-
-  page.on("console", (message) => {
-    const text = message.text()
-    if (
-      text.includes("Content-Security-Policy") ||
-      text.includes("Content Security Policy")
-    ) {
-      return
-    }
-    if (
-      options?.allowStatuses?.some((status) =>
-        text.includes(`status of ${status}`)
-      )
-    ) {
-      return
-    }
-    if (message.type() === "error") {
-      consoleErrors.push(text)
-    }
-  })
-
-  page.on("pageerror", (error) => {
-    pageErrors.push(error.message)
-  })
-
-  return {
-    assertClean: () => {
-      expect(pageErrors, "Page runtime errors").toEqual([])
-      expect(consoleErrors, "Console errors").toEqual([])
-    },
-  }
-}
-
-async function assertNoHorizontalOverflow(page: Page) {
-  const hasOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth
-  )
-  expect(hasOverflow).toBe(false)
-}
-
-async function assertAccessible(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze()
-  expect(results.violations).toEqual([])
 }
 
 test.describe("Member library & personal settings (P2-06)", () => {
@@ -88,6 +49,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
   test("redirects unauthenticated visitors on /me/* and returns 404 on unknown settings tab", async ({
     page,
   }) => {
+    // The unknown settings tab intentionally returns HTTP 404.
     const runtime = await trackRuntimeErrors(page, { allowStatuses: [404] })
 
     for (const targetPath of [
@@ -120,12 +82,14 @@ test.describe("Member library & personal settings (P2-06)", () => {
     page,
   }, testInfo) => {
     const email = pickMemberEmail(testInfo)
-    const signedIn = await signInMember(page, email)
+    const { origin } = resolveBaseOrigin(testInfo.project.use.baseURL)
+    const signedIn = await signInMember(page, email, origin)
     test.skip(
       !signedIn,
       "Local Supabase auth is not running/seeded for authenticated E2E test"
     )
 
+    // The first history sync is mocked to return HTTP 500.
     const runtime = await trackRuntimeErrors(page, { allowStatuses: [500] })
     const { featuredNovel, lanternNovel } = CATALOG_E2E_DATA
 
@@ -240,7 +204,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
         .toBeNull()
     } finally {
       await page.unroute("**/api/v1/me/history/sync")
-      await signOutMember(page)
+      await signOutMember(page, origin)
     }
 
     runtime.assertClean()
@@ -250,7 +214,8 @@ test.describe("Member library & personal settings (P2-06)", () => {
     page,
   }, testInfo) => {
     const email = pickMemberEmail(testInfo)
-    const signedIn = await signInMember(page, email)
+    const { origin } = resolveBaseOrigin(testInfo.project.use.baseURL)
+    const signedIn = await signInMember(page, email, origin)
     test.skip(
       !signedIn,
       "Local Supabase auth is not running/seeded for authenticated E2E test"
@@ -267,14 +232,14 @@ test.describe("Member library & personal settings (P2-06)", () => {
         `/api/v1/me/progress/${featuredNovel.id}`,
         {
           headers: {
-            Origin: "http://localhost:3000",
+            Origin: origin,
             "Content-Type": "application/json",
           },
           data: {
             chapterId: featuredNovel.firstChapter.id,
             paragraphIndex: 1,
             percent: 0.5,
-            clientTs: "2026-12-08T11:00:00Z",
+            clientTs: new Date().toISOString(),
           },
         }
       )
@@ -284,14 +249,14 @@ test.describe("Member library & personal settings (P2-06)", () => {
         `/api/v1/me/progress/${novelLifecycle.redirectTargetId}`,
         {
           headers: {
-            Origin: "http://localhost:3000",
+            Origin: origin,
             "Content-Type": "application/json",
           },
           data: {
             chapterId: novelLifecycle.redirectTargetFirstChapter.id,
             paragraphIndex: 0,
             percent: 0.25,
-            clientTs: "2026-12-08T10:00:00Z",
+            clientTs: new Date().toISOString(),
           },
         }
       )
@@ -318,7 +283,12 @@ test.describe("Member library & personal settings (P2-06)", () => {
       await assertAccessible(page)
 
       // Clicking "Đọc tiếp" jumps client-side to paragraph 1 on chapter page.
-      await Promise.all([
+      const [readerProgress] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === `/api/v1/me/progress/${featuredNovel.id}` &&
+            response.request().method() === "POST"
+        ),
         page.waitForURL(
           (url) =>
             url.pathname ===
@@ -327,6 +297,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
         ),
         continueLink.click(),
       ])
+      expect(readerProgress.status()).toBe(204)
 
       await expect(
         page.getByText("Đã cuộn tới đoạn 2 theo tiến độ đã lưu.")
@@ -339,9 +310,8 @@ test.describe("Member library & personal settings (P2-06)", () => {
           name: `Xóa lịch sử đọc của truyện ${featuredNovel.title}`,
         })
         .click()
-      await expect(
-        page.getByText("Đã xóa truyện khỏi lịch sử đọc.")
-      ).toBeVisible()
+      const removedToast = page.getByText("Đã xóa truyện khỏi lịch sử đọc.")
+      await expect(removedToast).toBeVisible()
       await expect(
         page.getByRole("link", { name: featuredNovel.title })
       ).toHaveCount(0)
@@ -349,6 +319,8 @@ test.describe("Member library & personal settings (P2-06)", () => {
       await page.setViewportSize({ width: 375, height: 812 })
       await assertNoHorizontalOverflow(page)
 
+      // Wait for Sonner's stacked-toast fade so axe sees the clear result at its normal opacity.
+      await expect(removedToast).toHaveCount(0, { timeout: 7_500 })
       await page.getByRole("button", { name: "Xóa tất cả" }).click()
       const confirmClear = page.getByRole("alertdialog", {
         name: "Xóa toàn bộ lịch sử đọc?",
@@ -357,21 +329,23 @@ test.describe("Member library & personal settings (P2-06)", () => {
       await confirmClear
         .getByRole("button", { name: "Xóa tất cả lịch sử" })
         .click()
-      await expect(
-        page.getByText("Đã xóa toàn bộ lịch sử đọc.")
-      ).toBeVisible()
+      const clearToast = page.getByText("Đã xóa toàn bộ lịch sử đọc.")
+      await expect(clearToast).toBeVisible()
       await expect(
         page.getByRole("heading", {
           level: 3,
           name: "Bạn chưa có lịch sử đọc nào.",
         })
       ).toBeVisible()
+      await expect(
+        page.locator("[data-sonner-toast]").filter({ has: clearToast })
+      ).toHaveCSS("opacity", "1")
       await assertAccessible(page)
     } finally {
       await page.request.delete("/api/v1/me/history/all", {
-        headers: { Origin: "http://localhost:3000" },
+        headers: { Origin: origin },
       })
-      await signOutMember(page)
+      await signOutMember(page, origin)
     }
 
     runtime.assertClean()
@@ -381,7 +355,8 @@ test.describe("Member library & personal settings (P2-06)", () => {
     page,
   }, testInfo) => {
     const email = pickMemberEmail(testInfo)
-    const signedIn = await signInMember(page, email)
+    const { origin } = resolveBaseOrigin(testInfo.project.use.baseURL)
+    const signedIn = await signInMember(page, email, origin)
     test.skip(
       !signedIn,
       "Local Supabase auth is not running/seeded for authenticated E2E test"
@@ -399,7 +374,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
         `/api/v1/me/favorites/${lanternNovel.id}`,
         {
           headers: {
-            Origin: "http://localhost:3000",
+            Origin: origin,
             "Content-Type": "application/json",
           },
           data: { notifyNewChapter: false },
@@ -438,7 +413,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
       // 2. Seed bookmark + test ?p= link, edit note, delete on /me/dau-trang.
       const bmRes = await page.request.post("/api/v1/me/bookmarks", {
         headers: {
-          Origin: "http://localhost:3000",
+          Origin: origin,
           "Content-Type": "application/json",
         },
         data: {
@@ -508,13 +483,13 @@ test.describe("Member library & personal settings (P2-06)", () => {
     } finally {
       if (createdBookmarkId) {
         await page.request.delete(`/api/v1/me/bookmarks/${createdBookmarkId}`, {
-          headers: { Origin: "http://localhost:3000" },
+          headers: { Origin: origin },
         })
       }
       await page.request.delete(`/api/v1/me/favorites/${lanternNovel.id}`, {
-        headers: { Origin: "http://localhost:3000" },
+        headers: { Origin: origin },
       })
-      await signOutMember(page)
+      await signOutMember(page, origin)
     }
 
     runtime.assertClean()
@@ -522,16 +497,21 @@ test.describe("Member library & personal settings (P2-06)", () => {
 
   test("manages /me/cai-dat/giao-dien-doc preview and /me/cai-dat/noi-dung 18+ gate", async ({
     page,
+    context,
   }, testInfo) => {
+    test.setTimeout(60_000)
     const email = pickMemberEmail(testInfo)
-    const signedIn = await signInMember(page, email)
+    const { baseURL, origin } = resolveBaseOrigin(testInfo.project.use.baseURL)
+    const signedIn = await signInMember(page, email, origin)
     test.skip(
       !signedIn,
       "Local Supabase auth is not running/seeded for authenticated E2E test"
     )
 
+    const memberSession = await context.storageState()
     const runtime = await trackRuntimeErrors(page)
     const { novelLifecycle } = CATALOG_E2E_DATA
+    let flowPassed = false
 
     try {
       await page.setViewportSize({ width: 1280, height: 720 })
@@ -552,8 +532,35 @@ test.describe("Member library & personal settings (P2-06)", () => {
       const previewBox = page.locator('[data-reader-root="true"]')
       await expect(previewBox.getByText("Chương 1: Ánh đèn cuối ga")).toBeVisible()
 
-      await page.getByRole("radio", { name: "Giấy cũ" }).click()
-      await page.getByText("Song ngữ").click()
+      const savedToast = page.getByText("Đã lưu cài đặt giao diện đọc.", {
+        exact: true,
+      })
+      const waitForReaderSave = (
+        theme: typeof DEFAULT_READER_SETTINGS.theme,
+        displayLanguage: typeof DEFAULT_READER_SETTINGS.displayLanguage
+      ) =>
+        page.waitForResponse((response) => {
+          const saveRequest = response.request()
+          if (
+            new URL(response.url()).pathname !== "/api/v1/me/settings" ||
+            saveRequest.method() !== "PUT"
+          ) {
+            return false
+          }
+          const { reader } = saveRequest.postDataJSON() as {
+            reader?: typeof DEFAULT_READER_SETTINGS
+          }
+          return reader?.theme === theme && reader.displayLanguage === displayLanguage
+        }, { timeout: 10_000 })
+
+      const [saveResponse] = await Promise.all([
+        waitForReaderSave("sepia", "bilingual"),
+        (async () => {
+          await page.getByRole("radio", { name: "Giấy cũ" }).click()
+          await page.getByText("Song ngữ").click()
+        })(),
+      ])
+      expect(saveResponse.ok()).toBe(true)
       await expect(previewBox).toHaveAttribute("data-reader-theme", "sepia")
       await expect(previewBox).toHaveAttribute("data-display-lang", "bilingual")
       await expect(
@@ -563,19 +570,23 @@ test.describe("Member library & personal settings (P2-06)", () => {
         previewBox.getByText(/Đèn sân ga chớp hai lần/)
       ).toBeVisible()
 
-      await expect(
-        page.getByText("Đã lưu cài đặt giao diện đọc.")
-      ).toBeVisible({ timeout: 5000 })
+      await expect(savedToast.first()).toBeVisible()
 
       await assertNoHorizontalOverflow(page)
       await assertAccessible(page)
 
-      // Reset reader defaults and confirm persisted.
-      await page.getByRole("button", { name: "Khôi phục mặc định" }).click()
+      // The automatic save and reset each show the same success toast.
+      await expect(savedToast).toHaveCount(0, { timeout: 10_000 })
+      const [resetResponse] = await Promise.all([
+        waitForReaderSave(
+          DEFAULT_READER_SETTINGS.theme,
+          DEFAULT_READER_SETTINGS.displayLanguage
+        ),
+        page.getByRole("button", { name: "Khôi phục mặc định" }).click(),
+      ])
+      expect(resetResponse.ok()).toBe(true)
       await expect(previewBox).toHaveAttribute("data-reader-theme", "system")
-      await expect(
-        page.getByText("Đã lưu cài đặt giao diện đọc.")
-      ).toBeVisible({ timeout: 5000 })
+      await expect(savedToast.first()).toBeVisible()
 
       // 2. Content 18+ tab: verify gated before enabling, X-Age-Confirmed header on enable, unlocked after.
       await page.goto(`/truyen/${novelLifecycle.matureSlug}`)
@@ -589,7 +600,8 @@ test.describe("Member library & personal settings (P2-06)", () => {
         page.locator('a[href="/me/cai-dat/noi-dung"]')
       ).toBeVisible()
 
-      await page.goto("/me/cai-dat/noi-dung")
+      const matureSettingsPath = "/me/cai-dat/noi-dung"
+      await page.goto(matureSettingsPath)
       await expect(
         page.getByRole("heading", { level: 1, name: "Nội dung 18+" })
       ).toBeVisible()
@@ -616,15 +628,34 @@ test.describe("Member library & personal settings (P2-06)", () => {
         name: "Xác nhận đủ 18 tuổi",
       })
       await expect(confirmMatureDialog).toBeVisible()
-      await confirmMatureDialog
-        .getByRole("button", { name: "Tôi đã đủ 18 tuổi, bật hiển thị" })
-        .click()
+      const waitForMatureRefresh = () =>
+        page.waitForResponse((response) => {
+          const url = new URL(response.url())
+          return (
+            url.pathname === matureSettingsPath &&
+            url.searchParams.has("_rsc") &&
+            !response.request().headers()["next-router-prefetch"]
+          )
+        })
+      const [enableRefresh] = await Promise.all([
+        waitForMatureRefresh(),
+        confirmMatureDialog
+          .getByRole("button", { name: "Tôi đã đủ 18 tuổi, bật hiển thị" })
+          .click(),
+      ])
 
       await expect.poll(() => sawAgeHeader).toBe(true)
       await expect(
         page.getByText("Đã bật hiển thị truyện 18+.")
       ).toBeVisible()
       await expect(matureSwitch).toBeChecked()
+
+      // The success toast can render before router.refresh() finishes reading its RSC payload.
+      expect(enableRefresh.ok()).toBe(true)
+      expect(await enableRefresh.finished()).toBeNull()
+      await page.waitForURL((url) => url.pathname === matureSettingsPath, {
+        waitUntil: "load",
+      })
 
       // Verify 18+ novel is now accessible when enabled.
       await page.goto(`/truyen/${novelLifecycle.matureSlug}`)
@@ -633,18 +664,26 @@ test.describe("Member library & personal settings (P2-06)", () => {
       ).toBeVisible()
 
       // Turn 18+ back OFF and verify 375px layout & accessibility.
-      await page.goto("/me/cai-dat/noi-dung")
+      await page.goto(matureSettingsPath)
       await page.setViewportSize({ width: 375, height: 812 })
       await assertNoHorizontalOverflow(page)
       await assertAccessible(page)
 
-      await page.getByRole("switch", { name: "Hiển thị truyện 18+" }).click()
+      const [disableRefresh] = await Promise.all([
+        waitForMatureRefresh(),
+        matureSwitch.click(),
+      ])
       await expect(
         page.getByText("Đã tắt hiển thị truyện 18+.")
       ).toBeVisible()
       await expect(
         page.getByRole("switch", { name: "Hiển thị truyện 18+" })
       ).not.toBeChecked()
+      expect(disableRefresh.ok()).toBe(true)
+      expect(await disableRefresh.finished()).toBeNull()
+      await page.waitForURL((url) => url.pathname === matureSettingsPath, {
+        waitUntil: "load",
+      })
 
       // Verify keyboard navigation between Settings tabs and Esc closing confirm dialog.
       await page.getByRole("switch", { name: "Hiển thị truyện 18+" }).click()
@@ -658,18 +697,31 @@ test.describe("Member library & personal settings (P2-06)", () => {
       await expect(
         page.getByRole("alertdialog", { name: "Xác nhận đủ 18 tuổi" })
       ).toBeHidden()
+      runtime.assertClean()
+      flowPassed = true
     } finally {
-      await page.unroute("**/api/v1/me/settings")
-      await page.request.put("/api/v1/me/settings", {
-        headers: {
-          Origin: "http://localhost:3000",
-          "Content-Type": "application/json",
-        },
-        data: { showMature: false, reader: DEFAULT_READER_SETTINGS },
-      })
-      await signOutMember(page)
+      try {
+        const cleanup = await request.newContext({
+          baseURL,
+          storageState: memberSession,
+          timeout: 5_000,
+          extraHTTPHeaders: { Origin: origin },
+        })
+        try {
+          const reset = await cleanup.put("/api/v1/me/settings", {
+            data: { showMature: false, reader: DEFAULT_READER_SETTINGS },
+          })
+          const signOut = await cleanup.post("/api/v1/auth/sign-out")
+          expect(reset.ok(), "Restore account settings").toBe(true)
+          expect(signOut.ok(), "Sign out test account").toBe(true)
+        } finally {
+          await cleanup.dispose()
+        }
+      } catch {
+        const description = "Could not restore account settings or sign out during cleanup"
+        testInfo.annotations.push({ type: "cleanup", description })
+        if (flowPassed) throw new Error(description)
+      }
     }
-
-    runtime.assertClean()
   })
 })

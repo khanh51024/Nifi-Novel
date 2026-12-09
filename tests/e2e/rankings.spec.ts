@@ -1,53 +1,16 @@
-import AxeBuilder from "@axe-core/playwright"
-import { expect, type Page, test } from "@playwright/test"
+import { expect, test } from "@playwright/test"
 
 import { CATALOG_E2E_DATA } from "./fixtures/catalog-data"
+import { resolveBaseOrigin } from "./helpers/reading-flow"
+import {
+  assertAccessible,
+  assertNoHorizontalOverflow,
+  trackRuntimeErrors,
+} from "./helpers/runtime"
 
 const SEED_READER_EMAIL = "seed-reader@example.test"
 const SEED_PASSWORD = "NifiSeed-local-2026!"
-
-async function trackRuntimeErrors(page: Page) {
-  const consoleErrors: string[] = []
-  const pageErrors: string[] = []
-
-  page.on("console", (message) => {
-    const text = message.text()
-    if (
-      text.includes("Content-Security-Policy") ||
-      text.includes("Content Security Policy")
-    ) {
-      return
-    }
-    if (message.type() === "error") {
-      consoleErrors.push(text)
-    }
-  })
-
-  page.on("pageerror", (error) => {
-    pageErrors.push(error.message)
-  })
-
-  return {
-    assertClean: () => {
-      expect(pageErrors, "Page runtime errors").toEqual([])
-      expect(consoleErrors, "Console errors").toEqual([])
-    },
-  }
-}
-
-async function assertNoHorizontalOverflow(page: Page) {
-  const hasOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth
-  )
-  expect(hasOverflow).toBe(false)
-}
-
-async function assertAccessible(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze()
-  expect(results.violations).toEqual([])
-}
+const RANKINGS_TITLE = "Bảng xếp hạng | Nifi Novel"
 
 test.describe("Rankings page & session header (P2-09)", () => {
   test("renders /xep-hang, switches ranking types across desktop and mobile, handles invalid type and empty featured state", async ({
@@ -80,11 +43,11 @@ test.describe("Rankings page & session header (P2-09)", () => {
     ).toBeVisible()
 
     await assertNoHorizontalOverflow(page)
-    await assertAccessible(page)
+    await assertAccessible(page, RANKINGS_TITLE)
 
     // Switch through ranking tabs and confirm URL + content updates.
     await typeNav.getByRole("link", { name: "Xem nhiều 7 ngày" }).click()
-    await page.waitForURL(
+    await expect(page).toHaveURL(
       (url) =>
         url.pathname === "/xep-hang" &&
         url.searchParams.get("type") === "views7d"
@@ -99,23 +62,29 @@ test.describe("Rankings page & session header (P2-09)", () => {
     await expect(rankedList.locator("li").first()).toContainText("Hạng 1")
 
     await typeNav.getByRole("link", { name: "Yêu thích nhiều" }).click()
-    await page.waitForURL(
+    await expect(page).toHaveURL(
       (url) =>
         url.pathname === "/xep-hang" &&
         url.searchParams.get("type") === "favorites"
     )
+    await expect(
+      typeNav.getByRole("link", { name: "Yêu thích nhiều" })
+    ).toHaveAttribute("aria-current", "page")
     await expect(rankedList.locator("li").first()).toContainText("Hạng 1")
 
     await typeNav.getByRole("link", { name: "Đánh giá cao" }).click()
-    await page.waitForURL(
+    await expect(page).toHaveURL(
       (url) =>
         url.pathname === "/xep-hang" && url.searchParams.get("type") === "rating"
     )
+    await expect(
+      typeNav.getByRole("link", { name: "Đánh giá cao" })
+    ).toHaveAttribute("aria-current", "page")
     await expect(rankedList.locator("li").first()).toContainText("Hạng 1")
 
     // Featured has no pinned novels in seed -> EmptyState with action back to trending.
     await typeNav.getByRole("link", { name: "Truyện nổi bật" }).click()
-    await page.waitForURL(
+    await expect(page).toHaveURL(
       (url) =>
         url.pathname === "/xep-hang" &&
         url.searchParams.get("type") === "featured"
@@ -126,10 +95,10 @@ test.describe("Rankings page & session header (P2-09)", () => {
         name: "Chưa có truyện trong bảng xếp hạng này",
       })
     ).toBeVisible()
-    await assertAccessible(page)
+    await assertAccessible(page, RANKINGS_TITLE)
 
     await page.getByRole("link", { name: "Xem bảng Thịnh hành" }).click()
-    await page.waitForURL(
+    await expect(page).toHaveURL(
       (url) => url.pathname === "/xep-hang" && url.search === ""
     )
     await expect(trendingLink).toHaveAttribute("aria-current", "page")
@@ -146,20 +115,21 @@ test.describe("Rankings page & session header (P2-09)", () => {
     // Mobile 375px: Select switches ranking type and updates URL + list cleanly.
     await page.setViewportSize({ width: 375, height: 812 })
     await assertNoHorizontalOverflow(page)
-    await assertAccessible(page)
+    await assertAccessible(page, RANKINGS_TITLE)
 
     const mobileSelect = page.locator("#rankings-type-select")
     await expect(mobileSelect).toBeVisible()
     await mobileSelect.click()
     await page.getByRole("option", { name: "Yêu thích nhiều" }).click()
-    await page.waitForURL(
+    await expect(page).toHaveURL(
       (url) =>
         url.pathname === "/xep-hang" &&
         url.searchParams.get("type") === "favorites"
     )
+    await expect(mobileSelect).toHaveText("Yêu thích nhiều")
     await expect(rankedList.locator("li").first()).toContainText("Hạng 1")
     await assertNoHorizontalOverflow(page)
-    await assertAccessible(page)
+    await assertAccessible(page, RANKINGS_TITLE)
 
     runtime.assertClean()
   })
@@ -167,7 +137,7 @@ test.describe("Rankings page & session header (P2-09)", () => {
   test("header shows guest sign-in, authenticated member menu for seed-reader, and signs out back to guest", async ({
     page,
   }, testInfo) => {
-    const origin = new URL(testInfo.project.use.baseURL ?? "http://localhost:3000").origin
+    const { origin } = resolveBaseOrigin(testInfo.project.use.baseURL)
     const runtime = await trackRuntimeErrors(page)
 
     await page.setViewportSize({ width: 1280, height: 720 })
@@ -196,7 +166,7 @@ test.describe("Rankings page & session header (P2-09)", () => {
       name: "Menu tài khoản",
     })
     await expect(accountTrigger).toBeVisible()
-    await assertAccessible(page)
+    await assertAccessible(page, RANKINGS_TITLE)
 
     // Check mobile drawer when signed in (375px).
     await page.setViewportSize({ width: 375, height: 812 })
@@ -210,7 +180,7 @@ test.describe("Rankings page & session header (P2-09)", () => {
     ).toBeVisible()
     await expect(memberDrawer).toHaveCSS("opacity", "1")
     await assertNoHorizontalOverflow(page)
-    await assertAccessible(page)
+    await assertAccessible(page, RANKINGS_TITLE)
     await page.keyboard.press("Escape")
     await expect(memberDrawer).toBeHidden()
 

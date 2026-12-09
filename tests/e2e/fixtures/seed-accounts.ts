@@ -9,3 +9,8 @@ export const READING_FLOW_ACCOUNTS = {
 } as const
 
 export type ReadingFlowProjectName = keyof typeof READING_FLOW_ACCOUNTS
+
+// Registered by reader.spec.ts against the local Auth service.
+export function readerProgressEmail(projectName: string) {
+  return `e2e-reader-progress-${projectName}@example.test`
+}

@@ -29,7 +29,10 @@ export function resolveBaseOrigin(baseURL: string | undefined): {
   baseURL: string
   origin: string
 } {
-  const url = new URL(baseURL ?? "http://localhost:3000")
+  if (!baseURL) {
+    throw new Error("Playwright project must configure use.baseURL")
+  }
+  const url = new URL(baseURL)
   return {
     baseURL: url.toString().replace(/\/$/, ""),
     origin: url.origin,

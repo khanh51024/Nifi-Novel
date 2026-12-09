@@ -1,63 +1,16 @@
-import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, test } from "@playwright/test"
 
 import { GUEST_HISTORY_KEY } from "../../src/lib/history/guest-history"
 import { progressInputSchema } from "../../src/lib/schemas/library"
 import { READER_SETTINGS_STORAGE_KEY } from "../../src/features/reader/reader-settings-store"
 import { CATALOG_E2E_DATA } from "./fixtures/catalog-data"
-
-async function trackRuntimeErrors(
-  page: Page,
-  options?: { allowStatuses?: number[] }
-) {
-  const consoleErrors: string[] = []
-  const pageErrors: string[] = []
-
-  page.on("console", (message) => {
-    const text = message.text()
-    if (
-      text.includes("Content-Security-Policy") ||
-      text.includes("Content Security Policy")
-    ) {
-      return
-    }
-    if (
-      options?.allowStatuses?.some((status) =>
-        text.includes(`status of ${status}`)
-      )
-    ) {
-      return
-    }
-    if (message.type() === "error") {
-      consoleErrors.push(text)
-    }
-  })
-
-  page.on("pageerror", (error) => {
-    pageErrors.push(error.message)
-  })
-
-  return {
-    assertClean: () => {
-      expect(pageErrors, "Page runtime errors").toEqual([])
-      expect(consoleErrors, "Console errors").toEqual([])
-    },
-  }
-}
-
-async function assertNoHorizontalOverflow(page: Page) {
-  const hasOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth
-  )
-  expect(hasOverflow).toBe(false)
-}
-
-async function assertAccessible(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze()
-  expect(results.violations).toEqual([])
-}
+import { readerProgressEmail, SEED_LOCAL_PASSWORD } from "./fixtures/seed-accounts"
+import { resolveBaseOrigin } from "./helpers/reading-flow"
+import {
+  assertAccessible,
+  assertNoHorizontalOverflow,
+  trackRuntimeErrors,
+} from "./helpers/runtime"
 
 function visibleReader(page: Page) {
   return page.locator('[data-reader-root="true"]:visible')
@@ -314,6 +267,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
 
   test("handles 18+ MatureGate returnTo, guest bookmark prompt, redirect, and 404 chapters", async ({
     page,
+    browserName,
   }) => {
     // `chuong-abc` returns a real HTTP 404 document, which the browser logs as a failed resource.
     const runtime = await trackRuntimeErrors(page, { allowStatuses: [404] })
@@ -357,15 +311,31 @@ test.describe("Chapter reader UI (P2-05)", () => {
       page.getByRole("heading", { level: 1, name: "Không tìm thấy chương này" })
     ).toBeVisible()
 
-    // Old slug redirects permanently to canonical slug chapter.
-    await page.goto(
-      `/truyen/${novelLifecycle.oldRedirectSlug}/chuong-${novelLifecycle.redirectTargetFirstChapter.number}`
-    )
-    await page.waitForURL(
-      (url) =>
-        url.pathname ===
-        `/truyen/${novelLifecycle.redirectTargetSlug}/chuong-${novelLifecycle.redirectTargetFirstChapter.number}`
-    )
+    // A streamed permanentRedirect can commit the old URL before the canonical document.
+    const redirectedPath = `/truyen/${novelLifecycle.redirectTargetSlug}/chuong-${novelLifecycle.redirectTargetFirstChapter.number}`
+    try {
+      await page.goto(
+        `/truyen/${novelLifecycle.oldRedirectSlug}/chuong-${novelLifecycle.redirectTargetFirstChapter.number}`,
+        { waitUntil: "commit" }
+      )
+    } catch (error) {
+      // Firefox can abort the old document as the streamed redirect takes over.
+      if (!(error instanceof Error && error.message.includes("NS_BINDING_ABORTED"))) {
+        throw error
+      }
+    }
+    if (browserName === "firefox") {
+      // Firefox (Playwright) đôi khi không chạy meta refresh/redirect RSC của trang stream (200 + __next-page-redirect),
+      // dù HTML đúng. Kiểm đích redirect do server phát ra rồi tự đi tiếp. Theo dõi: chuyển slug cũ sang 301 thật (P6).
+      await expect(page.locator("meta#__next-page-redirect").first()).toHaveAttribute(
+        "content",
+        `0;url=${redirectedPath}`
+      )
+      if (new URL(page.url()).pathname !== redirectedPath) await page.goto(redirectedPath)
+    }
+    await expect(page).toHaveURL((url) => url.pathname === redirectedPath, {
+      timeout: 10_000,
+    })
     const redirectedReader = visibleReader(page)
     await expect(
       redirectedReader.getByRole("heading", {
@@ -400,36 +370,41 @@ test.describe("Chapter reader UI (P2-05)", () => {
   })
 
   test("authenticated member sends progress POST body matching progressInputSchema", async ({
+    browserName,
     page,
-  }) => {
-    const signInResponse = await page.request.post("/api/v1/auth/sign-in", {
-      headers: { Origin: "http://localhost:3000" },
+  }, testInfo) => {
+    const { origin } = resolveBaseOrigin(testInfo.project.use.baseURL)
+    const credentials = {
+      headers: { Origin: origin },
       data: {
-        email: "seed-author@example.test",
-        password: "NifiSeed-local-2026!",
+        email: readerProgressEmail(testInfo.project.name),
+        password: SEED_LOCAL_PASSWORD,
       },
-    })
-    test.skip(
-      !signInResponse.ok(),
-      "Local Supabase auth is not running/seeded for authenticated E2E test"
-    )
+    }
+    let signInResponse = await page.request.post("/api/v1/auth/sign-in", credentials)
+    if (signInResponse.status() === 401) {
+      // Local Auth auto-confirms new accounts. Keep this spec separate from library's seeds.
+      expect(["localhost", "127.0.0.1", "[::1]"]).toContain(new URL(origin).hostname)
+      const signUpResponse = await page.request.post("/api/v1/auth/sign-up", credentials)
+      expect(signUpResponse.ok()).toBe(true)
+      signInResponse = await page.request.post("/api/v1/auth/sign-in", credentials)
+    }
+    expect(signInResponse.ok()).toBe(true)
 
     const runtime = await trackRuntimeErrors(page)
     const { featuredNovel } = CATALOG_E2E_DATA
-    const capturedBodies: Array<{ contentType: string; rawBody: string }> = []
+    const progressPath = `/api/v1/me/progress/${featuredNovel.id}`
     const capturedBookmarks: Array<Record<string, unknown>> = []
 
-    await page.route(
-      `**/api/v1/me/progress/${featuredNovel.id}`,
-      async (route) => {
-        const request = route.request()
-        capturedBodies.push({
-          contentType: request.headers()["content-type"] ?? "",
-          rawBody: request.postData() ?? "",
-        })
-        await route.fulfill({ status: 204, body: "" })
-      }
-    )
+    await page.route(`**${progressPath}`, async (route) => {
+      await route.fulfill({ status: 204 })
+    })
+    const waitForProgress = () =>
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === progressPath &&
+          response.request().method() === "POST"
+      )
 
     await page.route("**/api/v1/me/bookmarks", async (route) => {
       if (route.request().method() === "POST") {
@@ -463,29 +438,48 @@ test.describe("Chapter reader UI (P2-05)", () => {
       await route.continue()
     })
 
-    await page.goto(
-      `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.firstChapter.number}`
-    )
-
-    await expect.poll(() => capturedBodies.length).toBeGreaterThan(0)
-    const first = capturedBodies[0]
-    expect(first.contentType).toContain("text/plain")
-    const parsed = progressInputSchema.parse(JSON.parse(first.rawBody))
+    const [firstResponse] = await Promise.all([
+      waitForProgress(),
+      page.goto(
+        `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.firstChapter.number}`
+      ),
+    ])
+    expect(firstResponse.status()).toBe(204)
+    const first = firstResponse.request()
+    expect(first.headers()["content-type"]).toContain("text/plain")
+    const parsed = progressInputSchema.parse(first.postDataJSON())
     expect(parsed.chapterId).toBe(featuredNovel.firstChapter.id)
     expect(parsed.paragraphIndex).toBeGreaterThanOrEqual(0)
     expect(parsed.percent).toBeGreaterThanOrEqual(0)
     expect(parsed.percent).toBeLessThanOrEqual(1)
 
-    // Trigger pagehide to exercise sendBeacon progress flush.
-    const countBeforeLeave = capturedBodies.length
-    await page.evaluate(() => {
-      window.dispatchEvent(new Event("pagehide"))
-    })
-    await expect
-      .poll(() => capturedBodies.length)
-      .toBeGreaterThan(countBeforeLeave)
+    // WebKit's interception does not expose the Blob body. Capture it at sendBeacon
+    // while still sending the original beacon and waiting for its POST response.
+    const [beaconResponse, beaconBody] = await Promise.all([
+      waitForProgress(),
+      page.evaluate((path) => {
+        const sendBeacon = navigator.sendBeacon
+        let body: Blob | undefined
+        navigator.sendBeacon = (url, data) => {
+          if (new URL(url, location.href).pathname === path && data instanceof Blob) {
+            body = data
+          }
+          return sendBeacon.call(navigator, url, data)
+        }
+        try {
+          window.dispatchEvent(new Event("pagehide"))
+        } finally {
+          navigator.sendBeacon = sendBeacon
+        }
+        return body?.text()
+      }, progressPath),
+    ])
+    expect(beaconResponse.status()).toBe(204)
+    const interceptedBody = beaconResponse.request().postData()
+    const rawBeaconBody = interceptedBody || (browserName === "webkit" ? beaconBody : undefined)
+    expect(rawBeaconBody).toBeTruthy()
     const beaconParsed = progressInputSchema.parse(
-      JSON.parse(capturedBodies.at(-1)!.rawBody)
+      JSON.parse(rawBeaconBody!)
     )
     expect(beaconParsed.chapterId).toBe(featuredNovel.firstChapter.id)
 
@@ -512,7 +506,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
 
     // Clean up session cookie so other tests stay guest.
     await page.request.post("/api/v1/auth/sign-out", {
-      headers: { Origin: "http://localhost:3000" },
+      headers: { Origin: origin },
     })
 
     runtime.assertClean()

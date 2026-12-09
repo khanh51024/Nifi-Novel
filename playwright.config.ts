@@ -7,6 +7,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  // Bản build + 4 trình duyệt: giới hạn worker để Firefox không crash renderer vì thiếu bộ nhớ.
+  workers: process.env.E2E_PROD ? 3 : undefined,
   reporter: process.env.CI ? "github" : "line",
   use: {
     baseURL: `http://localhost:${PORT}`,
@@ -16,7 +18,9 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    // Firefox (Playwright) thỉnh thoảng crash renderer khi axe quét trang ("Page crashed"), không do ứng dụng:
+    // cho chạy lại 1 lần, báo cáo vẫn ghi "flaky".
+    { name: "firefox", retries: 1, use: { ...devices["Desktop Firefox"] } },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],

@@ -31,6 +31,12 @@ export async function trackRuntimeErrors(
     ) {
       return
     }
+    // Firefox reports NS_BINDING_ABORTED for Be Vietnam Pro loads canceled by navigation.
+    if (
+      /^\[JavaScript Error: "downloadable font: download failed \(font-family: "Be Vietnam Pro" [^\r\n]*\): status=2152398850 source: https?:\/\/[^/\s]+\/_next\/static\/media\/[^\s"]+\.woff2"\]$/.test(text)
+    ) {
+      return
+    }
     if (message.type() === "error") {
       consoleErrors.push(text)
     }
@@ -59,7 +65,28 @@ export async function assertNoHorizontalOverflow(page: Page) {
   expect(hasOverflow).toBe(false)
 }
 
-export async function assertAccessible(page: Page) {
+export async function assertAccessible(
+  page: Page,
+  title: string | RegExp = /\S/,
+  options?: { settleLayout?: boolean }
+) {
+  // Next.js can render the page content before its metadata is ready.
+  await expect(page).toHaveTitle(title)
+  // Toast đang hiện/mờ dần (opacity giữa chừng) làm axe đo sai độ tương phản: chờ hiệu ứng của toast chạy xong.
+  await page.locator("[data-sonner-toast]").evaluateAll((toasts) =>
+    Promise.all(toasts.flatMap((toast) => toast.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))))
+  )
+  await expect(page.locator('[data-sonner-toast][data-removed="true"]')).toHaveCount(0, { timeout: 10_000 })
+  if (options?.settleLayout) {
+    // Let font metrics and the resized layout settle before axe inspects the frame.
+    await page.waitForLoadState("load")
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      })
+    })
+  }
   const results = await new AxeBuilder({ page })
     .withTags([...WCAG_AXE_TAGS])
     .analyze()
