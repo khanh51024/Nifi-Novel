@@ -1,4 +1,4 @@
-# Dữ liệu mẫu P1-10
+# Dữ liệu mẫu local
 
 Chạy `pnpm db:reset` trên Supabase local để tạo lại cơ sở dữ liệu và nạp `supabase/seed.sql`. Migration 0005 đã nạp thể loại.
 
@@ -10,6 +10,8 @@ Mật khẩu chung dành riêng cho local là `NifiSeed-local-2026!`.
 - Admin · `seed-admin@example.test`
 
 Cả bốn tài khoản có vai trò reader mặc định. Ba tài khoản còn lại có thêm vai trò tương ứng. Các luồng moderator và admin yêu cầu MFA theo cấu hình ứng dụng.
+
+## P1-10
 
 Có 6 truyện với 18 chương tự viết, mỗi truyện 3 chương. Mỗi ngôn ngữ EN, ZH, VI có 2 truyện. Trong 4 truyện đã duyệt có 1 truyện 18+. Hai truyện còn lại gồm 1 nháp và 1 bị từ chối. Chương 2 của `p110-station` chứa câu prompt injection và thẻ `<script>` dưới dạng văn bản để kiểm thử.
 
@@ -38,3 +40,13 @@ select
    join public.glossaries on glossaries.id = glossary_terms.glossary_id
    join novels on novels.id = glossaries.novel_id) as terms;
 ```
+
+## P2-02
+
+| Slug | Ca E2E |
+| --- | --- |
+| `p202-long-toc` | 250 chương công khai. `chuong-1` có bản dịch `done` còn khớp. `chuong-2` có bản dịch `done` với `isStale: true`. Mỗi chương có ba đoạn. |
+| `p202-old-slug` | Slug cũ, trả 301 về `p202-renamed`. |
+| `p202-renamed` | Slug hiện tại, có một chương công khai. |
+| `p202-gone` | Từng công khai rồi bị xóa mềm, trả 410. |
+| `p110-winter` | Truyện 18+ từ P1-10. |
