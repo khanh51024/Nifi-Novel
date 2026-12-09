@@ -72,6 +72,11 @@ export async function assertAccessible(
 ) {
   // Next.js can render the page content before its metadata is ready.
   await expect(page).toHaveTitle(title)
+  // Toast đang hiện/mờ dần (opacity giữa chừng) làm axe đo sai độ tương phản: chờ hiệu ứng của toast chạy xong.
+  await page.locator("[data-sonner-toast]").evaluateAll((toasts) =>
+    Promise.all(toasts.flatMap((toast) => toast.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))))
+  )
+  await expect(page.locator('[data-sonner-toast][data-removed="true"]')).toHaveCount(0, { timeout: 10_000 })
   if (options?.settleLayout) {
     // Let font metrics and the resized layout settle before axe inspects the frame.
     await page.waitForLoadState("load")
