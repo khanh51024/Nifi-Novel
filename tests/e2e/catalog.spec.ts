@@ -70,6 +70,16 @@ test.describe("Catalog UI (P2-03)", () => {
       page.getByRole("heading", { level: 1 })
     ).toBeVisible()
 
+    const header = page.getByRole("banner")
+    await expect(
+      header.getByRole("link", { name: "Bảng xếp hạng" })
+    ).toHaveAttribute("href", "/xep-hang")
+    await expect(header.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute(
+      "href",
+      "/dang-nhap"
+    )
+    await expect(page.locator('a[href="/me/thong-bao"]')).toHaveCount(0)
+
     for (const headingName of [
       "Mới cập nhật",
       "Xem nhiều 7 ngày",
@@ -135,6 +145,13 @@ test.describe("Catalog UI (P2-03)", () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await assertNoHorizontalOverflow(page)
     await assertAccessible(page)
+
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await header.getByRole("link", { name: "Bảng xếp hạng" }).click()
+    await page.waitForURL((url) => url.pathname === "/xep-hang")
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Bảng xếp hạng" })
+    ).toBeVisible()
 
     runtime.assertClean()
   })
