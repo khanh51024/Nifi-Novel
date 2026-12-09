@@ -50,3 +50,14 @@ select
 | `p202-renamed` | Slug hiện tại, có một chương công khai. |
 | `p202-gone` | Từng công khai rồi bị xóa mềm, trả 410. |
 | `p110-winter` | Truyện 18+ từ P1-10. |
+
+## P2-08
+
+Bốn tài khoản chỉ có vai trò reader, dùng riêng cho `tests/e2e/reading-flow.spec.ts`, mỗi project Playwright một tài khoản. Mật khẩu dùng chung như các tài khoản trên.
+
+- `e2e-flow-chromium@example.test`
+- `e2e-flow-firefox@example.test`
+- `e2e-flow-webkit@example.test`
+- `e2e-flow-mobile@example.test`
+
+Spec khác không dùng bốn tài khoản này.

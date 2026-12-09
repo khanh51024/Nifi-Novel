@@ -30,7 +30,33 @@ select id, id, id::text, jsonb_build_object('sub', id::text, 'email', email, 'em
        'email', now(), now()
 from users;
 
--- Trigger trên auth.users đã cấp vai trò reader cho cả bốn tài khoản.
+-- P2-08. Mỗi project Playwright một tài khoản reader riêng cho reading-flow.spec.ts (chạy song song, không đụng seed-*).
+with accounts as (
+  select project, pg_temp.seed_uuid('p2-08/user/' || project) as id,
+         'e2e-flow-' || project || '@example.test' as email
+  from unnest(array['chromium', 'firefox', 'webkit', 'mobile']) as projects(project)
+), users as (
+  insert into auth.users (
+    id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+    confirmation_token, recovery_token, email_change_token_new, email_change,
+    email_change_token_current, reauthentication_token,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  )
+  select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+         email, extensions.crypt('NifiSeed-local-2026!', extensions.gen_salt('bf')), now(),
+         '', '', '', '', '', '',
+         '{"provider":"email","providers":["email"]}'::jsonb,
+         jsonb_build_object('username', 'e2e_flow_' || project, 'display_name', 'E2E ' || project),
+         now(), now()
+  from accounts
+  returning id, email
+)
+insert into auth.identities (id, user_id, provider_id, identity_data, provider, created_at, updated_at)
+select id, id, id::text, jsonb_build_object('sub', id::text, 'email', email, 'email_verified', true),
+       'email', now(), now()
+from users;
+
+-- Trigger trên auth.users đã cấp vai trò reader cho các tài khoản trên.
 insert into public.user_roles (user_id, role)
 select pg_temp.seed_uuid('p1-10/user/' || role), role::public.app_role
 from unnest(array['author', 'moderator', 'admin']) as roles(role);
