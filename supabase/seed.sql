@@ -145,3 +145,52 @@ select glossary.id, terms.source_term, terms.target_term, terms.term_type::publi
 from terms
 join public.glossaries as glossary
   on glossary.novel_id = pg_temp.seed_uuid('p1-10/novel/' || terms.slug) and glossary.scope = 'novel';
+
+-- P2-02. Dữ liệu cho các trang E2E render trên server.
+insert into public.novels (id, slug, title, uploader_id, source_lang, moderation_status,
+  description, rights_confirmed_at)
+values
+  (pg_temp.seed_uuid('p2-02/novel/long-toc'), 'p202-long-toc', 'Nhật ký đài hải đăng',
+   pg_temp.seed_uuid('p1-10/user/author'), 'en', 'approved',
+   'Những mẩu ghi chép ngắn của người giữ đèn trên đảo.', now()),
+  (pg_temp.seed_uuid('p2-02/novel/renamed'), 'p202-old-slug', 'Vườn sau bức tường',
+   pg_temp.seed_uuid('p1-10/user/author'), 'vi', 'approved',
+   'Một người làm vườn tìm thấy bản đồ cũ trong hốc tường.', now()),
+  (pg_temp.seed_uuid('p2-02/novel/gone'), 'p202-gone', 'Con đường qua triền cỏ',
+   pg_temp.seed_uuid('p1-10/user/author'), 'vi', 'approved',
+   'Một truyện từng được công khai và đã được gỡ.', now());
+
+-- Trigger lưu slug cũ và giữ published_at từ lần duyệt đầu tiên.
+update public.novels set slug = 'p202-renamed' where id = pg_temp.seed_uuid('p2-02/novel/renamed');
+update public.novels set deleted_at = now() where id = pg_temp.seed_uuid('p2-02/novel/gone');
+
+insert into public.chapters (id, novel_id, number, title, content, moderation_status)
+select pg_temp.seed_uuid('p2-02/chapter/long-toc/' || n), pg_temp.seed_uuid('p2-02/novel/long-toc'),
+  n, format('Logbook Entry %s', n),
+  format(E'The keeper logged the weather for day %s.\n\nThe light swept across the water.\n\nA boat answered with a bell.', n),
+  'approved'
+from generate_series(1, 250) as chapters(n);
+
+insert into public.chapters (id, novel_id, number, title, content, moderation_status)
+values (pg_temp.seed_uuid('p2-02/chapter/renamed/1'), pg_temp.seed_uuid('p2-02/novel/renamed'),
+  1, 'Mảnh bản đồ',
+  E'Linh nhặt mảnh giấy ở chân tường.\n\nNét mực xanh dẫn tới luống hương thảo.', 'approved');
+
+insert into public.chapter_translations (id, chapter_id, source_hash, glossary_fingerprint,
+  provider, status, title, paragraphs, total_paragraphs, is_canonical, completed_at)
+select pg_temp.seed_uuid('p2-02/translation/long-toc/' || c.number),
+  c.id, c.content_hash, private.glossary_fingerprint(c.novel_id),
+  'human', 'done', format('Ghi chép ngày %s', c.number),
+  jsonb_build_object(
+    '0', format('Người giữ đèn ghi lại thời tiết ngày thứ %s.', c.number),
+    '1', 'Luồng sáng quét qua mặt nước.',
+    '2', 'Một con thuyền đáp lại bằng tiếng chuông.'
+  ),
+  3, true, now()
+from public.chapters c
+where c.novel_id = pg_temp.seed_uuid('p2-02/novel/long-toc') and c.number in (1, 2);
+
+-- Sửa một đoạn gốc sau khi dịch để chương 2 có bản dịch cũ, vẫn ở trạng thái done.
+update public.chapters
+set content = replace(content, 'A boat answered with a bell.', 'The bay remained silent.')
+where id = pg_temp.seed_uuid('p2-02/chapter/long-toc/2');

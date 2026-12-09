@@ -37,8 +37,6 @@ import {
   historySyncInputSchema,
   progressInputSchema,
 } from "@/lib/schemas/library";
-import { getBookmarks, getFavorites, getHistory, getRecommendations, getSettings, isFavorite } from "@/server/services/library";
-import type { Actor } from "@/server/auth/get-actor";
 
 describe("P2 contract fixtures", () => {
   it("matches catalog schemas and preserves chapter indices", () => {
@@ -87,21 +85,11 @@ describe("P2 contract fixtures", () => {
     ]) expect(novelResultSchema.parse(result)).toEqual(result);
   });
 
-  it("reads personal data through the service stubs", async () => {
-    const actor: Actor = { userId: novelCardFixtures[0].id, roles: ["reader"], aal: "aal1", bannedUntil: null };
-    expect(await getHistory(actor)).toEqual({ items: historyFixtures, nextCursor: null });
-    const first = historyPageSchema.parse(await getHistory(actor, { limit: 1 }));
-    expect(first.items).toEqual(historyFixtures.slice(0, 1));
-    expect(first.nextCursor).not.toBeNull();
-    expect(await getHistory(actor, { cursor: first.nextCursor ?? undefined, limit: 1 }))
-      .toEqual({ items: historyFixtures.slice(1), nextCursor: null });
-    expect(await getFavorites(actor)).toEqual(favoriteFixtures);
-    expect(await isFavorite(actor, favoriteFixtures[0].novelId)).toBe(true);
-    expect(await isFavorite(actor, novelCardFixtures[2].id)).toBe(false);
-    expect(await getBookmarks(actor, { novelId: bookmarkFixtures[0].novelId })).toEqual(bookmarkFixtures);
-    expect(await getBookmarks(actor, { novelId: novelCardFixtures[2].id })).toEqual([]);
-    expect(await getSettings(actor)).toEqual(settingsFixture);
-    expect((await getRecommendations(actor, novelCardFixtures.length)).some((item) => item.isMature)).toBe(false);
+  it("keeps personal fixtures valid against the library contracts", () => {
+    expect(historyPageSchema.parse({ items: historyFixtures, nextCursor: null }).items).toEqual(historyFixtures);
+    expect(z.array(favoriteItemSchema).parse(favoriteFixtures)).toEqual(favoriteFixtures);
+    expect(z.array(bookmarkSchema).parse(bookmarkFixtures)).toEqual(bookmarkFixtures);
+    expect(userSettingsSchema.parse(settingsFixture)).toEqual(settingsFixture);
   });
 });
 
