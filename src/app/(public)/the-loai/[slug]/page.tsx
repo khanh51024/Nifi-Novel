@@ -7,16 +7,23 @@ import { ChevronRightIcon, FolderOpenIcon } from "lucide-react"
 import { EmptyState } from "@/components/common/empty-state"
 import { formatNumber, t } from "@/components/i18n/t"
 import { Button } from "@/components/ui/button"
-import { GenrePageSkeleton } from "@/features/catalog/catalog-skeletons"
+import {
+  CatalogGridSkeleton,
+  GenrePageSkeleton,
+} from "@/features/catalog/catalog-skeletons"
 import { InfiniteNovelList } from "@/features/catalog/infinite-novel-list"
 import { SearchFilters } from "@/features/catalog/search-filters"
 import {
   countActiveFilters,
   parseSearchQueryParams,
 } from "@/features/catalog/search-params"
+import type { Genre } from "@/lib/contracts/catalog"
 import { getGenre, listGenres, searchNovels } from "@/server/services/catalog"
 
-export const instant = false
+export async function generateStaticParams() {
+  const genres = await listGenres()
+  return genres.map((genre) => ({ slug: genre.slug }))
+}
 
 export async function generateMetadata({
   params,
@@ -63,7 +70,86 @@ export async function generateMetadata({
   }
 }
 
-async function GenreContent({
+async function GenreNovelsSection({
+  genre,
+  genres,
+  rawSearch,
+}: {
+  genre: Genre
+  genres: readonly Genre[]
+  rawSearch: Awaited<PageProps<"/the-loai/[slug]">["searchParams"]>
+}) {
+  const query = parseSearchQueryParams(rawSearch, { lockedGenreSlug: genre.slug })
+  const pageResult = await searchNovels(query)
+
+  const genreNames = Object.fromEntries(
+    genres.map((item) => [item.slug, item.name])
+  )
+
+  const hasSubFilters = countActiveFilters(query, { excludeGenres: true }) > 0
+  const basePath = `/the-loai/${genre.slug}`
+
+  return (
+    <>
+      <SearchFilters
+        basePath={basePath}
+        initialQuery={query}
+        genres={genres}
+        lockedGenreSlug={genre.slug}
+        showSearchInput={false}
+      />
+
+      <p aria-live="polite" className="text-sm text-muted-foreground">
+        {hasSubFilters
+          ? t("search.resultCountFiltered", {
+              count: formatNumber(pageResult.items.length),
+            })
+          : t("search.resultCount", {
+              count: formatNumber(pageResult.items.length),
+            })}
+      </p>
+
+      {pageResult.items.length > 0 ? (
+        <InfiniteNovelList
+          initialPage={pageResult}
+          query={query}
+          genreNames={genreNames}
+        />
+      ) : (
+        <EmptyState
+          icon={<FolderOpenIcon className="size-5" />}
+          title={t("search.emptyTitle")}
+          description={t("search.emptyDescDefault")}
+          action={
+            hasSubFilters ? (
+              <Button asChild variant="outline" size="sm">
+                <Link href={basePath}>{t("common.actions.clearFilters")}</Link>
+              </Button>
+            ) : (
+              <Button asChild variant="primary" size="sm">
+                <Link href="/tim-kiem">{t("common.actions.exploreNovels")}</Link>
+              </Button>
+            )
+          }
+        />
+      )}
+    </>
+  )
+}
+
+function GenreNovelsFallback() {
+  return (
+    <div className="space-y-6">
+      <div
+        aria-hidden="true"
+        className="h-32 animate-pulse rounded-xl border border-border bg-card/60 motion-reduce:animate-none"
+      />
+      <CatalogGridSkeleton count={6} />
+    </div>
+  )
+}
+
+async function GenreRouteContent({
   params,
   searchParams,
 }: {
@@ -76,16 +162,6 @@ async function GenreContent({
   if (!genre) {
     notFound()
   }
-
-  const query = parseSearchQueryParams(rawSearch, { lockedGenreSlug: genre.slug })
-  const pageResult = await searchNovels(query)
-
-  const genreNames = Object.fromEntries(
-    genres.map((item) => [item.slug, item.name])
-  )
-
-  const hasSubFilters = countActiveFilters(query, { excludeGenres: true }) > 0
-  const basePath = `/the-loai/${genre.slug}`
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
@@ -137,48 +213,13 @@ async function GenreContent({
         </nav>
       ) : null}
 
-      <SearchFilters
-        basePath={basePath}
-        initialQuery={query}
-        genres={genres}
-        lockedGenreSlug={genre.slug}
-        showSearchInput={false}
-      />
-
-      <p aria-live="polite" className="text-sm text-muted-foreground">
-        {hasSubFilters
-          ? t("search.resultCountFiltered", {
-              count: formatNumber(pageResult.items.length),
-            })
-          : t("search.resultCount", {
-              count: formatNumber(pageResult.items.length),
-            })}
-      </p>
-
-      {pageResult.items.length > 0 ? (
-        <InfiniteNovelList
-          initialPage={pageResult}
-          query={query}
-          genreNames={genreNames}
+      <Suspense fallback={<GenreNovelsFallback />}>
+        <GenreNovelsSection
+          genre={genre}
+          genres={genres}
+          rawSearch={rawSearch}
         />
-      ) : (
-        <EmptyState
-          icon={<FolderOpenIcon className="size-5" />}
-          title={t("search.emptyTitle")}
-          description={t("search.emptyDescDefault")}
-          action={
-            hasSubFilters ? (
-              <Button asChild variant="outline" size="sm">
-                <Link href={basePath}>{t("common.actions.clearFilters")}</Link>
-              </Button>
-            ) : (
-              <Button asChild variant="primary" size="sm">
-                <Link href="/tim-kiem">{t("common.actions.exploreNovels")}</Link>
-              </Button>
-            )
-          }
-        />
-      )}
+      </Suspense>
     </div>
   )
 }
@@ -189,7 +230,7 @@ export default function GenrePage({
 }: PageProps<"/the-loai/[slug]">) {
   return (
     <Suspense fallback={<GenrePageSkeleton />}>
-      <GenreContent params={params} searchParams={searchParams} />
+      <GenreRouteContent params={params} searchParams={searchParams} />
     </Suspense>
   )
 }

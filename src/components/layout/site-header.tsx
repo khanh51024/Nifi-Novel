@@ -25,8 +25,87 @@ const NAV_ITEMS = [
   { href: "/xep-hang", labelKey: "nav.rankings" as const },
 ]
 
-export function SiteHeader() {
+function HeaderNavFallback({
+  variant,
+  onNavigate,
+}: {
+  variant: "desktop" | "mobile"
+  onNavigate?: () => void
+}) {
+  const isDesktop = variant === "desktop"
+  return (
+    <nav
+      aria-label={t("nav.mainNavLabel")}
+      className={
+        isDesktop ? "hidden items-center gap-1 md:flex" : "flex flex-col gap-1"
+      }
+    >
+      {NAV_ITEMS.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          onClick={onNavigate}
+          className={
+            isDesktop
+              ? "inline-flex min-h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              : "flex min-h-10 items-center rounded-md px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+          }
+        >
+          {t(item.labelKey)}
+        </Link>
+      ))}
+    </nav>
+  )
+}
+
+function HeaderNav({
+  variant,
+  onNavigate,
+}: {
+  variant: "desktop" | "mobile"
+  onNavigate?: () => void
+}) {
   const pathname = usePathname()
+  const isDesktop = variant === "desktop"
+
+  return (
+    <nav
+      aria-label={t("nav.mainNavLabel")}
+      className={
+        isDesktop ? "hidden items-center gap-1 md:flex" : "flex flex-col gap-1"
+      }
+    >
+      {NAV_ITEMS.map((item) => {
+        const isActive =
+          item.href === "/"
+            ? pathname === "/"
+            : pathname?.startsWith(item.href)
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onNavigate}
+            aria-current={isActive ? "page" : undefined}
+            className={cn(
+              isDesktop
+                ? "inline-flex min-h-9 items-center rounded-md px-3 text-sm font-medium transition-colors"
+                : "flex min-h-10 items-center rounded-md px-3 text-sm font-medium transition-colors",
+              isActive
+                ? "bg-secondary text-secondary-foreground"
+                : isDesktop
+                  ? "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  : "text-foreground hover:bg-muted"
+            )}
+          >
+            {t(item.labelKey)}
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
+
+export function SiteHeader() {
   const router = useRouter()
   const [mobileOpen, setMobileOpen] = React.useState(false)
   const [searchValue, setSearchValue] = React.useState("")
@@ -53,32 +132,9 @@ export function SiteHeader() {
             <span>{t("app.name")}</span>
           </Link>
 
-          <nav
-            aria-label={t("nav.mainNavLabel")}
-            className="hidden items-center gap-1 md:flex"
-          >
-            {NAV_ITEMS.map((item) => {
-              const isActive =
-                item.href === "/"
-                  ? pathname === "/"
-                  : pathname?.startsWith(item.href)
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "inline-flex min-h-9 items-center rounded-md px-3 text-sm font-medium transition-colors",
-                    isActive
-                      ? "bg-secondary text-secondary-foreground"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )}
-                >
-                  {t(item.labelKey)}
-                </Link>
-              )
-            })}
-          </nav>
+          <React.Suspense fallback={<HeaderNavFallback variant="desktop" />}>
+            <HeaderNav variant="desktop" />
+          </React.Suspense>
         </div>
 
         <div className="hidden w-full max-w-xs md:block">
@@ -132,32 +188,20 @@ export function SiteHeader() {
                   onSubmitQuery={handleSearchSubmit}
                 />
 
-                <nav
-                  aria-label={t("nav.mainNavLabel")}
-                  className="flex flex-col gap-1"
-                >
-                  {NAV_ITEMS.map((item) => {
-                    const isActive =
-                      item.href === "/"
-                        ? pathname === "/"
-                        : pathname?.startsWith(item.href)
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => setMobileOpen(false)}
-                        aria-current={isActive ? "page" : undefined}
-                        className={cn(
-                          "flex min-h-10 items-center rounded-md px-3 text-sm font-medium transition-colors",
-                          isActive
-                            ? "bg-secondary text-secondary-foreground"
-                            : "text-foreground hover:bg-muted"
-                        )}
-                      >
-                        {t(item.labelKey)}
-                      </Link>
-                    )
-                  })}
+                <div className="flex flex-col gap-1">
+                  <React.Suspense
+                    fallback={
+                      <HeaderNavFallback
+                        variant="mobile"
+                        onNavigate={() => setMobileOpen(false)}
+                      />
+                    }
+                  >
+                    <HeaderNav
+                      variant="mobile"
+                      onNavigate={() => setMobileOpen(false)}
+                    />
+                  </React.Suspense>
                   <Link
                     href="/me/thong-bao"
                     onClick={() => setMobileOpen(false)}
@@ -165,7 +209,7 @@ export function SiteHeader() {
                   >
                     {t("nav.notifications")}
                   </Link>
-                </nav>
+                </div>
 
                 <div className="border-t border-border pt-3">
                   <Button asChild variant="default" className="w-full">

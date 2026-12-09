@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page, test } from "@playwright/test"
 
 import { GUEST_HISTORY_KEY } from "../../src/lib/history/guest-history"
+import { CATALOG_E2E_DATA } from "./fixtures/catalog-data"
 
 async function trackRuntimeErrors(
   page: Page,
@@ -82,44 +83,55 @@ test.describe("Catalog UI (P2-03)", () => {
     }
 
     await expect(
-      page.getByRole("link", { name: "Ga cuối trời" }).first()
+      page.getByRole("link", { name: CATALOG_E2E_DATA.featuredNovel.title }).first()
     ).toBeVisible()
 
     await assertNoHorizontalOverflow(page)
     await assertAccessible(page)
 
-    await page.evaluate((storageKey) => {
-      window.localStorage.setItem(
-        storageKey,
-        JSON.stringify([
-          {
-            novelId: "20000000-0000-4000-8000-000000000001",
-            chapterId: "20000000-0000-4001-8000-000000001001",
-            paragraphIndex: 2,
-            percent: 0.42,
-            clientTs: "2026-12-08T10:00:00Z",
-            novel: {
-              id: "20000000-0000-4000-8000-000000000001",
-              slug: "ga-cuoi-troi",
-              title: "Ga cuối trời",
-              coverUrl: null,
+    await page.evaluate(
+      ({ storageKey, featured }) => {
+        window.localStorage.setItem(
+          storageKey,
+          JSON.stringify([
+            {
+              novelId: featured.id,
+              chapterId: featured.firstChapter.id,
+              paragraphIndex: 2,
+              percent: 0.42,
+              clientTs: "2026-12-08T10:00:00Z",
+              novel: {
+                id: featured.id,
+                slug: featured.slug,
+                title: featured.title,
+                coverUrl: null,
+              },
+              chapter: {
+                number: featured.firstChapter.number,
+                title: featured.firstChapter.title,
+              },
             },
-            chapter: {
-              number: 1,
-              title: "Tín hiệu trong sương",
-            },
-          },
-        ])
-      )
-    }, GUEST_HISTORY_KEY)
+          ])
+        )
+      },
+      {
+        storageKey: GUEST_HISTORY_KEY,
+        featured: CATALOG_E2E_DATA.featuredNovel,
+      }
+    )
 
     await page.reload()
     await expect(
       page.getByRole("heading", { level: 2, name: "Đọc tiếp" })
     ).toBeVisible()
     await expect(
-      page.getByRole("link", { name: "Đọc tiếp Ga cuối trời" })
-    ).toHaveAttribute("href", "/truyen/ga-cuoi-troi/chuong-1")
+      page.getByRole("link", {
+        name: `Đọc tiếp ${CATALOG_E2E_DATA.featuredNovel.title}`,
+      })
+    ).toHaveAttribute(
+      "href",
+      `/truyen/${CATALOG_E2E_DATA.featuredNovel.slug}/chuong-${CATALOG_E2E_DATA.featuredNovel.firstChapter.number}`
+    )
 
     await page.setViewportSize({ width: 375, height: 812 })
     await assertNoHorizontalOverflow(page)
@@ -133,8 +145,10 @@ test.describe("Catalog UI (P2-03)", () => {
   }) => {
     const runtime = await trackRuntimeErrors(page)
 
+    const { featuredNovel, emptySearchQuery } = CATALOG_E2E_DATA
+
     await page.setViewportSize({ width: 1280, height: 720 })
-    await page.goto("/tim-kiem?q=ga")
+    await page.goto(`/tim-kiem?q=${encodeURIComponent(featuredNovel.searchKeyword)}`)
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       "href",
       /\/tim-kiem$/
@@ -157,10 +171,12 @@ test.describe("Catalog UI (P2-03)", () => {
     await expect(searchInput).toHaveAttribute("maxlength", "200")
 
     await searchInput.focus()
-    await searchInput.fill("ga cuoi")
-    await page.waitForURL((url) => url.searchParams.get("q") === "ga cuoi")
+    await searchInput.fill(featuredNovel.searchKeyword)
+    await page.waitForURL(
+      (url) => url.searchParams.get("q") === featuredNovel.searchKeyword
+    )
     await expect(
-      page.getByRole("link", { name: "Ga cuối trời" })
+      page.getByRole("link", { name: featuredNovel.title })
     ).toBeVisible()
 
     // Keyboard tab through sort and filter controls.
@@ -169,22 +185,25 @@ test.describe("Catalog UI (P2-03)", () => {
     await page.keyboard.press("Tab")
     await expect(page.locator("#catalog-sort-select")).toBeFocused()
 
-    await page.getByLabel("Khoa huyễn").check()
+    await page.getByLabel(featuredNovel.genreName).check()
     await page.waitForURL((url) =>
-      (url.searchParams.get("genres") ?? "").includes("khoa-huyen")
+      (url.searchParams.get("genres") ?? "").includes(featuredNovel.genreSlug)
     )
 
     await page.getByRole("switch", { name: "Có tiếng Việt" }).click()
     await page.waitForURL((url) => url.searchParams.get("viOnly") === "true")
 
-    await page.locator("#catalog-sort-select").click()
-    await page.getByRole("option", { name: "Yêu thích nhiều" }).click()
+    const sortTrigger = page.locator("#catalog-sort-select")
+    await sortTrigger.click()
+    const favoritesOption = page.getByRole("option", { name: "Yêu thích nhiều" })
+    await expect(favoritesOption).toBeVisible()
+    await favoritesOption.click()
     await page.waitForURL((url) => url.searchParams.get("sort") === "favorites")
 
     // Empty state + clear filters.
-    await searchInput.fill("khongcochuoikhopnao")
+    await searchInput.fill(emptySearchQuery)
     await page.waitForURL(
-      (url) => url.searchParams.get("q") === "khongcochuoikhopnao"
+      (url) => url.searchParams.get("q") === emptySearchQuery
     )
     await expect(
       page.getByRole("heading", { level: 3, name: "Không có truyện phù hợp" })
@@ -337,18 +356,22 @@ test.describe("Catalog UI (P2-03)", () => {
     page,
   }) => {
     const runtime = await trackRuntimeErrors(page)
+    const { genrePage } = CATALOG_E2E_DATA
 
     await page.setViewportSize({ width: 1280, height: 720 })
-    await page.goto("/the-loai/tien-hiep")
+    await page.goto(`/the-loai/${genrePage.slug}`)
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       "href",
-      /\/the-loai\/tien-hiep$/
+      new RegExp(`/the-loai/${genrePage.slug}$`)
     )
     await expect(
-      page.getByRole("heading", { level: 1, name: "Truyện thể loại Tiên hiệp" })
+      page.getByRole("heading", {
+        level: 1,
+        name: `Truyện thể loại ${genrePage.name}`,
+      })
     ).toBeVisible()
     await expect(
-      page.getByRole("link", { name: "Bích Vân ký" })
+      page.getByRole("link", { name: genrePage.sampleNovelTitle })
     ).toBeVisible()
     await assertNoHorizontalOverflow(page)
     await assertAccessible(page)
@@ -356,12 +379,13 @@ test.describe("Catalog UI (P2-03)", () => {
     await page.getByRole("switch", { name: "Có tiếng Việt" }).click()
     await page.waitForURL(
       (url) =>
-        url.pathname === "/the-loai/tien-hiep" &&
+        url.pathname === `/the-loai/${genrePage.slug}` &&
         url.searchParams.get("viOnly") === "true" &&
         !url.searchParams.has("genres")
     )
 
-    await page.goto("/the-loai/khong-ton-tai")
+    const missingResponse = await page.goto(`/the-loai/${genrePage.missingSlug}`)
+    expect(missingResponse).not.toBeNull()
     await expect(
       page.getByRole("heading", { level: 1, name: "Không tìm thấy thể loại này" })
     ).toBeVisible()
