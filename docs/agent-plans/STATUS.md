@@ -1,9 +1,9 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P2 — Đọc truyện** · Cập nhật: 2026-12-09
-Việc kế tiếp: P2-08 (AG) E2E toàn luồng với Supabase local (+ cân nhắc chạy E2E trong CI) → đóng P2.
+Việc kế tiếp: P2-09 (AG) → P2-08 E2E toàn luồng (`E2E_PROD=1`) → đóng P2.
 Đang chạy: Codex — (rảnh) · Antigravity — (rảnh, chờ P2-08)
-Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` vào PATH.)
+Câu hỏi chờ người dùng: cài Firefox/WebKit cho Playwright (`pnpm exec playwright install firefox webkit`, cần mạng) cho P2-08. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` vào PATH.)
 
 <!-- END-SUMMARY -->
 
@@ -34,7 +34,8 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P2-05 | G | done | main | UI-05 trang đọc; segment `[chapter]` parse `chuong-n`; P6-02: hash CSP `READER_INIT_SCRIPT` |
 | P2-06 | G | done | main | me/ (lịch sử, yêu thích, dấu trang, cài đặt đọc, 18+) + sync khách; E2E đổi sang seed thật (30/30) |
 | P2-07 | X | done | main | `api.sync_history` + POST /me/history/sync (200 {synced}) |
-| P2-08 | G | todo | — | dep tất cả · E2E với Supabase local |
+| P2-09 | G | todo | — | dep P2-01, P2-06 · `/xep-hang` + header theo phiên (bỏ link 404) |
+| P2-08 | G | todo | — | dep tất cả (sau P2-09) · E2E với Supabase local; cần cài Firefox/WebKit cho Playwright |
 
 ## Nhật ký quyết định
 - 2026-12-09: Người dùng cho phép điều chỉnh bảng/hàm DB (migration mới, không sửa migration đã áp dụng) để hợp với web và mở rộng sau này; giữ RLS/`api.*`/pgTAP. Lỗi SQL gốc thiết kế (keyset numeric↔double, embed PostgREST mơ hồ) sửa bằng migration.
@@ -50,3 +51,4 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 - 2026-12-09: Cursor keyset: `sort_value` chuẩn hóa 15 chữ số có nghĩa trong SQL (float8→numeric) để round-trip qua jsonb/PostgREST/JSON chính xác.
 - 2026-12-09: `codex-task.sh` đóng stdin (`</dev/null`) — chạy nền trước đó treo ở "Reading additional input from stdin".
 - 2026-12-09: `createServerSupabaseClient` gọi `await connection()` sau `cookies()`: supabase-js đọc `Date.now()` khi nạp phiên, gây lỗi prerender Cache Components.
+- 2026-12-09: E2E chuẩn chạy trên bản build: `E2E_PROD=1` (playwright webServer `pnpm build && next start`); dev server chỉ để phát triển.
