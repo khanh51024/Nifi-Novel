@@ -3,7 +3,7 @@
 Giai đoạn hiện tại: **P2 — Đọc truyện** · Cập nhật: 2026-12-09
 Việc kế tiếp: P2-08 (AG) E2E toàn luồng chromium/firefox/webkit/mobile (`E2E_PROD=1`) → đóng P2.
 Đang chạy: Codex — (rảnh) · Antigravity — P2-08 (chờ dán prompt)
-Câu hỏi chờ người dùng: không (Firefox/WebKit Playwright đã cài).)
+Câu hỏi chờ người dùng: không (Firefox/WebKit Playwright đã cài).
 
 <!-- END-SUMMARY -->
 
