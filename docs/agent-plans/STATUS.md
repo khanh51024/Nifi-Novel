@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
-Giai đoạn hiện tại: **P2 — Đọc truyện** · Cập nhật: 2026-12-09
-Việc kế tiếp: P2-10 (Codex) spec E2E cũ chạy được trên firefox/webkit → đóng P2.
-Đang chạy: Codex — P2-10 · Antigravity — (rảnh)
+Giai đoạn hiện tại: **P2 — Đọc truyện (xong)** · Cập nhật: 2026-12-09
+Việc kế tiếp: lập kế hoạch P3 theo `01-roadmap.md` (/phase-plan P3).
+Đang chạy: Codex — (rảnh) · Antigravity — (rảnh)
 Câu hỏi chờ người dùng: không (Firefox/WebKit Playwright đã cài).
 
 <!-- END-SUMMARY -->
@@ -36,7 +36,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P2-07 | X | done | main | `api.sync_history` + POST /me/history/sync (200 {synced}) |
 | P2-09 | G | done | main | `/xep-hang` + header theo phiên; E2E_PROD toàn bộ 46/46 (chromium+mobile) |
 | P2-08 | G | done | main | reading-flow E2E 4 project (khách + thành viên sync thật); orchestrator: cookie không Secure trên http://localhost, rate limit đăng nhập local 300 |
-| P2-10 | X | doing | codex/P2-10 | dep P2-08 · spec cũ đạt trên firefox/webkit (helper chung, Origin động, axe title, crash firefox) |
+| P2-10 | X | done | main | E2E cả bộ 4 project 98 + 2 fixme (Firefox crash khi axe ở catalog/novel — P6); workers 3 + retry firefox 1 khi E2E_PROD |
 
 ## Nhật ký quyết định
 - 2026-12-09: Người dùng cho phép điều chỉnh bảng/hàm DB (migration mới, không sửa migration đã áp dụng) để hợp với web và mở rộng sau này; giữ RLS/`api.*`/pgTAP. Lỗi SQL gốc thiết kế (keyset numeric↔double, embed PostgREST mơ hồ) sửa bằng migration.
@@ -53,4 +53,5 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 - 2026-12-09: `codex-task.sh` đóng stdin (`</dev/null`) — chạy nền trước đó treo ở "Reading additional input from stdin".
 - 2026-12-09: `createServerSupabaseClient` gọi `await connection()` sau `cookies()`: supabase-js đọc `Date.now()` khi nạp phiên, gây lỗi prerender Cache Components.
 - 2026-12-09: Cookie phiên Secure ở production trừ khi `APP_ORIGIN` là `http://localhost|127.0.0.1` (bản build chạy E2E; WebKit bỏ cookie Secure qua http). Supabase local `sign_in_sign_ups` = 300.
+- 2026-12-09: P2 đóng. E2E_PROD: 3 worker, firefox retry 1; slug cũ redirect bằng stream (200 + meta refresh) — cân nhắc 301 thật ở P6.
 - 2026-12-09: E2E chuẩn chạy trên bản build: `E2E_PROD=1` (playwright webServer `pnpm build && next start`); dev server chỉ để phát triển.
