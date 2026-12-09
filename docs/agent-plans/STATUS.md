@@ -1,9 +1,9 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P2 — Đọc truyện** · Cập nhật: 2026-12-09
-Việc kế tiếp: P2-09 (AG) → P2-08 E2E toàn luồng (`E2E_PROD=1`) → đóng P2.
-Đang chạy: Codex — (rảnh) · Antigravity — (rảnh, chờ P2-08)
-Câu hỏi chờ người dùng: cài Firefox/WebKit cho Playwright (`pnpm exec playwright install firefox webkit`, cần mạng) cho P2-08. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` vào PATH.)
+Việc kế tiếp: P2-08 (AG) E2E toàn luồng chromium/firefox/webkit/mobile (`E2E_PROD=1`) → đóng P2.
+Đang chạy: Codex — (rảnh) · Antigravity — P2-08 (chờ dán prompt)
+Câu hỏi chờ người dùng: không (Firefox/WebKit Playwright đã cài).)
 
 <!-- END-SUMMARY -->
 
@@ -34,7 +34,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P2-05 | G | done | main | UI-05 trang đọc; segment `[chapter]` parse `chuong-n`; P6-02: hash CSP `READER_INIT_SCRIPT` |
 | P2-06 | G | done | main | me/ (lịch sử, yêu thích, dấu trang, cài đặt đọc, 18+) + sync khách; E2E đổi sang seed thật (30/30) |
 | P2-07 | X | done | main | `api.sync_history` + POST /me/history/sync (200 {synced}) |
-| P2-09 | G | todo | — | dep P2-01, P2-06 · `/xep-hang` + header theo phiên (bỏ link 404) |
+| P2-09 | G | done | main | `/xep-hang` + header theo phiên; E2E_PROD toàn bộ 46/46 (chromium+mobile) |
 | P2-08 | G | todo | — | dep tất cả (sau P2-09) · E2E với Supabase local; cần cài Firefox/WebKit cho Playwright |
 
 ## Nhật ký quyết định

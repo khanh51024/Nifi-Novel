@@ -12,6 +12,7 @@ export interface NovelCardProps {
   novel: NovelCardData
   genreNames?: Readonly<Record<string, string>>
   variant?: "default" | "compact" | "featured"
+  rank?: number
   preloadCover?: boolean
   className?: string
 }
@@ -53,6 +54,7 @@ export function NovelCard({
   novel,
   genreNames,
   variant = "default",
+  rank,
   preloadCover = false,
   className,
 }: NovelCardProps) {
@@ -101,6 +103,25 @@ export function NovelCard({
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 py-0.5">
         <div className="min-w-0 space-y-1">
           <div className="flex items-start gap-2">
+            {rank !== undefined ? (
+              <span
+                className={cn(
+                  "inline-flex h-6 min-w-7 shrink-0 items-center justify-center rounded-md border px-1.5 font-mono text-xs font-bold tabular-nums",
+                  rank === 1
+                    ? "border-warning-border bg-warning-bg text-warning-text"
+                    : rank <= 3
+                      ? "border-primary/30 bg-primary text-primary-foreground"
+                      : "border-border bg-muted text-foreground"
+                )}
+              >
+                <span className="sr-only">
+                  {t("rankings.rankSrOnly", { rank: formatNumber(rank) })}
+                </span>
+                <span aria-hidden="true">
+                  {t("rankings.rankBadge", { rank: formatNumber(rank) })}
+                </span>
+              </span>
+            ) : null}
             <h3 className="min-w-0 flex-1 font-heading text-sm font-semibold leading-snug text-card-foreground sm:text-base">
               <Link
                 href={href}

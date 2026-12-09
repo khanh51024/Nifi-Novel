@@ -79,6 +79,16 @@
     "rankings": "Bảng xếp hạng",
     "notifications": "Thông báo",
     "account": "Tài khoản",
+    "accountMenuLabel": "Menu tài khoản",
+    "accountNavLabel": "Tài khoản cá nhân",
+    "history": "Lịch sử đọc",
+    "favorites": "Yêu thích",
+    "bookmarks": "Dấu trang",
+    "readerSettings": "Cài đặt đọc",
+    "securitySettings": "Bảo mật",
+    "signOut": "Đăng xuất",
+    "signingOut": "Đang đăng xuất…",
+    "authLoading": "Đang kiểm tra phiên đăng nhập",
     "themeMenu": "Đổi giao diện màu"
   },
   "footer": {
@@ -1144,6 +1154,43 @@
       "enabledToast": "Đã bật hiển thị truyện 18+.",
       "disabledToast": "Đã tắt hiển thị truyện 18+.",
       "errorFallback": "Không thể cập nhật cài đặt nội dung 18+. Vui lòng thử lại sau."
+    }
+  },
+  "rankings": {
+    "metaTitle": "Bảng xếp hạng",
+    "metaDescription": "Bảng xếp hạng truyện thịnh hành, xem nhiều 7 ngày, yêu thích nhiều, đánh giá cao và truyện nổi bật trên Nifi Novel.",
+    "pageTitle": "Bảng xếp hạng",
+    "pageDescription": "Khám phá những truyện nổi bật nhất theo xu hướng thịnh hành, lượt đọc 7 ngày, yêu thích và đánh giá cộng đồng.",
+    "typeNavLabel": "Chọn loại bảng xếp hạng",
+    "typeSelectLabel": "Loại bảng xếp hạng",
+    "rankBadge": "#{rank}",
+    "rankSrOnly": "Hạng {rank}",
+    "resultCount": "Hiển thị top {count} truyện trong bảng xếp hạng {type}.",
+    "emptyTitle": "Chưa có truyện trong bảng xếp hạng này",
+    "emptyDescDefault": "Hiện chưa có tác phẩm nào đủ điều kiện hiển thị ở bảng xếp hạng {type}. Bạn có thể chuyển sang bảng Thịnh hành hoặc tìm kiếm truyện khác.",
+    "emptyDescFeatured": "Hiện chưa có truyện nào được ghim vào mục Truyện nổi bật. Bạn hãy xem bảng Thịnh hành hoặc khám phá kho truyện.",
+    "backToTrending": "Xem bảng Thịnh hành",
+    "types": {
+      "trending": {
+        "label": "Thịnh hành",
+        "description": "Truyện đang tăng trưởng lượt đọc và mức độ quan tâm gần đây."
+      },
+      "views7d": {
+        "label": "Xem nhiều 7 ngày",
+        "description": "Các truyện có lượt đọc cao nhất trong 7 ngày qua."
+      },
+      "favorites": {
+        "label": "Yêu thích nhiều",
+        "description": "Những tác phẩm được độc giả lưu vào danh sách yêu thích nhiều nhất."
+      },
+      "rating": {
+        "label": "Đánh giá cao",
+        "description": "Truyện có điểm đánh giá trung bình cao từ cộng đồng."
+      },
+      "featured": {
+        "label": "Truyện nổi bật",
+        "description": "Các tác phẩm được tuyển chọn và ghim giới thiệu."
+      }
     }
   }
 }

@@ -315,7 +315,8 @@ test.describe("Chapter reader UI (P2-05)", () => {
   test("handles 18+ MatureGate returnTo, guest bookmark prompt, redirect, and 404 chapters", async ({
     page,
   }) => {
-    const runtime = await trackRuntimeErrors(page)
+    // `chuong-abc` returns a real HTTP 404 document, which the browser logs as a failed resource.
+    const runtime = await trackRuntimeErrors(page, { allowStatuses: [404] })
     const { featuredNovel, novelLifecycle } = CATALOG_E2E_DATA
 
     // 18+ mature novel chapter redirects guest sign-in back to chapter URL.
