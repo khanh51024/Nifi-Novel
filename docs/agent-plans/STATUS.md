@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P2 — Đọc truyện** · Cập nhật: 2026-12-09
-Việc kế tiếp: review P2-01 + P2-03; sau đó P2-02 (Codex) + P2-04 (Antigravity). Mục lục: tải theo khoảng + content-visibility (không thư viện ảo hóa).
-Đang chạy: Codex — P2-01 · Antigravity — P2-03
+Việc kế tiếp: hoàn tất P2-01 (2 lỗi smoke: embed profiles, keyset double) + nối 18+ vào /truyen; rồi P2-02 (Codex) và P2-05 (Antigravity).
+Đang chạy: Codex — (lượt sửa 2 của P2-01 bị dừng do máy thiếu RAM) · Antigravity — (rảnh)
 Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` vào PATH.)
 
 <!-- END-SUMMARY -->
@@ -29,14 +29,15 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P2-00 | X | done | main | contract + fixture + stub; 92 test |
 | P2-01 | X | doing | codex/P2-01 | dep P2-00 · API đọc công khai, rate limit IP |
 | P2-02 | X | todo | — | dep P2-00 (sau P2-01) · API cá nhân, `api.update_bookmark_note` |
-| P2-03 | G | doing | ag/P2-03-home-search | dep P2-00 · UI-01/02/03 (song song P2-01) |
-| P2-04 | G | todo | — | dep P2-03 · UI-04 + mục lục theo khoảng + JSON-LD |
+| P2-03 | G | done | main (8482a5c) | dep P2-00 · UI-01/02/03 (song song P2-01) |
+| P2-04 | G | done | main | UI-04 + TOC theo khoảng + JSON-LD; slug lạ: 200+noindex (giới hạn cacheComponents); E2E dev nguội chập chờn |
 | P2-05 | G | todo | — | dep P2-00 (thật: P2-01/02) · UI-05 trang đọc |
 | P2-06 | G | todo | — | dep P2-02, P2-07, P2-05 · me/ + sync sau đăng nhập |
 | P2-07 | X | todo | — | dep P2-02 · `api.sync_history` + route |
 | P2-08 | G | todo | — | dep tất cả · E2E với Supabase local |
 
 ## Nhật ký quyết định
+- 2026-12-09: Người dùng cho phép điều chỉnh bảng/hàm DB (migration mới, không sửa migration đã áp dụng) để hợp với web và mở rộng sau này; giữ RLS/`api.*`/pgTAP. Lỗi SQL gốc thiết kế (keyset numeric↔double, embed PostgREST mơ hồ) sửa bằng migration.
 - 2026-12-09: Truyện 18+ ẩn khỏi mọi danh sách với khách và người chưa bật xem 18+; lọc trong SQL (`p_include_mature`), service nhận `opts.includeMature` (bổ sung P2-01). Trang truyện 18+ có cổng tuổi (khách → đăng nhập).
 - 2026-12-09: Mục lục tải theo khoảng + content-visibility, không thư viện ảo hóa. Cache đọc công khai nằm ở service (P2-01), UI không bọc "use cache" thêm.
 - 2026-12-08: Supabase cloud `bsqvzhyzduoobneuhosv` = staging. Chỉ đẩy migration lên sau khi local đạt; người dùng tự chạy lệnh link/đẩy schema và tự giữ khóa (agent không dùng secret thật).
@@ -45,3 +46,4 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 - 2026-12-08: Cookie phiên HttpOnly theo §9.2 → Auth và dữ liệu cá nhân đi qua route server; client Supabase trình duyệt chỉ đọc công khai (ẩn danh). Áp dụng P1-04 (fix), P1-07, P1-08.
 - 2026-12-08: `bannedUntil` — nguồn sự thật là `profiles.banned_until` kiểm tra trong mọi `api.*`; claim JWT chỉ để chặn sớm.
 - 2026-12-08: Chọn workflow Claude (orchestrator) + Codex (backend, worktree `nifinovel-codex`) + Antigravity (frontend, worktree `nifinovel-ag`).
+- 2026-12-09: Slug không tồn tại ngoài `generateStaticParams` trả 200 + `noindex` + giao diện 404 (App Shell của cacheComponents cam kết status trước); không tra DB trong `proxy.ts`.
