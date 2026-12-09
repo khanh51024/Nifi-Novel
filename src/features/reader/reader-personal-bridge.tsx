@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { GuestHistorySyncOnce } from "@/features/library/guest-history-sync-once"
 import { useReaderSessionStore } from "@/features/reader/reader-session-store"
 import { useReaderSettingsStore } from "@/features/reader/reader-settings-store"
 import type { Bookmark, ReaderSettings } from "@/lib/contracts/library"
@@ -51,5 +52,7 @@ export function ReaderPersonalBridge({
     syncFromServerOnce,
   ])
 
-  return null
+  return isAuthenticated && userId ? (
+    <GuestHistorySyncOnce userId={userId} />
+  ) : null
 }

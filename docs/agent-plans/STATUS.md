@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P2 — Đọc truyện** · Cập nhật: 2026-12-09
-Việc kế tiếp: P2-06 (AG: khu me/, tab nội dung 18+, đổi E2E sang seed thật) → P2-08 E2E toàn luồng.
-Đang chạy: Codex — (rảnh) · Antigravity — P2-06 (chờ người dùng dán prompt)
+Việc kế tiếp: P2-08 (AG) E2E toàn luồng với Supabase local (+ cân nhắc chạy E2E trong CI) → đóng P2.
+Đang chạy: Codex — (rảnh) · Antigravity — (rảnh, chờ P2-08)
 Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` vào PATH.)
 
 <!-- END-SUMMARY -->
@@ -32,7 +32,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P2-03 | G | done | main (8482a5c) | dep P2-00 · UI-01/02/03 (song song P2-01) |
 | P2-04 | G | done | main | UI-04 + TOC theo khoảng + JSON-LD; slug lạ: 200+noindex (giới hạn cacheComponents); E2E dev nguội chập chờn |
 | P2-05 | G | done | main | UI-05 trang đọc; segment `[chapter]` parse `chuong-n`; P6-02: hash CSP `READER_INIT_SCRIPT` |
-| P2-06 | G | todo | — | dep P2-02, P2-07, P2-05 · me/ + sync sau đăng nhập |
+| P2-06 | G | done | main | me/ (lịch sử, yêu thích, dấu trang, cài đặt đọc, 18+) + sync khách; E2E đổi sang seed thật (30/30) |
 | P2-07 | X | done | main | `api.sync_history` + POST /me/history/sync (200 {synced}) |
 | P2-08 | G | todo | — | dep tất cả · E2E với Supabase local |
 

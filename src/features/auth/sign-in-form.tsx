@@ -25,6 +25,10 @@ import {
   TurnstileWidget,
 } from "@/features/auth/turnstile-widget"
 import {
+  clearGuestHistorySyncSessionFlag,
+  syncGuestHistory,
+} from "@/features/library/sync-guest-history"
+import {
   type AccountActionResponse,
   accountEndpoints,
   type SignInRequest,
@@ -133,6 +137,8 @@ export function SignInForm() {
     )
 
     if (result.ok) {
+      clearGuestHistorySyncSessionFlag()
+      await syncGuestHistory()
       window.location.assign(safeNext)
       return
     }

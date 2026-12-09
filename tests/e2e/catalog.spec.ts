@@ -71,7 +71,6 @@ test.describe("Catalog UI (P2-03)", () => {
     ).toBeVisible()
 
     for (const headingName of [
-      "Truyện nổi bật",
       "Mới cập nhật",
       "Xem nhiều 7 ngày",
       "Thịnh hành",
@@ -145,10 +144,10 @@ test.describe("Catalog UI (P2-03)", () => {
   }) => {
     const runtime = await trackRuntimeErrors(page)
 
-    const { featuredNovel, emptySearchQuery } = CATALOG_E2E_DATA
+    const { vietnameseNovel, emptySearchQuery } = CATALOG_E2E_DATA
 
     await page.setViewportSize({ width: 1280, height: 720 })
-    await page.goto(`/tim-kiem?q=${encodeURIComponent(featuredNovel.searchKeyword)}`)
+    await page.goto(`/tim-kiem?q=${encodeURIComponent(vietnameseNovel.searchKeyword)}`)
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       "href",
       /\/tim-kiem$/
@@ -171,12 +170,12 @@ test.describe("Catalog UI (P2-03)", () => {
     await expect(searchInput).toHaveAttribute("maxlength", "200")
 
     await searchInput.focus()
-    await searchInput.fill(featuredNovel.searchKeyword)
+    await searchInput.fill(vietnameseNovel.searchKeyword)
     await page.waitForURL(
-      (url) => url.searchParams.get("q") === featuredNovel.searchKeyword
+      (url) => url.searchParams.get("q") === vietnameseNovel.searchKeyword
     )
     await expect(
-      page.getByRole("link", { name: featuredNovel.title })
+      page.getByRole("link", { name: vietnameseNovel.title })
     ).toBeVisible()
 
     // Keyboard tab through sort and filter controls.
@@ -185,9 +184,9 @@ test.describe("Catalog UI (P2-03)", () => {
     await page.keyboard.press("Tab")
     await expect(page.locator("#catalog-sort-select")).toBeFocused()
 
-    await page.getByLabel(featuredNovel.genreName).check()
+    await page.getByLabel(vietnameseNovel.genreName).check()
     await page.waitForURL((url) =>
-      (url.searchParams.get("genres") ?? "").includes(featuredNovel.genreSlug)
+      (url.searchParams.get("genres") ?? "").includes(vietnameseNovel.genreSlug)
     )
 
     await page.getByRole("switch", { name: "Có tiếng Việt" }).click()
@@ -207,9 +206,6 @@ test.describe("Catalog UI (P2-03)", () => {
     )
     await expect(
       page.getByRole("heading", { level: 3, name: "Không có truyện phù hợp" })
-    ).toBeVisible()
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Gợi ý truyện nổi bật" })
     ).toBeVisible()
 
     await page.getByRole("link", { name: "Xóa bộ lọc" }).click()

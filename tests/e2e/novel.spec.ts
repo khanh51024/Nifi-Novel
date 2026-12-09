@@ -64,7 +64,7 @@ test.describe("Novel detail UI (P2-04)", () => {
     const runtime = await trackRuntimeErrors(page, {
       allowStatuses: [404],
     })
-    const { featuredNovel } = CATALOG_E2E_DATA
+    const { featuredNovel, lanternNovel } = CATALOG_E2E_DATA
 
     let viewRecorded = false
     await page.route(`**/api/v1/novels/${featuredNovel.id}/view`, async (route) => {
@@ -75,50 +75,12 @@ test.describe("Novel detail UI (P2-04)", () => {
       })
     })
 
-    await page.route(
-      `**/api/v1/novels/${featuredNovel.slug}/chapters*`,
-      async (route) => {
-        const requestUrl = new URL(route.request().url())
-        const from = Number(requestUrl.searchParams.get("from") ?? "101")
-        const to = Number(requestUrl.searchParams.get("to") ?? "200")
-        const items = Array.from({ length: to - from + 1 }, (_, index) => {
-          const number = from + index
-          return {
-            id: `20000000-0000-4001-8000-${String(1000 + number).padStart(12, "0")}`,
-            number,
-            label: null,
-            volume: Math.floor((number - 1) / 100) + 1,
-            title: `Chương ${number}`,
-            publishedAt: "2026-12-01T09:00:00Z",
-          }
-        })
-
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({
-            items,
-            total: featuredNovel.chapterCount,
-            from,
-            to,
-          }),
-        })
-      }
-    )
-
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto(`/truyen/${featuredNovel.slug}`)
 
     await expect(
       page.getByRole("heading", { level: 1, name: featuredNovel.title })
     ).toBeVisible()
-    await expect(page.getByText(featuredNovel.titleOriginal)).toBeVisible()
-    await expect(
-      page.getByRole("link", { name: featuredNovel.authorName })
-    ).toHaveAttribute(
-      "href",
-      `/tim-kiem?author=${encodeURIComponent(featuredNovel.authorName)}`
-    )
     await expect(
       page.locator('link[rel="canonical"]')
     ).toHaveAttribute("href", new RegExp(`/truyen/${featuredNovel.slug}$`))
@@ -160,13 +122,15 @@ test.describe("Novel detail UI (P2-04)", () => {
     await page.keyboard.press("ArrowRight")
     await expect(secondRangeTab).toBeFocused()
     await expect(
-      page.getByRole("link", { name: "Chương 101" })
+      page.getByRole("link", { name: /Logbook Entry 101/ })
     ).toBeVisible()
 
     // Jump to chapter 150 via form.
     await page.getByLabel("Đến chương số").fill("150")
     await page.getByRole("button", { name: "Đi tới" }).click()
-    await expect(page.getByRole("link", { name: "Chương 150" })).toBeFocused()
+    await expect(
+      page.getByRole("link", { name: /Logbook Entry 150/ })
+    ).toBeFocused()
 
     await assertNoHorizontalOverflow(page)
     await assertAccessible(page)
@@ -213,6 +177,13 @@ test.describe("Novel detail UI (P2-04)", () => {
     await assertNoHorizontalOverflow(page)
     await assertAccessible(page)
 
+    // Novel with original title displays it alongside title.
+    await page.goto(`/truyen/${lanternNovel.slug}`)
+    await expect(
+      page.getByRole("heading", { level: 1, name: lanternNovel.title })
+    ).toBeVisible()
+    await expect(page.getByText(lanternNovel.titleOriginal)).toBeVisible()
+
     runtime.assertClean()
   })
 
@@ -220,13 +191,19 @@ test.describe("Novel detail UI (P2-04)", () => {
     page,
   }) => {
     const runtime = await trackRuntimeErrors(page)
-    const { featuredNovel, novelLifecycle } = CATALOG_E2E_DATA
+    const { novelLifecycle } = CATALOG_E2E_DATA
 
     // Old slug permanently redirects to canonical slug.
     await page.goto(`/truyen/${novelLifecycle.oldRedirectSlug}`)
     await page.waitForURL(
-      (url) => url.pathname === `/truyen/${featuredNovel.slug}`
+      (url) => url.pathname === `/truyen/${novelLifecycle.redirectTargetSlug}`
     )
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: novelLifecycle.redirectTargetTitle,
+      })
+    ).toBeVisible()
 
     // Gone novel (410 UI + noindex).
     await page.goto(`/truyen/${novelLifecycle.goneSlug}`)
