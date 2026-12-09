@@ -13,6 +13,7 @@ import {
   type BookmarkCreate,
   type FavoriteItem,
   type HistoryItem,
+  type HistorySyncInput,
   type ProgressInput,
   type UserSettings,
 } from "@/lib/contracts/library";
@@ -220,6 +221,14 @@ export async function saveProgress(actor: Actor, novelId: string, input: Progres
     p_percent: input.percent,
     p_client_ts: input.clientTs,
   }, actor);
+}
+
+export async function syncHistory(actor: Actor, input: HistorySyncInput): Promise<number> {
+  const synced = await rpc("sync_history", { p_items: input.items }, actor);
+  if (typeof synced !== "number" || !Number.isInteger(synced) || synced < 0 || synced > input.items.length) {
+    throw new ApiProblem("INTERNAL");
+  }
+  return synced;
 }
 
 export async function deleteProgress(actor: Actor, novelId: string | null): Promise<void> {
