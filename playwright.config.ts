@@ -21,9 +21,10 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
-    command: "pnpm dev",
+    // E2E_PROD=1: chạy trên bản build (ổn định, không biên dịch nguội như dev server).
+    command: process.env.E2E_PROD ? `pnpm build && pnpm exec next start -p ${PORT}` : "pnpm dev",
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
+    timeout: process.env.E2E_PROD ? 300_000 : 120_000,
   },
 });
