@@ -24,7 +24,7 @@ $$
            case when s.rating_count > 0 then round(s.rating_sum::numeric / s.rating_count, 2) end rating_avg,
            s.latest_chapter_at,
            case
-             when p_sort = 'new'       then extract(epoch from n.published_at)
+             when p_sort = 'new'       then extract(epoch from n.published_at)::double precision
              when p_sort = 'favorites' then s.favorite_count::double precision
              when p_sort = 'views'     then s.views_7d::double precision
              when p_sort = 'trending'  then s.trend_score::double precision
@@ -33,7 +33,7 @@ $$
                   round((0.6 * ts_rank_cd(n.search_vector, t.tsq, 32)
                        + 0.3 * extensions.word_similarity(t.norm, coalesce(n.title_search, ''))
                        + 0.1 * least(ln(1 + s.favorite_count) / ln(10001), 1))::numeric, 6)::double precision
-             else extract(epoch from coalesce(s.latest_chapter_at, n.published_at))
+             else extract(epoch from coalesce(s.latest_chapter_at, n.published_at))::double precision
            end as sort_value
     from t, public.novels n join public.novel_stats s on s.novel_id = n.id
     where (t.norm is null

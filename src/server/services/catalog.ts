@@ -249,7 +249,8 @@ async function getPublicNovel(slug: string): Promise<NovelResult> {
 }
 
 async function readNovel(client: CatalogClient, slug: string, includeMature: boolean): Promise<NovelResult> {
-  const columns = `${cardColumns},description,author_name,published_at,uploader:profiles(username,display_name)`;
+  const columns = `${cardColumns},description,author_name,published_at,
+    uploader:profiles!novels_uploader_id_fkey(username,display_name)`;
   const row = await read(publicNovels(client, columns, includeMature)
     .eq("slug", slug).maybeSingle().overrideTypes<DetailRow | null, { merge: false }>());
 

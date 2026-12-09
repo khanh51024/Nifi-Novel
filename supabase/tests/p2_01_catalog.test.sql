@@ -152,5 +152,32 @@ select is(pg_temp.query_as('anon', null, null,
   format($q$select slug from public.get_similar_novels(%L, 1, true)$q$, pg_temp.id('public'))),
   'p103-another', 'similarity still applies guest RLS with the opt-in flag');
 
+insert into public.novels (id, slug, title, author_name, uploader_id, source_lang, moderation_status, published_at)
+select pg_temp.id(label), 'p201-' || label, 'Keyset fixture', 'P201 Keyset Author', pg_temp.id('author'),
+  'en', 'approved', '2026-12-09 10:00:00.284912+00'
+from (values ('keyset-one'), ('keyset-two'), ('keyset-three')) as fixtures(label);
+
+update public.novel_stats set latest_chapter_at = '2026-12-09 11:00:00.284912+00'
+where novel_id in (pg_temp.id('keyset-one'), pg_temp.id('keyset-two'), pg_temp.id('keyset-three'));
+
+-- Round-trip the sort value and ID through JSON between pages, as the API cursor does.
+select is(pg_temp.query_as('anon', null, null, format($q$
+  with recursive pages(page_number, page_cursor) as (
+    select 1, jsonb_build_object('v', sort_value, 'i', id)
+    from public.search_novels(p_author => 'P201 Keyset Author', p_sort => %1$L, p_limit => 1)
+    union all
+    select pages.page_number + 1, jsonb_build_object('v', next_page.sort_value, 'i', next_page.id)
+    from pages
+    cross join lateral public.search_novels(p_author => 'P201 Keyset Author', p_sort => %1$L, p_limit => 1,
+      p_after_value => (pages.page_cursor ->> 'v')::double precision,
+      p_after_id => (pages.page_cursor ->> 'i')::uuid) as next_page
+    where pages.page_number < 4
+  )
+  select string_agg(page_cursor ->> 'i', ',' order by page_number) from pages$q$, sort_mode)),
+  (select string_agg(pg_temp.id(label)::text, ',' order by pg_temp.id(label) desc)
+   from (values ('keyset-one'), ('keyset-two'), ('keyset-three')) as fixtures(label)),
+  format('search sorted by %s visits each of three tied novels once', sort_mode))
+from (values ('new'), ('updated')) as sorts(sort_mode);
+
 select * from finish();
 rollback;

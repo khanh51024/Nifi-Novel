@@ -115,6 +115,8 @@ describe("catalog public reads", () => {
       uploader: { username: "uploader", display_name: "Người đăng" } }],
     [chapterRow], [{ ...chapterRow, number: 5, chapter_translations: [] }]);
     const result = await getNovel("truyen-mau");
+    expect(new URL(requestAt(0).url).searchParams.get("select"))
+      .toContain("uploader:profiles!novels_uploader_id_fkey(username,display_name)");
     expect(result.kind).toBe("ok");
     if (result.kind !== "ok") throw new Error("Expected a published novel");
     expect(novelDetailSchema.parse(result.novel)).toMatchObject({
