@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P2 — Đọc truyện** · Cập nhật: 2026-12-09
-Việc kế tiếp: hoàn tất P2-01 (2 lỗi smoke: embed profiles, keyset double) + nối 18+ vào /truyen; rồi P2-02 (Codex) và P2-05 (Antigravity).
-Đang chạy: Codex — (lượt sửa 2 của P2-01 bị dừng do máy thiếu RAM) · Antigravity — (rảnh)
+Việc kế tiếp: hoàn tất P2-01 (2 lỗi smoke: embed profiles, keyset double) + nối 18+ vào /truyen; rồi P2-02 (Codex) → P2-07; Antigravity chờ P2-06 (cần P2-02/P2-07).
+Đang chạy: Codex — P2-01 (sửa lượt 2, chạy lại) · Antigravity — (rảnh)
 Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` vào PATH.)
 
 <!-- END-SUMMARY -->
@@ -31,7 +31,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P2-02 | X | todo | — | dep P2-00 (sau P2-01) · API cá nhân, `api.update_bookmark_note` |
 | P2-03 | G | done | main (8482a5c) | dep P2-00 · UI-01/02/03 (song song P2-01) |
 | P2-04 | G | done | main | UI-04 + TOC theo khoảng + JSON-LD; slug lạ: 200+noindex (giới hạn cacheComponents); E2E dev nguội chập chờn |
-| P2-05 | G | todo | — | dep P2-00 (thật: P2-01/02) · UI-05 trang đọc |
+| P2-05 | G | done | main | UI-05 trang đọc; segment `[chapter]` parse `chuong-n`; P6-02: hash CSP `READER_INIT_SCRIPT` |
 | P2-06 | G | todo | — | dep P2-02, P2-07, P2-05 · me/ + sync sau đăng nhập |
 | P2-07 | X | todo | — | dep P2-02 · `api.sync_history` + route |
 | P2-08 | G | todo | — | dep tất cả · E2E với Supabase local |
