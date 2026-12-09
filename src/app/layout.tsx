@@ -8,6 +8,7 @@ import {
 } from "next/font/google"
 
 import { AppToaster } from "@/components/common/app-toaster"
+import { QueryProvider } from "@/components/common/query-provider"
 import {
   THEME_INIT_SCRIPT,
   ThemeProvider,
@@ -84,7 +85,7 @@ export default function RootLayout({
             <SkipLink />
             <SiteHeader />
             <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
-              {children}
+              <QueryProvider>{children}</QueryProvider>
             </main>
             <SiteFooter />
             <AppToaster />
