@@ -24,7 +24,11 @@ import {
   requiresMatureAccess,
   searchNovels,
 } from "@/server/services/catalog"
-import { getHistory, getSettings, isFavorite } from "@/server/services/library"
+import {
+  getNovelProgress,
+  getSettings,
+  isFavorite,
+} from "@/server/services/library"
 
 export async function generateStaticParams() {
   const { items } = await searchNovels({
@@ -137,11 +141,10 @@ async function NovelPersonalActions({
     )
   }
 
-  const [favorited, historyPage] = await Promise.all([
+  const [favorited, historyMatch] = await Promise.all([
     isFavorite(actor, novelId),
-    getHistory(actor, { limit: 50 }),
+    getNovelProgress(actor, novelId),
   ])
-  const historyMatch = historyPage.items.find((item) => item.novelId === novelId)
 
   return (
     <NovelActions

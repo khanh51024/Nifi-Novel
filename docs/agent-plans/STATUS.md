@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P2 — Đọc truyện** · Cập nhật: 2026-12-09
-Việc kế tiếp: P2-02 (Codex, gồm seed) → P2-07; sau đó AG đổi fixture E2E sang seed thật + P2-06. E2E UI hiện fail với DB thật (fixture stub), CI chưa chạy E2E.
-Đang chạy: Codex — P2-02 · Antigravity — (rảnh)
+Việc kế tiếp: P2-07 (Codex) → P2-06 (AG) + AG đổi fixture E2E sang seed thật (`scripts/seed/README.md`). CI chưa chạy E2E.
+Đang chạy: Codex — P2-07 · Antigravity — (rảnh)
 Câu hỏi chờ người dùng: không. (Docker cài per-user: thêm `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` vào PATH.)
 
 <!-- END-SUMMARY -->
@@ -28,7 +28,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P1-11 | C | done | main (dbc11bc) | CI xanh: app, audit, db (pgTAP), Dependabot |
 | P2-00 | X | done | main | contract + fixture + stub; 92 test |
 | P2-01 | X | done | main (b5c7677) | API đọc công khai, rate limit IP, 18+ trong SQL; orchestrator sửa keyset (15 chữ số) + nối cổng 18+ vào UI |
-| P2-02 | X | todo | — | dep P2-00 (sau P2-01) · API cá nhân, `api.update_bookmark_note` |
+| P2-02 | X | done | main (1d398c8) | API cá nhân + seed E2E (p202-*); orchestrator thêm `connection()` cho phiên Supabase |
 | P2-03 | G | done | main (8482a5c) | dep P2-00 · UI-01/02/03 (song song P2-01) |
 | P2-04 | G | done | main | UI-04 + TOC theo khoảng + JSON-LD; slug lạ: 200+noindex (giới hạn cacheComponents); E2E dev nguội chập chờn |
 | P2-05 | G | done | main | UI-05 trang đọc; segment `[chapter]` parse `chuong-n`; P6-02: hash CSP `READER_INIT_SCRIPT` |
@@ -49,3 +49,4 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 - 2026-12-09: Slug không tồn tại ngoài `generateStaticParams` trả 200 + `noindex` + giao diện 404 (App Shell của cacheComponents cam kết status trước); không tra DB trong `proxy.ts`.
 - 2026-12-09: Cursor keyset: `sort_value` chuẩn hóa 15 chữ số có nghĩa trong SQL (float8→numeric) để round-trip qua jsonb/PostgREST/JSON chính xác.
 - 2026-12-09: `codex-task.sh` đóng stdin (`</dev/null`) — chạy nền trước đó treo ở "Reading additional input from stdin".
+- 2026-12-09: `createServerSupabaseClient` gọi `await connection()` sau `cookies()`: supabase-js đọc `Date.now()` khi nạp phiên, gây lỗi prerender Cache Components.

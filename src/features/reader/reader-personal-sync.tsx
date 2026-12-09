@@ -1,6 +1,10 @@
 import { ReaderPersonalBridge } from "@/features/reader/reader-personal-bridge"
 import { getActor } from "@/server/auth/get-actor"
-import { getBookmarks, getHistory, getSettings } from "@/server/services/library"
+import {
+  getBookmarks,
+  getNovelProgress,
+  getSettings,
+} from "@/server/services/library"
 
 export interface ReaderPersonalSyncProps {
   novelId: string
@@ -25,19 +29,16 @@ export async function ReaderPersonalSync({
     )
   }
 
-  // TODO(P2-02): đổi getHistory(limit 50) sang library.getNovelProgress(actor, novelId) khi P2-02 merge.
-  const [settings, bookmarks, historyPage] = await Promise.all([
+  const [settings, bookmarks, progress] = await Promise.all([
     getSettings(actor),
     getBookmarks(actor, { novelId }),
-    getHistory(actor, { limit: 50 }),
+    getNovelProgress(actor, novelId),
   ])
 
   const chapterBookmarks = bookmarks.filter(
     (item) => item.chapterId === chapterId
   )
-  const novelHistory = historyPage.items.find(
-    (item) => item.novelId === novelId && item.chapterId === chapterId
-  )
+  const novelHistory = progress?.chapterId === chapterId ? progress : null
 
   return (
     <ReaderPersonalBridge
