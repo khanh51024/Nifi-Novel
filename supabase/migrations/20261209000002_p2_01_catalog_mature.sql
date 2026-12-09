@@ -23,7 +23,9 @@ $$
            s.chapter_count, s.translated_chapter_count, s.favorite_count,
            case when s.rating_count > 0 then round(s.rating_sum::numeric / s.rating_count, 2) end rating_avg,
            s.latest_chapter_at,
-           case
+           -- float8 -> numeric keeps 15 significant digits (DBL_DIG), the same rounding jsonb/PostgREST apply to the
+           -- cursor; normalising here makes the cursor round-trip exactly (epoch with microseconds has 16 digits).
+           (case
              when p_sort = 'new'       then extract(epoch from n.published_at)::double precision
              when p_sort = 'favorites' then s.favorite_count::double precision
              when p_sort = 'views'     then s.views_7d::double precision
@@ -34,7 +36,7 @@ $$
                        + 0.3 * extensions.word_similarity(t.norm, coalesce(n.title_search, ''))
                        + 0.1 * least(ln(1 + s.favorite_count) / ln(10001), 1))::numeric, 6)::double precision
              else extract(epoch from coalesce(s.latest_chapter_at, n.published_at))::double precision
-           end as sort_value
+           end)::numeric::double precision as sort_value
     from t, public.novels n join public.novel_stats s on s.novel_id = n.id
     where (t.norm is null
            or n.search_vector @@ t.tsq
