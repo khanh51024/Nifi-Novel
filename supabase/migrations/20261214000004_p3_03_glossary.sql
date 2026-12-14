@@ -7,16 +7,37 @@ returns boolean language sql stable set search_path = '' as $$
     ))
 $$;
 
-create function api.get_novel_glossary(p_actor uuid, p_novel uuid)
+create function private.p3_can_manage(p_actor uuid, p_glossary uuid, p_staff_session boolean)
+returns boolean language sql stable set search_path = '' as $$
+  select (p_staff_session is true and private.is_staff(p_actor)) or exists (
+    select 1 from public.glossaries g join public.novels n on n.id = g.novel_id
+    where g.id = p_glossary and n.uploader_id = p_actor
+  )
+$$;
+
+create function private.p3_assert_novel_manager(p_actor uuid, p_novel uuid, p_staff_session boolean)
+returns public.novels language plpgsql stable set search_path = '' as $$
+declare
+  n public.novels;
+begin
+  select * into n from public.novels where id = p_novel and deleted_at is null;
+  if not found then perform private.raise('PT404', 'Không tìm thấy truyện'); end if;
+  if (n.uploader_id = p_actor) is not true
+     and not (p_staff_session is true and private.is_staff(p_actor)) then
+    perform private.raise('PT403', 'Bạn không phải chủ truyện');
+  end if;
+  return n;
+end $$;
+
+create function api.get_novel_glossary(p_actor uuid, p_slug text, p_staff_session boolean)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
   n public.novels;
   g public.glossaries;
 begin
   if p_actor is not null then perform private.assert_active(p_actor); end if;
-  select * into n from public.novels where id = p_novel and deleted_at is null;
-  if not found or (n.uploader_id is distinct from p_actor and not private.is_staff(p_actor)
-                   and not private.p3_can_view_novel(p_actor, n)) then
+  select * into n from public.novels where slug = p_slug and deleted_at is null;
+  if not found or not private.translation_novel_visible(n, p_actor, p_staff_session) then
     perform private.raise('PT404', 'Không tìm thấy truyện');
   end if;
   select * into g from public.glossaries where scope = 'novel' and novel_id = n.id;
@@ -27,7 +48,7 @@ create index glossary_terms_creation_idx
   on public.glossary_terms (glossary_id, created_at desc, id desc);
 
 create function api.list_novel_terms(p_actor uuid, p_glossary uuid, p_status public.term_status,
-  p_after_at timestamptz, p_after_id uuid, p_limit int)
+  p_after_at timestamptz, p_after_id uuid, p_limit int, p_staff_session boolean)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
   n public.novels;
@@ -40,7 +61,7 @@ begin
   select n1.* into n from public.glossaries g join public.novels n1 on n1.id = g.novel_id
     where g.id = p_glossary and g.scope = 'novel' and n1.deleted_at is null;
   if not found then perform private.raise('PT404', 'Không tìm thấy bảng thuật ngữ'); end if;
-  v_manage := n.uploader_id is not distinct from p_actor and p_actor is not null or private.is_staff(p_actor);
+  v_manage := private.p3_can_manage(p_actor, p_glossary, p_staff_session);
   if not v_manage then
     if not private.p3_can_view_novel(p_actor, n) then
       perform private.raise('PT404', 'Không tìm thấy bảng thuật ngữ');
@@ -95,7 +116,8 @@ begin
   end if;
 end $$;
 
-create function private.p3_decide_term(p_actor uuid, p_term uuid, p_approve boolean, p_note text, p_novel_only boolean)
+create function private.p3_decide_term(p_actor uuid, p_term uuid, p_approve boolean, p_note text,
+  p_novel_only boolean, p_staff_session boolean)
 returns void language plpgsql set search_path = '' as $$
 declare
   t public.glossary_terms;
@@ -107,10 +129,12 @@ begin
   if not found or (p_novel_only and g.scope <> 'novel') then
     perform private.raise('PT404', 'Không tìm thấy đề xuất');
   end if;
-  if not private.can_manage_glossary(p_actor, g.id) then
+  if not private.p3_can_manage(p_actor, g.id, p_staff_session) then
     perform private.raise('PT403', 'Không có quyền duyệt');
   end if;
-  if g.scope = 'novel' then perform private.assert_author_of(p_actor, g.novel_id); end if;
+  if g.scope = 'novel' then
+    perform private.p3_assert_novel_manager(p_actor, g.novel_id, p_staff_session);
+  end if;
   select * into t from public.glossary_terms where id = p_term and glossary_id = g.id for update;
   if not found or t.status <> 'proposed' then perform private.raise('PT409', 'Đề xuất đã được xử lý'); end if;
   if p_approve is null or coalesce(char_length(p_note), 0) > 300 then
@@ -137,20 +161,21 @@ begin
   perform private.set_actor(p_actor);
   perform private.assert_active(p_actor);
   perform private.enforce_rate_limit('term-decision:' || p_actor, 200, 3600);
-  perform private.p3_decide_term(p_actor, p_term, p_approve, null, false);
+  perform private.p3_decide_term(p_actor, p_term, p_approve, null, false, true);
 end $$;
 
-create function api.decide_term(p_actor uuid, p_term uuid, p_approve boolean, p_note text)
+create function api.decide_term(p_actor uuid, p_term uuid, p_approve boolean, p_note text, p_staff_session boolean)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   perform private.set_actor(p_actor);
   perform private.assert_active(p_actor);
   perform private.enforce_rate_limit('term-decision:' || p_actor, 200, 3600);
-  perform private.p3_decide_term(p_actor, p_term, p_approve, p_note, true);
+  perform private.p3_decide_term(p_actor, p_term, p_approve, p_note, true, p_staff_session);
 end $$;
 
 create function private.p3_propose_term(p_actor uuid, p_glossary uuid, p_source text, p_target text,
-  p_type public.term_type, p_note text, p_replaces uuid, p_aliases text[], p_priority int, p_novel_only boolean)
+  p_type public.term_type, p_note text, p_replaces uuid, p_aliases text[], p_priority int,
+  p_novel_only boolean, p_staff_session boolean)
 returns jsonb language plpgsql set search_path = '' as $$
 declare
   g public.glossaries;
@@ -163,7 +188,7 @@ begin
   select * into g from public.glossaries where id = p_glossary for no key update;
   if not found then
     -- With no glossary ID yet, the manager sends the novel UUID as the path ID.
-    n := private.assert_author_of(p_actor, p_glossary);
+    n := private.p3_assert_novel_manager(p_actor, p_glossary, p_staff_session);
     if n.source_lang = 'vi' then perform private.raise('PT400', 'Truyện tiếng Việt không có bảng dịch'); end if;
     insert into public.glossaries (scope, novel_id, source_lang) values ('novel', n.id, n.source_lang)
       on conflict (novel_id) where scope = 'novel' do nothing;
@@ -172,7 +197,7 @@ begin
   if p_novel_only and g.scope <> 'novel' then
     perform private.raise('PT404', 'Không tìm thấy bảng thuật ngữ');
   end if;
-  v_manage := private.can_manage_glossary(p_actor, g.id);
+  v_manage := private.p3_can_manage(p_actor, g.id, p_staff_session);
   if g.scope = 'novel' then
     select * into n from public.novels where id = g.novel_id and deleted_at is null;
     if not found or (not v_manage and not private.p3_can_view_novel(p_actor, n)) then
@@ -201,7 +226,9 @@ begin
     (glossary_id, source_term, target_term, term_type, note, replaces_term_id, proposed_by, aliases, priority)
   values (g.id, p_source, p_target, coalesce(p_type, 'other'), p_note, p_replaces, p_actor, p_aliases, p_priority)
     returning id into v_id;
-  if v_manage then perform private.p3_decide_term(p_actor, v_id, true, null, p_novel_only); end if;
+  if v_manage then
+    perform private.p3_decide_term(p_actor, v_id, true, null, p_novel_only, p_staff_session);
+  end if;
   return jsonb_build_object('id', v_id, 'glossaryId', g.id,
     'status', case when v_manage then 'approved' else 'proposed' end);
 end $$;
@@ -209,16 +236,17 @@ end $$;
 create or replace function api.propose_term(p_actor uuid, p_glossary uuid, p_source text, p_target text,
   p_type public.term_type, p_note text, p_replaces uuid default null)
 returns uuid language sql security definer set search_path = '' as $$
-  select (private.p3_propose_term(p_actor, p_glossary, p_source, p_target, p_type, p_note, p_replaces, '{}', 50, false)->>'id')::uuid
+  select (private.p3_propose_term(p_actor, p_glossary, p_source, p_target, p_type, p_note, p_replaces, '{}', 50, false, true)->>'id')::uuid
 $$;
 
 create function api.propose_term(p_actor uuid, p_glossary uuid, p_source text, p_target text,
-  p_type public.term_type, p_note text, p_replaces uuid, p_aliases text[], p_priority int)
+  p_type public.term_type, p_note text, p_replaces uuid, p_aliases text[], p_priority int, p_staff_session boolean)
 returns jsonb language sql security definer set search_path = '' as $$
-  select private.p3_propose_term(p_actor, p_glossary, p_source, p_target, p_type, p_note, p_replaces, p_aliases, p_priority, true)
+  select private.p3_propose_term(p_actor, p_glossary, p_source, p_target, p_type, p_note, p_replaces,
+    p_aliases, p_priority, true, p_staff_session)
 $$;
 
-create function private.p3_delete_term(p_actor uuid, p_term uuid, p_novel_only boolean)
+create function private.p3_delete_term(p_actor uuid, p_term uuid, p_novel_only boolean, p_staff_session boolean)
 returns void language plpgsql set search_path = '' as $$
 declare
   g public.glossaries;
@@ -237,7 +265,7 @@ begin
   end if;
   select * into t from public.glossary_terms where id = p_term and glossary_id = g.id for update;
   if not found then return; end if;
-  if not private.can_manage_glossary(p_actor, g.id)
+  if not private.p3_can_manage(p_actor, g.id, p_staff_session)
      and not (t.proposed_by is not distinct from p_actor and t.status = 'proposed') then
     perform private.raise('PT403', 'Không có quyền xóa');
   end if;
@@ -246,15 +274,15 @@ end $$;
 
 create or replace function api.delete_term(p_actor uuid, p_term uuid)
 returns void language sql security definer set search_path = '' as $$
-  select private.p3_delete_term(p_actor, p_term, false)
+  select private.p3_delete_term(p_actor, p_term, false, true)
 $$;
 
-create function api.delete_term(p_actor uuid, p_term uuid, p_novel_only boolean)
+create function api.delete_term(p_actor uuid, p_term uuid, p_staff_session boolean)
 returns void language sql security definer set search_path = '' as $$
-  select private.p3_delete_term(p_actor, p_term, p_novel_only is distinct from false)
+  select private.p3_delete_term(p_actor, p_term, true, p_staff_session)
 $$;
 
-create function api.import_terms(p_actor uuid, p_glossary uuid, p_rows jsonb)
+create function api.import_terms(p_actor uuid, p_glossary uuid, p_rows jsonb, p_staff_session boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   g public.glossaries;
@@ -274,7 +302,7 @@ begin
   perform private.assert_active(p_actor);
   select * into g from public.glossaries where id = p_glossary and scope = 'novel' for no key update;
   if not found then perform private.raise('PT404', 'Không tìm thấy bảng thuật ngữ'); end if;
-  perform private.assert_author_of(p_actor, g.novel_id);
+  perform private.p3_assert_novel_manager(p_actor, g.novel_id, p_staff_session);
   perform private.enforce_rate_limit('term-import:' || p_actor, 10, 3600);
   if jsonb_typeof(p_rows) is distinct from 'array' then
     perform private.raise('PT400', 'Danh sách thuật ngữ không hợp lệ');
@@ -366,7 +394,8 @@ begin
   return v_id;
 end $$;
 
-create or replace function api.resolve_translation_feedback(p_actor uuid, p_feedback uuid, p_status public.feedback_status)
+create function api.resolve_translation_feedback(p_actor uuid, p_feedback uuid, p_status public.feedback_status,
+  p_staff_session boolean)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
   v_novel uuid;
@@ -378,12 +407,17 @@ begin
   select c.novel_id, f.status into v_novel, v_status from public.translation_feedback f
     join public.chapter_translations t on t.id = f.translation_id join public.chapters c on c.id = t.chapter_id
     where f.id = p_feedback for update of f;
-  perform private.assert_author_of(p_actor, v_novel);
+  perform private.p3_assert_novel_manager(p_actor, v_novel, p_staff_session);
   if v_status = p_status then return; end if;
   if v_status <> 'open' then perform private.raise('PT409', 'Báo lỗi đã được xử lý'); end if;
   perform private.enforce_rate_limit('tfeedback-resolve:' || p_actor, 200, 3600);
   update public.translation_feedback set status = p_status, handled_by = p_actor, handled_at = now() where id = p_feedback;
 end $$;
+
+create or replace function api.resolve_translation_feedback(p_actor uuid, p_feedback uuid, p_status public.feedback_status)
+returns void language sql security definer set search_path = '' as $$
+  select api.resolve_translation_feedback(p_actor, p_feedback, p_status, true)
+$$;
 
 create function private.p3_source_paragraph(p_content text, p_index int)
 returns text language sql immutable set search_path = '' as $$
@@ -396,11 +430,11 @@ returns text language sql immutable set search_path = '' as $$
 $$;
 
 create function api.list_translation_feedback(p_actor uuid, p_novel uuid, p_status public.feedback_status,
-  p_after_at timestamptz, p_after_id uuid, p_limit int)
+  p_after_at timestamptz, p_after_id uuid, p_limit int, p_staff_session boolean)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
   perform private.assert_active(p_actor);
-  perform private.assert_author_of(p_actor, p_novel);
+  perform private.p3_assert_novel_manager(p_actor, p_novel, p_staff_session);
   if coalesce(p_limit, 0) not between 1 and 101 or (p_after_at is null) <> (p_after_id is null) then
     perform private.raise('PT400', 'Phân trang không hợp lệ');
   end if;
@@ -436,7 +470,8 @@ begin
   );
 end $$;
 
-create function private.p3_translation_edit_context(p_actor uuid, p_translation uuid, p_index int)
+create function private.p3_translation_edit_context(p_actor uuid, p_translation uuid, p_index int,
+  p_staff_session boolean)
 returns uuid language plpgsql stable set search_path = '' as $$
 declare
   t public.chapter_translations;
@@ -445,31 +480,59 @@ begin
   select t1.* into t from public.chapter_translations t1 join public.chapters c on c.id = t1.chapter_id
     where t1.id = p_translation and t1.status = 'done' and c.deleted_at is null;
   if not found then perform private.raise('PT404', 'Không tìm thấy bản dịch'); end if;
-  perform private.assert_author_of(p_actor, private.chapter_novel(t.chapter_id));
+  perform private.p3_assert_novel_manager(p_actor, private.chapter_novel(t.chapter_id), p_staff_session);
   if p_index is null or p_index < 0 or p_index >= t.total_paragraphs then
     perform private.raise('PT400', 'Chỉ số đoạn không hợp lệ');
   end if;
   return t.chapter_id;
 end $$;
 
-create function api.check_translation_edit(p_actor uuid, p_translation uuid, p_index int)
+create function api.check_translation_edit(p_actor uuid, p_translation uuid, p_index int, p_staff_session boolean)
 returns uuid language sql stable security definer set search_path = '' as $$
-  select private.p3_translation_edit_context(p_actor, p_translation, p_index)
+  select private.p3_translation_edit_context(p_actor, p_translation, p_index, p_staff_session)
 $$;
 
-create function api.edit_translation_paragraph(p_actor uuid, p_translation uuid, p_index int, p_text text, p_review boolean)
+create function api.edit_translation_paragraph(p_actor uuid, p_translation uuid, p_index int, p_text text,
+  p_review boolean, p_staff_session boolean)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   v_chapter uuid;
+  t public.chapter_translations;
+  v_check text;
 begin
-  v_chapter := private.p3_translation_edit_context(p_actor, p_translation, p_index);
-  perform id from public.chapter_translations where id = p_translation for update;
-  perform api.edit_translation_paragraph(p_actor, p_translation, p_index, p_text);
-  if p_review is true and private.check_banned_terms(normalize(btrim(p_text), NFC)) is distinct from 'review' then
+  perform private.set_actor(p_actor);
+  select * into t from public.chapter_translations where id = p_translation for update;
+  v_chapter := private.p3_translation_edit_context(p_actor, p_translation, p_index, p_staff_session);
+  perform private.enforce_rate_limit('tedit:' || p_actor, 200, 3600);
+  p_text := normalize(trim(p_text), NFC);
+  if coalesce(char_length(p_text), 0) not between 1 and 5000 then
+    perform private.raise('PT400', 'Đoạn dịch phải từ 1 đến 5.000 ký tự');
+  end if;
+  v_check := private.check_banned_terms(p_text);
+  if v_check = 'block' then perform private.raise('PT422', 'Đoạn dịch chứa từ ngữ bị cấm'); end if;
+  if private.contains_link(p_text) or p_text ~ '<[a-zA-Z/!]' then
+    perform private.raise('PT422', 'Đoạn dịch không được chứa liên kết hoặc thẻ HTML');
+  end if;
+  update public.chapter_translations
+    set paragraphs = jsonb_set(paragraphs, array[p_index::text], to_jsonb(p_text))
+    where id = p_translation;
+  insert into private.audit_log (actor_id, action, table_name, row_id, old_data, new_data)
+  values (p_actor, 'EDIT_TRANSLATION', 'chapter_translations', p_translation::text,
+    jsonb_build_object('index', p_index, 'text', t.paragraphs -> p_index::text),
+    jsonb_build_object('index', p_index, 'text', p_text));
+  if v_check = 'review' or p_review is true then
     perform private.enqueue('chapter', v_chapter, 'ai_flag', null, 5,
       jsonb_build_object('translationEdit', jsonb_build_object('translationId', p_translation, 'index', p_index)));
   end if;
+  update public.translation_feedback set status = 'resolved', handled_by = p_actor, handled_at = now()
+    where translation_id = p_translation and paragraph_index = p_index and status = 'open';
   return v_chapter;
+end $$;
+
+create or replace function api.edit_translation_paragraph(p_actor uuid, p_translation uuid, p_index int, p_text text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform api.edit_translation_paragraph(p_actor, p_translation, p_index, p_text, false, true);
 end $$;
 
 create function api.get_keyword_rules()
@@ -489,40 +552,44 @@ $$;
 
 revoke all on function
   private.p3_can_view_novel(uuid, public.novels),
+  private.p3_can_manage(uuid, uuid, boolean),
+  private.p3_assert_novel_manager(uuid, uuid, boolean),
   private.p3_check_term(text, text, text[], text, int),
-  private.p3_decide_term(uuid, uuid, boolean, text, boolean),
-  private.p3_propose_term(uuid, uuid, text, text, public.term_type, text, uuid, text[], int, boolean),
-  private.p3_delete_term(uuid, uuid, boolean),
+  private.p3_decide_term(uuid, uuid, boolean, text, boolean, boolean),
+  private.p3_propose_term(uuid, uuid, text, text, public.term_type, text, uuid, text[], int, boolean, boolean),
+  private.p3_delete_term(uuid, uuid, boolean, boolean),
   private.p3_source_paragraph(text, int),
-  private.p3_translation_edit_context(uuid, uuid, int)
+  private.p3_translation_edit_context(uuid, uuid, int, boolean)
   from public, anon, authenticated, service_role;
 
 revoke all on function
-  api.get_novel_glossary(uuid, uuid),
-  api.list_novel_terms(uuid, uuid, public.term_status, timestamptz, uuid, int),
-  api.decide_term(uuid, uuid, boolean, text),
-  api.propose_term(uuid, uuid, text, text, public.term_type, text, uuid, text[], int),
+  api.get_novel_glossary(uuid, text, boolean),
+  api.list_novel_terms(uuid, uuid, public.term_status, timestamptz, uuid, int, boolean),
+  api.decide_term(uuid, uuid, boolean, text, boolean),
+  api.propose_term(uuid, uuid, text, text, public.term_type, text, uuid, text[], int, boolean),
   api.delete_term(uuid, uuid, boolean),
-  api.import_terms(uuid, uuid, jsonb),
+  api.import_terms(uuid, uuid, jsonb, boolean),
   api.create_translation_feedback(uuid, uuid, int, text, text),
-  api.list_translation_feedback(uuid, uuid, public.feedback_status, timestamptz, uuid, int),
-  api.check_translation_edit(uuid, uuid, int),
-  api.edit_translation_paragraph(uuid, uuid, int, text, boolean),
+  api.list_translation_feedback(uuid, uuid, public.feedback_status, timestamptz, uuid, int, boolean),
+  api.resolve_translation_feedback(uuid, uuid, public.feedback_status, boolean),
+  api.check_translation_edit(uuid, uuid, int, boolean),
+  api.edit_translation_paragraph(uuid, uuid, int, text, boolean, boolean),
   api.get_keyword_rules(),
   api.match_keyword_regex(text)
   from public, anon, authenticated;
 
 grant execute on function
-  api.get_novel_glossary(uuid, uuid),
-  api.list_novel_terms(uuid, uuid, public.term_status, timestamptz, uuid, int),
-  api.decide_term(uuid, uuid, boolean, text),
-  api.propose_term(uuid, uuid, text, text, public.term_type, text, uuid, text[], int),
+  api.get_novel_glossary(uuid, text, boolean),
+  api.list_novel_terms(uuid, uuid, public.term_status, timestamptz, uuid, int, boolean),
+  api.decide_term(uuid, uuid, boolean, text, boolean),
+  api.propose_term(uuid, uuid, text, text, public.term_type, text, uuid, text[], int, boolean),
   api.delete_term(uuid, uuid, boolean),
-  api.import_terms(uuid, uuid, jsonb),
+  api.import_terms(uuid, uuid, jsonb, boolean),
   api.create_translation_feedback(uuid, uuid, int, text, text),
-  api.list_translation_feedback(uuid, uuid, public.feedback_status, timestamptz, uuid, int),
-  api.check_translation_edit(uuid, uuid, int),
-  api.edit_translation_paragraph(uuid, uuid, int, text, boolean),
+  api.list_translation_feedback(uuid, uuid, public.feedback_status, timestamptz, uuid, int, boolean),
+  api.resolve_translation_feedback(uuid, uuid, public.feedback_status, boolean),
+  api.check_translation_edit(uuid, uuid, int, boolean),
+  api.edit_translation_paragraph(uuid, uuid, int, text, boolean, boolean),
   api.get_keyword_rules(),
   api.match_keyword_regex(text)
   to service_role;

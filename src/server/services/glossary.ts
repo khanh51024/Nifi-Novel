@@ -54,13 +54,17 @@ export async function readJson(request: Request): Promise<unknown> {
 }
 
 async function readRpc(name: string, args: Record<string, unknown>, actor: Actor | null) {
-  const { data, error } = await getServiceClient().rpc(name, { ...args, p_actor: actor?.userId ?? null });
+  const { data, error } = await getServiceClient().rpc(name, {
+    ...args,
+    p_actor: actor?.userId ?? null,
+    p_staff_session: actor?.aal === "aal2",
+  });
   if (error) throw error;
   return data;
 }
 
-export async function getNovelGlossary(id: string, actor: Actor | null) {
-  const data = await readRpc("get_novel_glossary", { p_novel: id }, actor);
+export async function getNovelGlossary(slug: string, actor: Actor | null) {
+  const data = await readRpc("get_novel_glossary", { p_slug: slug }, actor);
   return parseDatabaseResult(novelGlossarySchema, data);
 }
 
@@ -86,16 +90,20 @@ export async function proposeTerm(id: string, input: TermProposeInput, actor: Ac
     p_replaces: input.replacesTermId ?? null,
     p_aliases: input.aliases,
     p_priority: input.priority,
+    p_staff_session: actor.aal === "aal2",
   }, actor);
   return parseDatabaseResult(glossaryTermCreatedSchema, data);
 }
 
 export async function decideTerm(id: string, input: TermDecisionInput, actor: Actor) {
-  await rpc("decide_term", { p_term: id, p_approve: input.decision === "approved", p_note: input.note ?? null }, actor);
+  await rpc("decide_term", {
+    p_term: id, p_approve: input.decision === "approved", p_note: input.note ?? null,
+    p_staff_session: actor.aal === "aal2",
+  }, actor);
 }
 
 export async function deleteTerm(id: string, actor: Actor) {
-  await rpc("delete_term", { p_term: id, p_novel_only: true }, actor);
+  await rpc("delete_term", { p_term: id, p_staff_session: actor.aal === "aal2" }, actor);
 }
 
 type CsvRecord = { line: number; cells: string[] | null };
@@ -220,7 +228,9 @@ async function readCsvBody(request: Request) {
 
 export async function importTerms(id: string, request: Request, actor: Actor) {
   const { rows, errors } = parseTermsCsv(await readCsvBody(request));
-  const data = await rpc("import_terms", { p_glossary: id, p_rows: rows }, actor);
+  const data = await rpc("import_terms", {
+    p_glossary: id, p_rows: rows, p_staff_session: actor.aal === "aal2",
+  }, actor);
   const result = parseDatabaseResult(termImportResultSchema, data);
   return { ...result, errors: [...errors, ...result.errors].sort((a, b) => a.line - b.line) };
 }

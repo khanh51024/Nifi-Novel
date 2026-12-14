@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/v1/glossaries/[id]/terms/route";
 import { POST as importCsv } from "@/app/api/v1/glossaries/[id]/import/route";
+import { GET as getNovelGlossary } from "@/app/api/v1/novels/[slug]/glossary/route";
 import { POST as decide } from "@/app/api/v1/terms/[id]/decision/route";
 import { DELETE } from "@/app/api/v1/terms/[id]/route";
 
@@ -38,6 +39,31 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("glossary API", () => {
+  it("looks up the glossary by novel slug and keeps the response private", async () => {
+    const slug = "truyen-mau";
+    getClaims.mockResolvedValueOnce({ data: null });
+    const data = { glossaryId: null, sourceLang: "en", version: null };
+    rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ data });
+    const response = await getNovelGlossary(request(`/novels/${slug}/glossary`), {
+      params: Promise.resolve({ slug }),
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(await response.json()).toEqual(data);
+    expect(rpc).toHaveBeenLastCalledWith("get_novel_glossary", {
+      p_slug: slug, p_actor: null, p_staff_session: false,
+    });
+  });
+
+  it("returns 404 for an invisible novel", async () => {
+    const slug = "truyen-rieng";
+    rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ error: { code: "PT404" } });
+    const response = await getNovelGlossary(request(`/novels/${slug}/glossary`), {
+      params: Promise.resolve({ slug }),
+    });
+    expect(response.status).toBe(404);
+  });
+
   it.each([[reader, "proposed"], [owner, "approved"]])("returns the RPC status for %s", async (sub, status) => {
     getClaims.mockResolvedValueOnce({ data: { claims: { sub } } });
     rpc.mockResolvedValueOnce({ data: { id, glossaryId: id, status } });

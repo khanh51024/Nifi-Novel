@@ -1,7 +1,46 @@
-import { describe, expect, it } from "vitest";
-import { decodeGlossaryCursor, pageByCreation, parseTermsCsv } from "@/server/services/glossary";
+import { describe, expect, it, vi } from "vitest";
+import {
+  decideTerm, decodeGlossaryCursor, deleteTerm, getNovelGlossary, importTerms, listTerms,
+  pageByCreation, parseTermsCsv, proposeTerm,
+} from "@/server/services/glossary";
+
+const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("@/server/db/service-client", () => ({ getServiceClient: () => ({ rpc }) }));
 
 const header = "source_term,target_term,term_type,aliases,priority,note";
+
+it.each([["aal1", false], ["aal2", true]] as const)(
+  "forwards the %s session to every staff-aware glossary RPC",
+  async (aal, staffSession) => {
+    const id = "a1000000-0000-4000-8000-000000000001";
+    const actor = { userId: id, roles: ["moderator" as const], aal, bannedUntil: null };
+    rpc.mockReset()
+      .mockResolvedValueOnce({ data: { glossaryId: id, sourceLang: "en", version: 1 } })
+      .mockResolvedValueOnce({ data: [] })
+      .mockResolvedValueOnce({ data: { id, glossaryId: id, status: "approved" } })
+      .mockResolvedValueOnce({ data: null })
+      .mockResolvedValueOnce({ data: null })
+      .mockResolvedValueOnce({ data: { inserted: 0, skipped: 0, errors: [] } });
+
+    await getNovelGlossary("truyen-mau", actor);
+    await listTerms(id, { limit: 20 }, actor);
+    await proposeTerm(id, { sourceTerm: "Name", targetTerm: "Tên", termType: "person", aliases: [], priority: 50 }, actor);
+    await decideTerm(id, { decision: "approved" }, actor);
+    await deleteTerm(id, actor);
+    await importTerms(id, new Request("https://nifi.example", {
+      method: "POST", headers: { "content-type": "text/csv" }, body: header,
+    }), actor);
+
+    expect(rpc.mock.calls.map(([name, args]) => [name, args.p_staff_session])).toEqual([
+      ["get_novel_glossary", staffSession], ["list_novel_terms", staffSession],
+      ["propose_term", staffSession], ["decide_term", staffSession],
+      ["delete_term", staffSession], ["import_terms", staffSession],
+    ]);
+    expect(rpc).toHaveBeenNthCalledWith(1, "get_novel_glossary", {
+      p_actor: id, p_slug: "truyen-mau", p_staff_session: staffSession,
+    });
+  },
+);
 
 describe("glossary CSV", () => {
   it("normalizes Unicode and reads BOM, escaped quotes, aliases and multiline fields", () => {

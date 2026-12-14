@@ -35,21 +35,25 @@ export async function listTranslationFeedback(novelId: string, query: FeedbackLi
     p_after_at: after?.createdAt ?? null,
     p_after_id: after?.id ?? null,
     p_limit: query.limit + 1,
+    p_staff_session: actor.aal === "aal2",
   }, actor);
   return pageByCreation(parseDatabaseResult(z.array(studioTranslationFeedbackSchema), data), query.limit);
 }
 
 export async function resolveTranslationFeedback(id: string, input: FeedbackResolveInput, actor: Actor) {
-  await rpc("resolve_translation_feedback", { p_feedback: id, p_status: input.status }, actor);
+  await rpc("resolve_translation_feedback", {
+    p_feedback: id, p_status: input.status, p_staff_session: actor.aal === "aal2",
+  }, actor);
 }
 
 export async function editTranslationParagraph(id: string, index: number, input: ParagraphEditInput, actor: Actor) {
-  await rpc("check_translation_edit", { p_translation: id, p_index: index }, actor);
+  const context = { p_translation: id, p_index: index, p_staff_session: actor.aal === "aal2" };
+  await rpc("check_translation_edit", context, actor);
   const { blocked, suspicious } = await filterKeywords(input.text);
   if (blocked) throw new ApiProblem("CONTENT_BLOCKED");
 
   const data = await rpc("edit_translation_paragraph", {
-    p_translation: id, p_index: index, p_text: input.text, p_review: suspicious,
+    ...context, p_text: input.text, p_review: suspicious,
   }, actor);
   revalidateTag(CATALOG_CACHE_TAGS.chapter(parseDatabaseResult(uuidSchema, data)), { expire: 0 });
 }

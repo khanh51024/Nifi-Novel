@@ -5,8 +5,8 @@ import { PATCH as edit } from "@/app/api/v1/translations/[id]/paragraphs/[index]
 import { PATCH as resolve } from "@/app/api/v1/translation-feedback/[id]/route";
 import { GET as list } from "@/app/api/v1/studio/novels/[id]/translation-feedback/route";
 
-const { rpc, filterKeywords, revalidateTag } = vi.hoisted(() => ({
-  rpc: vi.fn(), filterKeywords: vi.fn(), revalidateTag: vi.fn(),
+const { rpc, filterKeywords, revalidateTag, getClaims } = vi.hoisted(() => ({
+  rpc: vi.fn(), filterKeywords: vi.fn(), revalidateTag: vi.fn(), getClaims: vi.fn(),
 }));
 vi.mock("next/server", async (original) => ({
   ...await original<typeof import("next/server")>(), connection: async () => {},
@@ -16,13 +16,14 @@ vi.mock("@/server/db/service-client", () => ({ getServiceClient: () => ({ rpc })
 vi.mock("@/server/moderation/keyword-filter", () => ({ filterKeywords }));
 vi.mock("@/lib/supabase/server", () => ({
   createServerSupabaseClient: async () => ({
-    auth: { getClaims: async () => ({ data: { claims: { sub: "a3000000-0000-4000-8000-000000000003" } } }) },
+    auth: { getClaims },
     from: () => ({ select: () => ({ eq: async () => ({ data: [{ role: "reader" }] }) }) }),
   }),
 }));
 
 const id = "a3000000-0000-4000-8000-000000000001";
 const chapterId = "a3000000-0000-4000-8000-000000000002";
+const sub = "a3000000-0000-4000-8000-000000000003";
 const origin = "https://nifi.example";
 const route = { params: Promise.resolve({ id }) };
 const feedbackPath = `/translations/${id}/feedback`;
@@ -38,10 +39,25 @@ function request(path: string, method: string, body?: string, requestOrigin = or
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("APP_ORIGIN", origin);
+  getClaims.mockResolvedValue({ data: { claims: { sub, aal: "aal1" } } });
 });
 afterEach(() => vi.unstubAllEnvs());
 
 describe("translation feedback API", () => {
+  it.each([["aal1", false], ["aal2", true]])("forwards the %s session to feedback and edit services", async (aal, staffSession) => {
+    getClaims.mockResolvedValue({ data: { claims: { sub, aal } } });
+    rpc.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: null }).mockResolvedValue({ data: chapterId });
+    filterKeywords.mockResolvedValue({ blocked: false, suspicious: false, matches: [] });
+
+    expect((await list(request(`/studio/novels/${id}/translation-feedback`, "GET"), route)).status).toBe(200);
+    expect((await resolve(request(`/translation-feedback/${id}`, "PATCH", '{"status":"dismissed"}'), route)).status).toBe(204);
+    expect((await edit(request(editPath, "PATCH", '{"text":"Nội dung mới"}'), indexRoute)).status).toBe(204);
+    expect(rpc.mock.calls.map(([name, args]) => [name, args.p_staff_session])).toEqual([
+      ["list_translation_feedback", staffSession], ["resolve_translation_feedback", staffSession],
+      ["check_translation_edit", staffSession], ["edit_translation_paragraph", staffSession],
+    ]);
+  });
+
   it("creates feedback and forwards the idempotency key", async () => {
     rpc.mockResolvedValueOnce({ data: id });
     const response = await create(request(feedbackPath, "POST", '{"paragraphIndex":0,"message":"Chưa sát nghĩa"}'), route);
