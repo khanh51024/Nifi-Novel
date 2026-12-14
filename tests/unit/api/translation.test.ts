@@ -24,7 +24,7 @@ const novelId = "ecabc1a3-c63d-4489-a8c7-afc9cd0a12c4";
 const id = "972a67e0-0f88-4cb2-9716-5b637f0fdaa0";
 const lease = "badea08f-1de1-48b6-a013-ecf3b6501977";
 const actor = { userId: "67e64e43-5169-4794-814c-3b65bbbe6f95", roles: ["reader"], aal: "aal1", bannedUntil: null };
-const state = { id, status: "processing", isStale: false, paragraphs: {}, totalParagraphs: 2,
+const state = { id, status: "processing", isSourceOutdated: false, isStale: false, paragraphs: {}, totalParagraphs: 2,
   title: null, leaseActive: true, retryAfter: 4 };
 
 function post(body: unknown = { translationId: null, force: false }, requestOrigin = origin) {
@@ -119,6 +119,14 @@ describe("GET translation state", () => {
     expect(await response.json()).toEqual(state);
     expect(rpc).toHaveBeenCalledWith("check_public_rate_limit", expect.objectContaining({ p_limit: 30, p_window: 60 }));
     expect(rpc).toHaveBeenCalledWith("translation_state", { p_translation: id, p_actor: null, p_staff_session: false });
+  });
+
+  it.each([false, true])("preserves isSourceOutdated=%s on a stale translation", async (isSourceOutdated) => {
+    const staleState = { ...state, isSourceOutdated, isStale: true };
+    rpc.mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce({ data: staleState, error: null });
+    const response = await get();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(staleState);
   });
 
   it("hides translations outside the viewer's permissions", async () => {

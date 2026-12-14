@@ -71,6 +71,16 @@ select is((select api.translation_state((an->>'translationId')::uuid, pg_temp.id
   from attempts where key = 'draft'), 'processing', 'the owner can read a draft translation');
 select is((select api.translation_state((an->>'translationId')::uuid, pg_temp.id('moderator'), true)->>'status'
   from attempts where key = 'draft'), 'processing', 'aal2 staff can read a draft translation');
+select pg_temp.rpc_throws(
+  $$select api.start_translation(pg_temp.id('moderator'), pg_temp.id('draft-chapter'), 1, false)$$,
+  'PT404', 'the legacy wrapper cannot reveal a draft chapter or its translation to staff');
+select pg_temp.rpc_throws(
+  $$select api.start_translation(pg_temp.id('moderator'), pg_temp.id('chapter'), 2, true)$$,
+  'PT403', 'the legacy wrapper cannot grant staff force permissions');
+select is(pg_temp.query_as('anon', null, null, format(
+  'select private.translation_source_outdated(%L)::text',
+  (select an->>'translationId' from attempts where key = 'draft'))),
+  null::text, 'the catalog hash comparison cannot reveal a draft translation');
 select ok(not has_function_privilege('authenticated', 'api.translation_state(uuid,uuid,boolean)', 'execute'),
   'authenticated cannot call the state RPC with a caller-chosen actor');
 select ok(not has_function_privilege('anon', 'api.translation_glossary(uuid,uuid,boolean,text)', 'execute'),
@@ -83,6 +93,23 @@ select is(api.translation_glossary(pg_temp.id('public'), pg_temp.id('reader'), f
 select is(api.translation_glossary(pg_temp.id('public'), pg_temp.id('reader'), false,
   private.glossary_fingerprint(pg_temp.id('public')))->'terms', 'null'::jsonb, 'unchanged snapshot avoids resending terms');
 select is(pg_temp.start_chapter('chapter','reader',2)->'state'->>'isStale', 'true', 'old canonical is marked stale after glossary change');
+select ok((select api.translation_state((an->>'translationId')::uuid, null, false)
+    @> '{"isSourceOutdated":false,"isStale":true}'::jsonb from attempts where key = 'first'),
+  'a glossary-only change is stale with a current source');
+select is(pg_temp.query_as('anon', null, null,
+    $$select public.get_chapter_with_nav('p103-public', 1)->'translation'->>'isSourceOutdated'$$),
+  'false', 'the catalog reports a current source after a glossary-only change');
+
+update public.chapter_translations
+  set glossary_fingerprint = private.glossary_fingerprint(pg_temp.id('public'))
+  where chapter_id = pg_temp.id('chapter');
+update public.chapters set content = E'Updated first paragraph.\n\nSecond.' where id = pg_temp.id('chapter');
+select ok((select api.translation_state((an->>'translationId')::uuid, null, false)
+    @> '{"isSourceOutdated":true,"isStale":true}'::jsonb from attempts where key = 'first'),
+  'a source-only change sets both flags');
+select is(pg_temp.query_as('anon', null, null,
+    $$select public.get_chapter_with_nav('p103-public', 1)->'translation'->>'isSourceOutdated'$$),
+  'true', 'the catalog reports a changed source hash');
 
 update public.app_config set value = '0' where key = 'ai.daily_budget_chars';
 do $$

@@ -44,6 +44,7 @@ create function private.translation_state(t public.chapter_translations, p_hash 
 returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('id', t.id, 'title', t.title, 'paragraphs', t.paragraphs,
     'totalParagraphs', t.total_paragraphs, 'status', t.status,
+    'isSourceOutdated', t.source_hash <> p_hash,
     'isStale', t.source_hash <> p_hash or t.glossary_fingerprint <> p_fingerprint,
     'leaseActive', coalesce(t.status = 'processing' and t.lease_until > now(), false),
     'retryAfter', case when t.status = 'processing' and t.lease_until > now()
@@ -156,11 +157,11 @@ begin
     'leaseToken', t.lease_token, 'fragments', t.pending_segments, 'state', private.translation_state(t, c.content_hash, v_fp));
 end $$;
 
--- Keep existing service-role callers and the original RPC signature working.
+-- The legacy signature has no verified staff session.
 create or replace function api.start_translation(p_actor uuid, p_chapter uuid, p_total_paragraphs int,
   p_force boolean default false)
 returns jsonb language sql security definer set search_path = '' as $$
-  select api.start_translation(p_actor, p_chapter, p_total_paragraphs, p_force, null, null, true)
+  select api.start_translation(p_actor, p_chapter, p_total_paragraphs, p_force, null, null, false)
 $$;
 
 create function api.save_translation_chunk(p_actor uuid, p_translation uuid, p_paragraphs jsonb,

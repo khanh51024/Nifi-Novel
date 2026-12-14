@@ -82,7 +82,8 @@ const searchRowsSchema = z.array(novelIdRowsSchema.element.extend({ sort_value: 
 const chapterRpcSchema = z.object({
   novel: chapterPayloadSchema.shape.novel.omit({ coverUrl: true }).extend({ coverPath: z.string().nullable() }),
   chapter: chapterPayloadSchema.shape.chapter.omit({ paragraphs: true }).extend({ content: z.string() }),
-  translation: z.object(chapterPayloadSchema.shape.translation.unwrap().shape).omit({ isStale: true }).nullable(),
+  translation: z.object(chapterPayloadSchema.shape.translation.unwrap().shape)
+    .omit({ isStale: true }).partial({ isSourceOutdated: true }).nullable(),
   prev: chapterPayloadSchema.shape.prevNumber,
   next: chapterPayloadSchema.shape.nextNumber,
 }).nullable();
@@ -337,12 +338,19 @@ async function readChapter(client: CatalogClient, slug: string, number: number,
   }
   const { coverPath, ...novel } = row.novel;
   const { content, ...chapter } = row.chapter;
-  const translation = row.translation && parseRpc(chapterPayloadSchema.shape.translation.unwrap(), {
-    ...row.translation,
-    isStale: parseRpc(z.boolean().nullable(), await read(getServiceClient().rpc("translation_is_stale", {
+  let translation: ChapterPayload["translation"] = null;
+  if (row.translation) {
+    const isStale = parseRpc(z.boolean().nullable(), await read(getServiceClient().rpc("translation_is_stale", {
       p_translation: row.translation.id,
-    }))) ?? true,
-  });
+    }))) ?? true;
+    // Older database responses only have the aggregate freshness check.
+    const isSourceOutdated = row.translation.isSourceOutdated ?? isStale;
+    translation = parseRpc(chapterPayloadSchema.shape.translation.unwrap(), {
+      ...row.translation,
+      isSourceOutdated,
+      isStale: isStale || isSourceOutdated,
+    });
+  }
   return {
     novel: { ...novel, coverUrl: coverUrl(client, coverPath) },
     chapter: { ...chapter, paragraphs: splitParagraphs(content) },

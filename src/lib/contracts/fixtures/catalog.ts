@@ -113,6 +113,7 @@ export const chapterFixtures: ChapterPayload[] = novelCardFixtures.flatMap(
           },
           status: "done",
           totalParagraphs: paragraphs.length,
+          isSourceOutdated: false,
           isStale: false,
         };
       }
@@ -123,6 +124,7 @@ export const chapterFixtures: ChapterPayload[] = novelCardFixtures.flatMap(
           paragraphs: { 0: "Tấm bản đồ dịch chuyển mỗi khi trời mưa." },
           status: "processing",
           totalParagraphs: paragraphs.length,
+          isSourceOutdated: false,
           isStale: false,
         };
       }
