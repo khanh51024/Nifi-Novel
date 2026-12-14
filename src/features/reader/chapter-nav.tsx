@@ -1,5 +1,6 @@
 "use client"
 
+import type * as React from "react"
 import Link from "next/link"
 import {
   ChevronLeftIcon,
@@ -19,8 +20,12 @@ export interface ChapterNavProps {
   nextNumber: number | null
   barsVisible: boolean
   isActiveParagraphBookmarked: boolean
+  ttsSupported?: boolean
+  isTtsActive?: boolean
+  ttsButtonRef?: React.Ref<HTMLButtonElement>
   onRevealBars: () => void
   onOpenBookmark: () => void
+  onToggleTts?: () => void
 }
 
 export function ChapterInlineNav({
@@ -81,16 +86,24 @@ export function ChapterNavBar({
   nextNumber,
   barsVisible,
   isActiveParagraphBookmarked,
+  ttsSupported = false,
+  isTtsActive = false,
+  ttsButtonRef,
   onRevealBars,
   onOpenBookmark,
+  onToggleTts,
 }: ChapterNavProps) {
+  const hidden = !barsVisible || isTtsActive
+
   return (
     <div
       role="region"
       aria-label={t("reader.toolbarBottomAria")}
+      aria-hidden={hidden || undefined}
+      inert={hidden || undefined}
       onFocusCapture={onRevealBars}
       className={`reader-surface reader-bar-transition fixed inset-x-0 bottom-0 z-30 border-t backdrop-blur-sm transition-all duration-200 ${
-        barsVisible
+        !hidden
           ? "translate-y-0 opacity-100"
           : "translate-y-full opacity-0 pointer-events-none"
       }`}
@@ -124,22 +137,24 @@ export function ChapterNavBar({
         )}
 
         <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={t("reader.ttsButton")}
-            onClick={() => notify.info(t("reader.ttsComingSoon"))}
-            className="min-h-9 min-w-9 text-current hover:bg-current/10"
-          >
-            <Volume2Icon aria-hidden="true" className="size-4" />
-          </Button>
-
-          <BookmarkButton
-            compact
-            isBookmarked={isActiveParagraphBookmarked}
-            onOpenBookmark={onOpenBookmark}
-          />
+          {ttsSupported ? (
+            <Button
+              ref={ttsButtonRef}
+              type="button"
+              variant={isTtsActive ? "secondary" : "ghost"}
+              size="icon"
+              aria-label={
+                isTtsActive
+                  ? t("tts.listenActiveButton")
+                  : t("tts.listenButton")
+              }
+              aria-pressed={isTtsActive}
+              onClick={onToggleTts}
+              className="min-h-9 min-w-9 text-current hover:bg-current/10"
+            >
+              <Volume2Icon aria-hidden="true" className="size-4" />
+            </Button>
+          ) : null}
 
           <Button
             type="button"
@@ -151,6 +166,12 @@ export function ChapterNavBar({
           >
             <MessageSquareIcon aria-hidden="true" className="size-4" />
           </Button>
+
+          <BookmarkButton
+            compact
+            isBookmarked={isActiveParagraphBookmarked}
+            onOpenBookmark={onOpenBookmark}
+          />
         </div>
 
         {nextNumber !== null ? (

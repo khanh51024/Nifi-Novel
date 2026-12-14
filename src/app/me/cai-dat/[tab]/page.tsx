@@ -8,10 +8,11 @@ import { MeSettingsSkeleton } from "@/features/library/me-skeletons"
 import { ReaderSettingsTab } from "@/features/library/reader-settings-tab"
 import { requireMeActor } from "@/features/library/require-me-actor"
 import { SettingsTabsNav } from "@/features/library/settings-tabs-nav"
+import { VoiceSettingsTab } from "@/features/library/voice-settings-tab"
 import { getSettings } from "@/server/services/library"
 
 export function generateStaticParams() {
-  return [{ tab: "giao-dien-doc" }, { tab: "noi-dung" }]
+  return [{ tab: "giao-dien-doc" }, { tab: "giong-doc" }, { tab: "noi-dung" }]
 }
 
 export async function generateMetadata({
@@ -24,6 +25,13 @@ export async function generateMetadata({
   if (tab === "giao-dien-doc") {
     return {
       title: t("library.meta.settingsReaderTitle"),
+      robots: { index: false, follow: false },
+    }
+  }
+
+  if (tab === "giong-doc") {
+    return {
+      title: t("library.meta.settingsVoiceTitle"),
       robots: { index: false, follow: false },
     }
   }
@@ -47,7 +55,7 @@ async function SettingsTabContent({
 }) {
   const { tab } = await params
 
-  if (tab !== "giao-dien-doc" && tab !== "noi-dung") {
+  if (tab !== "giao-dien-doc" && tab !== "giong-doc" && tab !== "noi-dung") {
     notFound()
   }
 
@@ -55,13 +63,18 @@ async function SettingsTabContent({
   const settings = await getSettings(actor)
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <SettingsTabsNav />
 
       {tab === "giao-dien-doc" ? (
         <ReaderSettingsTab
           userId={actor.userId}
           initialReaderSettings={settings.reader}
+        />
+      ) : tab === "giong-doc" ? (
+        <VoiceSettingsTab
+          userId={actor.userId}
+          initialVoiceSettings={settings.voice}
         />
       ) : (
         <MatureSettingsTab initialShowMature={settings.showMature} />

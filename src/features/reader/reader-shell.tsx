@@ -20,6 +20,8 @@ import {
 } from "@/features/reader/reader-settings-store"
 import { ReaderToolbar } from "@/features/reader/reader-toolbar"
 import { useReadingProgress } from "@/features/reader/use-reading-progress"
+import type { TtsLang, TtsParagraphInput } from "@/features/tts/index"
+import { useTtsStore } from "@/features/tts/tts-store"
 import type { ChapterPayload } from "@/lib/contracts/catalog"
 import "@/features/reader/reader.css"
 
@@ -31,8 +33,62 @@ const DisplaySettingsPanel = dynamic(
   { ssr: false }
 )
 
+const TtsPlayer = dynamic(
+  () => import("@/features/tts/tts-player").then((mod) => mod.TtsPlayer),
+  { ssr: false }
+)
+
+function extractChapterTtsSource(
+  container: HTMLElement | null,
+  effectiveDisplayLang: "translation" | "original" | "bilingual",
+  sourceLang: TtsLang
+): {
+  paragraphs: TtsParagraphInput[]
+  defaultLang: TtsLang
+  activePart: "original" | "translation"
+} {
+  if (!container) {
+    return {
+      paragraphs: [],
+      defaultLang: effectiveDisplayLang === "original" ? sourceLang : "vi",
+      activePart: effectiveDisplayLang === "original" ? "original" : "translation",
+    }
+  }
+
+  const activePart: "original" | "translation" =
+    effectiveDisplayLang === "original" ? "original" : "translation"
+  const defaultLang: TtsLang = activePart === "original" ? sourceLang : "vi"
+
+  const nodes = container.querySelectorAll<HTMLElement>(
+    `[data-paragraph-index][data-reader-part="${activePart}"]`
+  )
+  const paragraphs: TtsParagraphInput[] = []
+  for (const node of nodes) {
+    const rawIdx = node.getAttribute("data-paragraph-index")
+    const index = rawIdx === null ? NaN : Number(rawIdx)
+    if (!Number.isInteger(index) || index < 0) continue
+    const text = node.textContent ?? ""
+    if (!text.trim()) continue
+    paragraphs.push({ index, text, lang: defaultLang })
+  }
+  paragraphs.sort((a, b) => a.index - b.index)
+
+  return { paragraphs, defaultLang, activePart }
+}
+
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect
+
+const emptySubscribe = () => () => {}
+
+function checkWebSpeechSupported(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    "speechSynthesis" in window &&
+    typeof window.speechSynthesis?.getVoices === "function" &&
+    typeof window.SpeechSynthesisUtterance !== "undefined"
+  )
+}
 
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -74,6 +130,7 @@ export function ReaderShell({
   const router = useRouter()
   const rootRef = React.useRef<HTMLDivElement>(null)
   const contentRef = React.useRef<HTMLDivElement>(null)
+  const ttsButtonRef = React.useRef<HTMLButtonElement>(null)
 
   const settings = useReaderSettingsStore((state) => state.settings)
   const keyboardShortcutsEnabled = useReaderSettingsStore(
@@ -84,12 +141,22 @@ export function ReaderShell({
   )
   const markHydrated = useReaderSettingsStore((state) => state.markHydrated)
 
+  const ttsOpen = useTtsStore((state) => state.isOpen)
+  const ttsActiveChapterId = useTtsStore((state) => state.activeChapterId)
+  const ttsStatus = useTtsStore((state) => state.status)
+
   const { isAuthenticated, bookmarks } = useChapterSession(chapter.id)
 
   const [barsVisible, setBarsVisible] = React.useState(true)
   const [settingsOpen, setSettingsOpen] = React.useState(false)
   const [settingsMounted, setSettingsMounted] = React.useState(false)
   const [bookmarkOpen, setBookmarkOpen] = React.useState(false)
+  const ttsSupported = React.useSyncExternalStore(
+    emptySubscribe,
+    checkWebSpeechSupported,
+    () => false
+  )
+  const [ttsMounted, setTtsMounted] = React.useState(false)
   const [selectedParagraphIndex, setSelectedParagraphIndex] = React.useState<
     number | null
   >(null)
@@ -98,13 +165,16 @@ export function ReaderShell({
   const lastScrollYRef = React.useRef(0)
   const lastSyncedEditVersionRef = React.useRef(localEditVersion)
 
-  // Close transient overlays when Next.js <Activity> hides this route on navigation.
+  const isTtsActiveHere = ttsOpen && ttsActiveChapterId === chapter.id
+
+  // Close transient overlays & stop active TTS when Next.js <Activity> hides this route on navigation.
   useIsomorphicLayoutEffect(() => {
     return () => {
       setSettingsOpen(false)
       setBookmarkOpen(false)
+      useTtsStore.getState().deactivateChapter(chapter.id)
     }
-  }, [])
+  }, [chapter.id])
 
   // Rehydrate settings synchronously before paint on client navigations & keep #reader-root synced.
   useIsomorphicLayoutEffect(() => {
@@ -342,6 +412,105 @@ export function ReaderShell({
     settingsOpen,
   ])
 
+  const effectiveDisplayLang =
+    novel.sourceLang === "vi" || !hasTranslation
+      ? "original"
+      : settings.displayLanguage
+
+  // Handle auto-next chapter continuation when navigated from the previous chapter.
+  React.useEffect(() => {
+    if (!ttsSupported) return
+    const store = useTtsStore.getState()
+    if (!store.hasPendingAutoStart(novel.slug, chapter.number)) return
+
+    const source = extractChapterTtsSource(
+      contentRef.current,
+      effectiveDisplayLang,
+      novel.sourceLang
+    )
+    store.openForChapter({
+      chapterId: chapter.id,
+      paragraphs: source.paragraphs,
+      defaultLang: source.defaultLang,
+      activePart: source.activePart,
+      startParagraphIndex: 0,
+      startedFromAutoNext: true,
+    })
+    React.startTransition(() => {
+      setTtsMounted(true)
+    })
+
+    // Defer clearing pendingAutoStart past React StrictMode's mount/cleanup/remount cycle
+    // so the simulated unmount cleanup does not wipe the handoff before the real mount.
+    const clearTimer = window.setTimeout(() => {
+      useTtsStore.getState().clearPendingAutoStart(novel.slug, chapter.number)
+    }, 0)
+
+    return () => {
+      window.clearTimeout(clearTimer)
+    }
+  }, [
+    chapter.id,
+    chapter.number,
+    effectiveDisplayLang,
+    novel.slug,
+    novel.sourceLang,
+    ttsSupported,
+  ])
+
+  // Keep active TTS queue aligned if reader switches between original/translation/bilingual.
+  React.useEffect(() => {
+    if (!isTtsActiveHere) return
+    const source = extractChapterTtsSource(
+      contentRef.current,
+      effectiveDisplayLang,
+      novel.sourceLang
+    )
+    useTtsStore
+      .getState()
+      .setSource(source.paragraphs, source.defaultLang, source.activePart)
+  }, [effectiveDisplayLang, isTtsActiveHere, novel.sourceLang])
+
+  const handleToggleTts = React.useCallback(() => {
+    if (!ttsSupported) return
+    const store = useTtsStore.getState()
+    if (store.isOpen && store.activeChapterId === chapter.id) {
+      store.closePlayer()
+      setBarsVisible(true)
+      return
+    }
+
+    const source = extractChapterTtsSource(
+      contentRef.current,
+      effectiveDisplayLang,
+      novel.sourceLang
+    )
+    store.openForChapter({
+      chapterId: chapter.id,
+      paragraphs: source.paragraphs,
+      defaultLang: source.defaultLang,
+      activePart: source.activePart,
+      startParagraphIndex: activeParagraphIndex,
+      startedFromAutoNext: false,
+    })
+    React.startTransition(() => {
+      setTtsMounted(true)
+    })
+  }, [
+    activeParagraphIndex,
+    chapter.id,
+    effectiveDisplayLang,
+    novel.sourceLang,
+    ttsSupported,
+  ])
+
+  const handleReturnFocusToTtsButton = React.useCallback(() => {
+    setBarsVisible(true)
+    window.requestAnimationFrame(() => {
+      ttsButtonRef.current?.focus()
+    })
+  }, [])
+
   const handleContentTap = (event: React.MouseEvent<HTMLDivElement>) => {
     const selection = window.getSelection()?.toString() ?? ""
     if (selection.length > 0) return
@@ -355,17 +524,16 @@ export function ReaderShell({
     if (paragraphNode) {
       const idx = Number(paragraphNode.getAttribute("data-paragraph-index"))
       if (Number.isInteger(idx) && idx >= 0) {
+        if (isTtsActiveHere && ttsStatus === "playing") {
+          useTtsStore.getState().jumpToParagraph(idx, true)
+          return
+        }
         setSelectedParagraphIndex(idx)
       }
     }
 
     setBarsVisible((prev) => !prev)
   }
-
-  const effectiveDisplayLang =
-    novel.sourceLang === "vi" || !hasTranslation
-      ? "original"
-      : settings.displayLanguage
 
   const isActiveParagraphBookmarked = bookmarks.some(
     (item) =>
@@ -433,13 +601,30 @@ export function ReaderShell({
         nextNumber={nextNumber}
         barsVisible={barsVisible}
         isActiveParagraphBookmarked={isActiveParagraphBookmarked}
+        ttsSupported={ttsSupported}
+        isTtsActive={isTtsActiveHere}
+        ttsButtonRef={ttsButtonRef}
         onRevealBars={() => setBarsVisible(true)}
         onOpenBookmark={() =>
           openBookmarkForParagraph(
             selectedParagraphIndex ?? activeParagraphIndex
           )
         }
+        onToggleTts={handleToggleTts}
       />
+
+      {ttsMounted ? (
+        <TtsPlayer
+          novel={novel}
+          chapterId={chapter.id}
+          chapterHeading={chapterHeading}
+          prevNumber={prevNumber}
+          nextNumber={nextNumber}
+          contentRef={contentRef}
+          keepAwake={settings.keepAwake}
+          onReturnFocus={handleReturnFocusToTtsButton}
+        />
+      ) : null}
 
       {settingsMounted ? (
         <DisplaySettingsPanel
