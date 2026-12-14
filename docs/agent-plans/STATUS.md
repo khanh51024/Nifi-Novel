@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P3 — Dịch AI và giọng đọc** · Cập nhật: 2026-12-14
 Việc kế tiếp: Codex P3-00 → P3-01 → P3-03/P3-02; Antigravity P3-05 → P3-04 → P3-07.
-Đang chạy: Antigravity — P3-04 (E2E giai đoạn 2 mở: P3-02 đã merge, Playwright bật AI_MOCK=1) · Codex — rảnh (kế tiếp P3-03)
+Đang chạy: Antigravity — P3-04 (E2E giai đoạn 2 mở: P3-02 đã merge, Playwright bật AI_MOCK=1) · Codex — rảnh (P3 backend xong; P3-06 chờ người dùng đặt khóa thật)
 Câu hỏi chờ người dùng: không (Firefox/WebKit Playwright đã cài).
 
 <!-- END-SUMMARY -->
@@ -40,11 +40,11 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P3-00 | X | done | main | hợp đồng + mock stream NDJSON; 162 test; FE chuẩn hóa `voice` bằng `voiceSettingsSchema.parse` |
 | P3-01 | X | done | main (3f2bcd6) | pgTAP 1407; mock `AI_MOCK` chỉ localhost; Grok hoãn; P3-02 sửa mock + báo hạn mức phút |
 | P3-02 | X | done | main (merge codex/P3-02) | 2 vòng sửa (wrapper staff=false; `isSourceOutdated` qua `api.translation_freshness` service_role); pgTAP 1490; smoke AI_MOCK build+start: 401 khách, NDJSON meta/title/paragraph/done, lần 2 cached |
-| P3-03 | X | doing | codex/P3-03-glossary-feedback-api | dep P3-00 · thuật ngữ, nhập CSV, báo lỗi, sửa tay + keyword-filter |
+| P3-03 | X | done | main (merge codex/P3-03) | 1 vòng sửa (route `novels/[slug]/glossary`; migration 000004; quyền staff cần aal2 qua `p_staff_session`); pgTAP 1616; smoke build+start: đề xuất/duyệt/403 KD aal1/báo lỗi/sửa tay đạt |
 | P3-04 | G | doing | ag/P3-04-reader-translate | dep P3-00 (mock), P3-05; E2E cần P3-02/P3-03 |
 | P3-05 | G | done | main | E2E_PROD 109 + 2 fixme; WebKit reader:268 chập chờn (prefetch RSC hủy) — P6 lọc trong helper |
 | P3-06 | C+U | todo | main | dep P3-01/02 · đo bằng khóa thật (hỏi trước khi gọi mạng) |
-| P3-07 | G | todo | ag/P3-07-studio-glossary | dep P3-03 · UI-17, UI-27 + vỏ studio tối thiểu |
+| P3-07 | G | todo | ag/P3-07-studio-glossary | dep P3-03 (đã merge) — giao sau P3-04 · UI-17, UI-27 + vỏ studio tối thiểu |
 
 ## Nhật ký quyết định
 - 2026-12-14: Antigravity từng mở nhầm thư mục chính và tạo `ag/P3-05-tts` ở đó → 4 commit orchestrator rơi vào branch AG; đã khôi phục bằng merge `43f779d` vào main. Antigravity CHỈ làm ở `D:\projects\nifinovel-ag`; orchestrator kiểm `git branch --show-current` = main trước mỗi commit.
