@@ -40,11 +40,13 @@ Effort Codex: (H) high, (M) medium, (L) low. Task Giai đoạn 1 đã có file c
 ## P3 — Dịch AI và giọng đọc → "Dịch và nghe song song, đoạn đầu hiện nhanh"
 | ID | Owner | Việc |
 |---|---|---|
+| P3-00 | X (L) | Hợp đồng dịch/thuật ngữ/báo lỗi/VoiceSettings, fixture + mock stream NDJSON |
 | P3-01 | X (H) | AI Gateway: ports/adapters Gemini/OpenRouter/Grok (AI SDK), allowlist model, circuit breaker, retry, `api.ai_reserve_capacity`, ghi `ai_usage` |
 | P3-02 | X (H) | Pipeline dịch §4.2: chia đoạn, Aho-Corasick glossary, opencc, prompt `[[n]]`, hậu kiểm, khóa thuê, streaming, hạn mức ký tự, cache-aside, hủy khi rời trang |
 | P3-03 | X (M) | API thuật ngữ (đề xuất/duyệt), báo lỗi dịch, sửa tay đoạn dịch (chạy bộ lọc) |
-| P3-04 | G | UI dịch trong trang đọc (stream gom theo frame, nhãn "Bản dịch AI", song ngữ, trạng thái đang dịch), UI-17 thuật ngữ, UI-27 báo lỗi dịch |
+| P3-04 | G | UI dịch trong trang đọc (stream gom theo frame, nhãn "Bản dịch AI", song ngữ, trạng thái đang dịch) + báo lỗi một đoạn |
 | P3-05 | G | Trình phát TTS (Web Speech API, Intl.Segmenter, đánh dấu câu, cài đặt giọng) §5 |
+| P3-07 | G | Studio UI-17 thuật ngữ, UI-27 báo lỗi dịch (+ sửa tay đoạn) |
 | P3-06 | C+U | Đo A.5: tỉ lệ ký tự/token, thời gian đoạn đầu, tuân thủ `[[n]]` theo model; đặt `ai.limits.*` |
 
 ## P4 — Cộng đồng và kiểm duyệt tối thiểu
