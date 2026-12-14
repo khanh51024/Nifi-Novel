@@ -134,6 +134,7 @@ function ReaderPublicView({ payload }: { payload: ChapterPayload }) {
       <Suspense fallback={null}>
         <ReaderPersonalSync
           novelId={payload.novel.id}
+          novelSlug={payload.novel.slug}
           chapterId={payload.chapter.id}
         />
       </Suspense>
@@ -147,9 +148,11 @@ function ReaderPublicView({ payload }: { payload: ChapterPayload }) {
           title: payload.chapter.title,
           label: payload.chapter.label,
           paragraphCount: payload.chapter.paragraphs.length,
+          paragraphs: payload.chapter.paragraphs,
         }}
         chapterHeading={chapterHeading}
         hasTranslation={hasTranslation}
+        initialTranslation={payload.translation}
         prevNumber={payload.prevNumber}
         nextNumber={payload.nextNumber}
       >

@@ -219,6 +219,20 @@
   border-radius: 0.375rem;
 }
 
+[data-reader-root][data-translating="true"]
+  [data-reader-part="original"][data-fallback-original="true"] {
+  opacity: 0.55;
+  transition: opacity 150ms ease-out;
+}
+
+.reader-translation-placeholder {
+  display: none;
+}
+
+[data-reader-root][data-display-lang="bilingual"] .reader-translation-placeholder {
+  display: block;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .reader-bar-transition {
     transition-property: opacity !important;

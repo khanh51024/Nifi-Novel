@@ -1,33 +1,16 @@
 import { BookOpenIcon } from "lucide-react"
 
 import { EmptyState } from "@/components/common/empty-state"
-import { formatNumber, t } from "@/components/i18n/t"
+import { t } from "@/components/i18n/t"
+import { formatChapterHeading } from "@/features/reader/chapter-heading"
 import { TranslationLabel } from "@/features/reader/translation-label"
+import {
+  ChapterHeadingSlot,
+  ChapterProseSlot,
+} from "@/features/reader/translation-status"
 import type { ChapterPayload } from "@/lib/contracts/catalog"
 
-export function formatChapterHeading(
-  chapter: Pick<ChapterPayload["chapter"], "number" | "label" | "title">
-): string {
-  const prefix =
-    chapter.label?.trim() ||
-    t("reader.chapterPrefix", { number: formatNumber(chapter.number) })
-  const title = chapter.title.trim()
-  if (!title) return prefix
-
-  const normalizedTitle = title.toLowerCase()
-  const normalizedPrefix = prefix.toLowerCase()
-  const defaultPrefix = `chương ${chapter.number}`
-  if (normalizedTitle === normalizedPrefix || normalizedTitle === defaultPrefix) {
-    return prefix
-  }
-  if (
-    normalizedTitle.startsWith(`${normalizedPrefix}:`) ||
-    normalizedTitle.startsWith(`${defaultPrefix}:`)
-  ) {
-    return title
-  }
-  return t("reader.chapterLabelWithTitle", { prefix, title })
-}
+export { formatChapterHeading }
 
 export interface ChapterContentProps {
   payload: ChapterPayload
@@ -59,78 +42,96 @@ export function ChapterContent({ payload }: ChapterContentProps) {
         </p>
 
         <h1 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl">
-          {hasDistinctTranslationTitle ? (
-            <>
-              <span
-                data-reader-part="original"
-                lang={novel.sourceLang}
-                className="block"
-              >
-                {originalHeading}
-              </span>
-              <span data-reader-part="translation" lang="vi" className="block">
+          <ChapterHeadingSlot
+            chapterId={chapter.id}
+            chapterNumber={chapter.number}
+            chapterLabel={chapter.label}
+            originalHeading={originalHeading}
+            sourceLang={novel.sourceLang}
+          >
+            {hasDistinctTranslationTitle ? (
+              <>
+                <span
+                  data-reader-part="original"
+                  lang={novel.sourceLang}
+                  className="block"
+                >
+                  {originalHeading}
+                </span>
+                <span data-reader-part="translation" lang="vi" className="block">
+                  {translatedHeading}
+                </span>
+              </>
+            ) : (
+              <span lang={hasTranslation ? "vi" : novel.sourceLang}>
                 {translatedHeading}
               </span>
-            </>
-          ) : (
-            <span lang={hasTranslation ? "vi" : novel.sourceLang}>
-              {translatedHeading}
-            </span>
-          )}
+            )}
+          </ChapterHeadingSlot>
         </h1>
 
         <TranslationLabel
+          chapterId={chapter.id}
+          novelSlug={novel.slug}
+          chapterNumber={chapter.number}
           sourceLang={novel.sourceLang}
+          totalParagraphs={chapter.paragraphs.length}
           translation={translation}
         />
       </header>
 
-      {chapter.paragraphs.length === 0 ? (
-        <EmptyState
-          icon={<BookOpenIcon className="size-5" />}
-          title={t("reader.emptyChapterTitle")}
-          description={t("reader.emptyChapterDesc")}
-        />
-      ) : (
-        <div className="reader-prose">
-          {chapter.paragraphs.map((paragraph, index) => {
-            const translatedParagraph = hasTranslation
-              ? translation.paragraphs[String(index)]
-              : undefined
-            const hasTranslatedParagraph =
-              typeof translatedParagraph === "string" &&
-              translatedParagraph.length > 0
+      <ChapterProseSlot
+        chapterId={chapter.id}
+        sourceLang={novel.sourceLang}
+        originalParagraphs={chapter.paragraphs}
+      >
+        {chapter.paragraphs.length === 0 ? (
+          <EmptyState
+            icon={<BookOpenIcon className="size-5" />}
+            title={t("reader.emptyChapterTitle")}
+            description={t("reader.emptyChapterDesc")}
+          />
+        ) : (
+          <div className="reader-prose">
+            {chapter.paragraphs.map((paragraph, index) => {
+              const translatedParagraph = hasTranslation
+                ? translation.paragraphs[String(index)]
+                : undefined
+              const hasTranslatedParagraph =
+                typeof translatedParagraph === "string" &&
+                translatedParagraph.length > 0
 
-            return (
-              <div key={index} className="reader-paragraph-group">
-                <p
-                  data-paragraph-index={index}
-                  data-reader-part="original"
-                  data-fallback-original={
-                    !hasTranslation || !hasTranslatedParagraph
-                      ? "true"
-                      : undefined
-                  }
-                  lang={novel.sourceLang}
-                  className="reader-paragraph"
-                >
-                  {paragraph}
-                </p>
-                {hasTranslatedParagraph ? (
+              return (
+                <div key={index} className="reader-paragraph-group">
                   <p
                     data-paragraph-index={index}
-                    data-reader-part="translation"
-                    lang="vi"
+                    data-reader-part="original"
+                    data-fallback-original={
+                      !hasTranslation || !hasTranslatedParagraph
+                        ? "true"
+                        : undefined
+                    }
+                    lang={novel.sourceLang}
                     className="reader-paragraph"
                   >
-                    {translatedParagraph}
+                    {paragraph}
                   </p>
-                ) : null}
-              </div>
-            )
-          })}
-        </div>
-      )}
+                  {hasTranslatedParagraph ? (
+                    <p
+                      data-paragraph-index={index}
+                      data-reader-part="translation"
+                      lang="vi"
+                      className="reader-paragraph"
+                    >
+                      {translatedParagraph}
+                    </p>
+                  ) : null}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </ChapterProseSlot>
     </article>
   )
 }

@@ -1,7 +1,12 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowLeftIcon, ListOrderedIcon, SlidersHorizontalIcon } from "lucide-react"
+import {
+  ArrowLeftIcon,
+  FlagIcon,
+  ListOrderedIcon,
+  SlidersHorizontalIcon,
+} from "lucide-react"
 
 import { IconButton } from "@/components/common/icon-button"
 import { formatNumber, t } from "@/components/i18n/t"
@@ -15,9 +20,11 @@ export interface ReaderToolbarProps {
   percent: number
   barsVisible: boolean
   isActiveParagraphBookmarked: boolean
+  canReportFeedback?: boolean
   onRevealBars: () => void
   onOpenSettings: () => void
   onOpenBookmark: () => void
+  onOpenFeedback?: () => void
 }
 
 export function ReaderToolbar({
@@ -27,9 +34,11 @@ export function ReaderToolbar({
   percent,
   barsVisible,
   isActiveParagraphBookmarked,
+  canReportFeedback = false,
   onRevealBars,
   onOpenSettings,
   onOpenBookmark,
+  onOpenFeedback,
 }: ReaderToolbarProps) {
   const pct = Math.round(percent * 100)
 
@@ -87,6 +96,18 @@ export function ReaderToolbar({
               <ListOrderedIcon aria-hidden="true" className="size-4" />
             </Link>
           </Button>
+
+          {canReportFeedback && onOpenFeedback ? (
+            <IconButton
+              icon={<FlagIcon className="size-4" />}
+              label={t("reader.feedback.triggerButton")}
+              size="icon"
+              variant="ghost"
+              tooltipSide="bottom"
+              className="min-h-9 min-w-9 text-current hover:bg-current/10"
+              onClick={onOpenFeedback}
+            />
+          ) : null}
 
           <BookmarkButton
             isBookmarked={isActiveParagraphBookmarked}

@@ -17,6 +17,7 @@ export interface UseReadingProgressOptions {
   totalParagraphs: number
   containerRef: React.RefObject<HTMLElement | null>
   displayLanguage: ReaderSettings["displayLanguage"]
+  contentRevision?: number
 }
 
 export interface UseReadingProgressResult {
@@ -79,6 +80,7 @@ export function useReadingProgress({
   totalParagraphs,
   containerRef,
   displayLanguage,
+  contentRevision = 0,
 }: UseReadingProgressOptions): UseReadingProgressResult {
   const {
     resolved: sessionReadyForChapter,
@@ -164,7 +166,7 @@ export function useReadingProgress({
     }
 
     return () => observer.disconnect()
-  }, [containerRef, totalParagraphs, displayLanguage])
+  }, [containerRef, totalParagraphs, displayLanguage, contentRevision])
 
   const buildMemberPayload = React.useCallback((): ProgressInput => {
     return {
