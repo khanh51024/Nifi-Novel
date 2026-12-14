@@ -12,6 +12,10 @@ const SETTINGS_TABS = [
     labelKey: "settings.tabs.reader" as const,
   },
   {
+    href: "/me/cai-dat/giong-doc",
+    labelKey: "settings.tabs.voice" as const,
+  },
+  {
     href: "/me/cai-dat/noi-dung",
     labelKey: "settings.tabs.mature" as const,
   },
