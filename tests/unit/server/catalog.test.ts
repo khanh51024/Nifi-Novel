@@ -157,17 +157,18 @@ describe("catalog public reads", () => {
       translation: { id: translationId, title: null, paragraphs: { 1: "Đoạn hai." },
         status: "processing", totalParagraphs: 2 },
       prev: 1, next: 5,
-    }, true, null);
+    }, null, null);
     expect(await getChapter("truyen-mau", 2)).toMatchObject({
       novel: { id, coverUrl: null }, chapter: { id: chapterId, paragraphs: ["First.", "Second."], publishedAt: date },
-      translation: { paragraphs: { 1: "Đoạn hai." }, isStale: true }, prevNumber: 1, nextNumber: 5,
+      translation: { paragraphs: { 1: "Đoạn hai." }, isStale: true, isSourceOutdated: false },
+      prevNumber: 1, nextNumber: 5,
     });
     expect(cacheTag).toHaveBeenCalledWith(`chapter:${chapterId}`, `novel:${id}`, `toc:${id}`);
-    const stale = requestAt(1);
-    expect(new URL(stale.url).pathname).toBe("/rest/v1/rpc/translation_is_stale");
-    expect(stale.headers.get("content-profile")).toBe("api");
-    expect(stale.headers.get("cookie")).toBeNull();
-    expect(await stale.json()).toEqual({ p_translation: translationId });
+    const freshness = requestAt(1);
+    expect(new URL(freshness.url).pathname).toBe("/rest/v1/rpc/translation_freshness");
+    expect(freshness.headers.get("content-profile")).toBe("api");
+    expect(freshness.headers.get("cookie")).toBeNull();
+    expect(await freshness.json()).toEqual({ p_translation: translationId });
     expect(await getChapter("truyen-mau", 3)).toBeNull();
   });
 

@@ -79,10 +79,12 @@ const cursorSchema = z.strictObject({ v: z.number(), i: uuidSchema });
 type Cursor = z.infer<typeof cursorSchema>;
 const novelIdRowsSchema = z.array(z.object({ id: uuidSchema }));
 const searchRowsSchema = z.array(novelIdRowsSchema.element.extend({ sort_value: z.number() }));
+const translationFreshnessSchema = z.object({ isStale: z.boolean(), isSourceOutdated: z.boolean() }).nullable();
 const chapterRpcSchema = z.object({
   novel: chapterPayloadSchema.shape.novel.omit({ coverUrl: true }).extend({ coverPath: z.string().nullable() }),
   chapter: chapterPayloadSchema.shape.chapter.omit({ paragraphs: true }).extend({ content: z.string() }),
-  translation: z.object(chapterPayloadSchema.shape.translation.unwrap().shape).omit({ isStale: true }).nullable(),
+  translation: z.object(chapterPayloadSchema.shape.translation.unwrap().shape)
+    .omit({ isStale: true, isSourceOutdated: true }).nullable(),
   prev: chapterPayloadSchema.shape.prevNumber,
   next: chapterPayloadSchema.shape.nextNumber,
 }).nullable();
@@ -337,12 +339,16 @@ async function readChapter(client: CatalogClient, slug: string, number: number,
   }
   const { coverPath, ...novel } = row.novel;
   const { content, ...chapter } = row.chapter;
-  const translation = row.translation && parseRpc(chapterPayloadSchema.shape.translation.unwrap(), {
-    ...row.translation,
-    isStale: parseRpc(z.boolean().nullable(), await read(getServiceClient().rpc("translation_is_stale", {
-      p_translation: row.translation.id,
-    }))) ?? true,
-  });
+  let translation: ChapterPayload["translation"] = null;
+  if (row.translation) {
+    const freshness = parseRpc(translationFreshnessSchema,
+      await read(getServiceClient().rpc("translation_freshness", { p_translation: row.translation.id })))
+      ?? { isStale: true, isSourceOutdated: false };
+    translation = parseRpc(chapterPayloadSchema.shape.translation.unwrap(), {
+      ...row.translation,
+      ...freshness,
+    });
+  }
   return {
     novel: { ...novel, coverUrl: coverUrl(client, coverPath) },
     chapter: { ...chapter, paragraphs: splitParagraphs(content) },
