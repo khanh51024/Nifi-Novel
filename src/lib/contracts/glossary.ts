@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { uuidSchema } from "../schemas/common";
+import { translationFeedbackSchema } from "./translation";
 
 export const termTypeSchema = z.enum(["person", "place", "sect", "skill", "item", "realm", "other"]);
 export const termStatusSchema = z.enum(["proposed", "approved", "rejected", "superseded"]);
@@ -58,3 +59,23 @@ export {
   feedbackCreateInputSchema, feedbackResolveInputSchema, paragraphEditInputSchema, translationFeedbackSchema,
 } from "./translation";
 export type { FeedbackCreateInput, FeedbackResolveInput, ParagraphEditInput, TranslationFeedback } from "./translation";
+
+export const novelGlossarySchema = z.object({
+  glossaryId: uuidSchema.nullable(),
+  sourceLang: z.enum(["en", "zh", "vi"]),
+  version: z.int32().positive().nullable(),
+});
+
+export const glossaryTermCreatedSchema = z.object({
+  id: uuidSchema,
+  glossaryId: uuidSchema,
+  status: termStatusSchema.extract(["proposed", "approved"]),
+});
+export type NovelGlossary = z.infer<typeof novelGlossarySchema>;
+export type GlossaryTermCreated = z.infer<typeof glossaryTermCreatedSchema>;
+
+export const studioTranslationFeedbackSchema = translationFeedbackSchema.extend({
+  sourceParagraph: z.string().nullable(),
+  translatedParagraph: z.string().nullable(),
+});
+export type StudioTranslationFeedback = z.infer<typeof studioTranslationFeedbackSchema>;
