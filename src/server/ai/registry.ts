@@ -1,0 +1,47 @@
+import "server-only";
+
+import { createGeminiAdapter } from "./adapters/gemini";
+import { createMockAdapter, mockModes, type MockMode } from "./adapters/mock";
+import { createOpenRouterAdapter } from "./adapters/openrouter";
+import { isAllowedModel, type AiConfig } from "./config";
+import type { AiFeature, AiProviderAdapter } from "./types";
+
+const localHttpOrigin = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/;
+type ProviderEnv = Record<string, string | undefined>;
+let warnedAboutMock = false;
+let loggedGrok = false;
+
+export function getMockMode(env: ProviderEnv = process.env): MockMode | undefined {
+  const mode = mockModes.find((value) => value === env.AI_MOCK);
+  if (!mode) return undefined;
+  if (localHttpOrigin.test(env.APP_ORIGIN ?? "")) return mode;
+  if (!warnedAboutMock) {
+    warnedAboutMock = true;
+    console.warn({ provider: "mock", status: "disabled", code: "AI_MOCK_NONLOCAL_ORIGIN" });
+  }
+}
+
+export type AiCandidate = { adapter: AiProviderAdapter; model: string };
+
+export function selectCandidates(feature: AiFeature, config: AiConfig, env: ProviderEnv = process.env): AiCandidate[] {
+  const candidates: AiCandidate[] = [];
+  for (const provider of config.providers[feature]) {
+    if (provider === "grok") {
+      if (!loggedGrok) {
+        loggedGrok = true;
+        console.info({ provider, status: "skipped", code: "AI_ADAPTER_UNAVAILABLE" });
+      }
+      continue;
+    }
+    const model = config.models[provider][feature].find((value) => isAllowedModel(provider, value));
+    const key = (provider === "gemini" ? env.GOOGLE_GENERATIVE_AI_API_KEY : env.OPENROUTER_API_KEY)?.trim();
+    if (!model || !key) continue;
+    const adapter = provider === "gemini" ? createGeminiAdapter(key) : createOpenRouterAdapter(key);
+    candidates.push({ adapter, model });
+  }
+  return candidates;
+}
+
+export function createMockCandidate(mode: MockMode): AiCandidate {
+  return { adapter: createMockAdapter(mode), model: "mock" };
+}

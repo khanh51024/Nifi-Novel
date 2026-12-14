@@ -1,0 +1,196 @@
+import "server-only";
+
+import type { z } from "zod";
+import { nextPacificMidnight, reserveCapacity } from "./capacity";
+import { CircuitBreaker } from "./circuit-breaker";
+import { defaultAiConfig, getAiConfig, type AiConfig } from "./config";
+import { createMockCandidate, getMockMode, selectCandidates, type AiCandidate } from "./registry";
+import { abortable, retryDelay, sleep, throwIfAborted } from "./retry";
+import { AiError, type AiCompletion, type AiFeature, type AiInput, type AiProvider, type AiProviderAdapter,
+  type AiRequest, type AiResult } from "./types";
+import { recordAiUsage, type UsageEntry } from "./usage";
+
+type GatewayRequest<T> = {
+  feature: AiFeature;
+  actor?: { userId: string } | null;
+  input: AiInput;
+  estimatedTokens: number;
+  signal?: AbortSignal;
+  validate?: (output: T) => boolean | Promise<boolean>;
+};
+
+type StreamUpdate = { type: "delta"; delta: string } | { type: "reset" };
+export type AiStreamEvent = StreamUpdate | { type: "finish"; result: AiResult<string> };
+
+type Operation<T> = { text: (output: string) => T } | {
+  object: (adapter: AiProviderAdapter, request: AiRequest, signal: AbortSignal) => Promise<AiResult<T>>;
+};
+
+type GatewayDependencies = {
+  config: () => Promise<AiConfig>;
+  candidates: (feature: AiFeature, config: AiConfig) => AiCandidate[];
+  reserve: typeof reserveCapacity;
+  record: typeof recordAiUsage;
+  now: () => number;
+  random: () => number;
+  sleep: typeof sleep;
+};
+
+const dependencies: GatewayDependencies = {
+  config: getAiConfig, candidates: selectCandidates, reserve: reserveCapacity, record: recordAiUsage,
+  now: Date.now, random: Math.random, sleep,
+};
+const maxAttempts = 2;
+
+export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
+  const deps = { ...dependencies, ...overrides };
+  const breaker = new CircuitBreaker(deps.now);
+  const dailyExhaustion = new Map<AiProvider, number>();
+
+  async function* route<T>(options: GatewayRequest<T>, operation: Operation<T>): AsyncGenerator<StreamUpdate, AiResult<T>> {
+    const { signal, estimatedTokens, input, feature, validate } = options;
+    const requestSignal = signal ?? new AbortController().signal;
+    throwIfAborted(requestSignal);
+    if (!Number.isSafeInteger(estimatedTokens) || estimatedTokens < 0 || estimatedTokens > 2_000_000) {
+      throw new AiError("config");
+    }
+
+    const mock = getMockMode();
+    let config: AiConfig;
+    try {
+      config = mock ? defaultAiConfig : await abortable(deps.config(), requestSignal);
+    } catch {
+      throwIfAborted(requestSignal);
+      console.warn({ status: "error", code: "AI_CONFIG_READ_FAILED" });
+      throw new AiError("unavailable");
+    }
+    const candidates = mock ? [createMockCandidate(mock)] : deps.candidates(feature, config);
+    const chunkMs = Math.min(input.timeoutMs ?? config.timeouts.chunkMs, config.timeouts.chunkMs);
+    const outputCap = Math.max(1, 2 * estimatedTokens);
+    const maxOutputTokens = Math.min(input.maxOutputTokens ?? outputCap, outputCap);
+    if (!Number.isSafeInteger(chunkMs) || chunkMs < 1 || !Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1) {
+      throw new AiError("config");
+    }
+
+    for (const { adapter, model } of candidates) {
+      const provider = adapter.id;
+      if ((dailyExhaustion.get(provider) ?? -Infinity) > deps.now()) continue;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        throwIfAborted(requestSignal, provider);
+        const settle = breaker.acquire(provider, config.breakerFailures);
+        if (!settle) break;
+        try {
+          const reservationStarted = deps.now();
+          const reservation = provider === "mock" ? { ok: true as const }
+            : await abortable(deps.reserve(provider, estimatedTokens, requestSignal), requestSignal);
+          if (!reservation.ok) {
+            settle("neutral");
+            if (reservation.reason === "rpd") dailyExhaustion.set(provider, nextPacificMidnight(reservationStarted));
+            break;
+          }
+          throwIfAborted(requestSignal, provider);
+        } catch {
+          settle("neutral");
+          throwIfAborted(requestSignal, provider);
+          console.warn({ provider, model, status: "skipped", code: "AI_CAPACITY_RESERVE_FAILED" });
+          break;
+        }
+
+        const started = deps.now();
+        const controller = new AbortController();
+        const attemptSignal = AbortSignal.any([requestSignal, controller.signal]);
+        const timeout = () => controller.abort(new AiError("timeout", provider));
+        const chunkTimer = setTimeout(timeout, chunkMs);
+        const firstTokenTimer = "text" in operation ? setTimeout(timeout, config.timeouts.firstTokenMs) : undefined;
+        const request: AiRequest = { ...input, model, maxOutputTokens, timeoutMs: chunkMs };
+        let ttftMs: number | null = null;
+        let completion: AiCompletion | undefined;
+        let status: UsageEntry["status"] = "error";
+        let failure: AiError | undefined;
+        let iterator: AsyncIterator<string, AiCompletion, void> | undefined;
+        try {
+          let output: T;
+          if ("text" in operation) {
+            iterator = adapter.streamText(request, attemptSignal);
+            let text = "";
+            for (;;) {
+              throwIfAborted(attemptSignal, provider);
+              const part = await abortable(iterator.next(), attemptSignal);
+              if (part.done) {
+                completion = part.value;
+                iterator = undefined;
+                break;
+              }
+              if (!part.value) continue;
+              ttftMs ??= deps.now() - started;
+              clearTimeout(firstTokenTimer);
+              text += part.value;
+              yield { type: "delta", delta: part.value };
+            }
+            output = operation.text(text);
+          } else {
+            const result = await abortable(operation.object(adapter, request, attemptSignal), attemptSignal);
+            const { output: object, ...metrics } = result;
+            completion = metrics;
+            output = object;
+          }
+
+          throwIfAborted(attemptSignal, provider);
+          if (completion.finishReason === "content-filter") status = "blocked";
+          const usable = completion.finishReason === "stop" && ("object" in operation || ttftMs !== null);
+          if (!usable || (validate && !await abortable(Promise.resolve().then(() => validate(output)), attemptSignal))) {
+            throw new AiError("invalid_output", provider);
+          }
+          throwIfAborted(attemptSignal, provider);
+          status = "ok";
+          settle("success");
+          return { inputTokens: completion.inputTokens, outputTokens: completion.outputTokens,
+            cachedTokens: completion.cachedTokens, finishReason: completion.finishReason, model, output };
+        } catch (error) {
+          failure = requestSignal.aborted ? new AiError("aborted", provider)
+            : error instanceof AiError ? error : new AiError("unavailable", provider);
+          completion ??= failure.usage;
+          if (completion?.finishReason === "content-filter") status = "blocked";
+          settle(failure.kind === "aborted" ? "neutral" : "failure");
+        } finally {
+          clearTimeout(firstTokenTimer);
+          clearTimeout(chunkTimer);
+          controller.abort();
+          if (iterator) void iterator.return?.().catch(() => {});
+          if (status !== "ok" && !failure) settle("neutral");
+          deps.record({ actor: options.actor?.userId ?? null, feature, provider, model, usage: completion,
+            latencyMs: deps.now() - started, ttftMs, status });
+        }
+
+        if (failure.kind === "aborted") throw failure;
+        throwIfAborted(requestSignal, provider);
+        if (ttftMs !== null) yield { type: "reset" };
+
+        // Once text was emitted, restart the whole block with the next provider.
+        if (ttftMs !== null || attempt + 1 === maxAttempts || breaker.isCoolingDown(provider) ||
+          (failure.kind !== "rate_limited" && failure.kind !== "unavailable")) break;
+        const wait = retryDelay(attempt, deps.random, failure.retryAfterMs);
+        if (wait >= chunkMs) break;
+        await deps.sleep(wait, requestSignal);
+      }
+    }
+    throwIfAborted(requestSignal);
+    throw new AiError("unavailable");
+  }
+
+  return {
+    async *stream(options: GatewayRequest<string>): AsyncGenerator<AiStreamEvent> {
+      const result = yield* route(options, { text: (text) => text });
+      yield { type: "finish", result };
+    },
+    async object<T>(options: GatewayRequest<T> & { mockOutput?: unknown }, schema: z.ZodType<T>) {
+      const result = await route(options, {
+        object: (adapter, request, signal) => adapter.generateObject({ ...request, mockOutput: options.mockOutput }, schema, signal),
+      }).next();
+      if (!result.done) throw new AiError("config");
+      return result.value;
+    },
+  };
+}
+
+export const aiGateway = createAiGateway();
