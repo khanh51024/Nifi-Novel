@@ -14,7 +14,10 @@ import {
   type userSettingsSchema,
 } from "@/lib/schemas/library";
 
-export { readerSettingsSchema, userSettingsSchema } from "@/lib/schemas/library";
+export {
+  DEFAULT_VOICE_SETTINGS, readerSettingsSchema, userSettingsSchema, voiceSettingsSchema,
+} from "@/lib/schemas/library";
+export type { VoiceSettings } from "@/lib/schemas/library";
 
 const chapterSummarySchema = tocItemSchema.pick({ number: true, title: true });
 const timestampSchema = z.iso.datetime({ offset: true });
