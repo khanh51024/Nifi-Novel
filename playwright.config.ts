@@ -30,5 +30,7 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: process.env.E2E_PROD ? 300_000 : 120_000,
+    // Dịch AI trong E2E luôn dùng mock adapter (chỉ có hiệu lực khi APP_ORIGIN là localhost) — không gọi nhà cung cấp thật.
+    env: { AI_MOCK: process.env.AI_MOCK ?? "1" },
   },
 });
