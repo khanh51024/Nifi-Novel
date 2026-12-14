@@ -49,9 +49,35 @@ export const readerSettingsSchema = z.strictObject({
   keepAwake: z.enum(["off", "while-listening", "always"]),
 });
 
+const defaultLanguageVoice = { voiceURI: null, rate: 1, pitch: 1, volume: 1 };
+const languageVoiceSchema = z.object({
+  voiceURI: z.string().nullable().default(defaultLanguageVoice.voiceURI),
+  rate: z.number().min(0.5).max(2).default(defaultLanguageVoice.rate),
+  pitch: z.number().min(0).max(2).default(defaultLanguageVoice.pitch),
+  volume: z.number().min(0).max(1).default(defaultLanguageVoice.volume),
+});
+
+export const voiceSettingsSchema = z.object({
+  vi: languageVoiceSchema.prefault({}),
+  en: languageVoiceSchema.prefault({}),
+  zh: languageVoiceSchema.prefault({}),
+  offlineOnly: z.boolean().default(true),
+  autoNextChapter: z.boolean().default(false),
+  sleepMinutes: z.literal([0, 15, 30, 45, 60]).default(0),
+  highlight: z.boolean().default(true),
+});
+
+export type VoiceSettings = z.infer<typeof voiceSettingsSchema>;
+export const DEFAULT_VOICE_SETTINGS: Readonly<VoiceSettings> = voiceSettingsSchema.parse({});
+
+// Preserve legacy settings on the wire. Consumers can normalize them with voiceSettingsSchema.
+const legacyVoiceSettingsSchema = z.looseObject({}).refine(
+  (value) => Object.keys(voiceSettingsSchema.shape).every((key) => !Object.hasOwn(value, key)),
+);
+
 export const userSettingsSchema = z.strictObject({
   reader: readerSettingsSchema,
-  voice: z.record(z.string(), z.unknown()),
+  voice: z.union([legacyVoiceSettingsSchema, voiceSettingsSchema]),
   notify: z.record(z.string(), z.unknown()),
   showMature: z.boolean(),
 });

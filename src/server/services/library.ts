@@ -425,7 +425,7 @@ export async function recordView(request: Request, segment: string): Promise<voi
   if (!novel) throw new ApiProblem("NOT_FOUND");
   const viewerKey = actor
     ? `user:${actor.userId}`
-    : `anon:${sha256(JSON.stringify([ip, request.headers.get("user-agent") ?? "", vnDay.format()]))}`;
+    : `anon:${sha256(JSON.stringify([ip, request.headers.get("user-agent") ?? "", vnDay.format(new Date())]))}`;
   const recorded = await read(service.rpc("record_view", { p_novel: novel.id, p_viewer_key: viewerKey }));
   if (typeof recorded !== "boolean") throw new Error("Invalid view RPC response");
 }
