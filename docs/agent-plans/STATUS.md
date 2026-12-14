@@ -40,7 +40,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P3-00 | X | done | main | hợp đồng + mock stream NDJSON; 162 test; FE chuẩn hóa `voice` bằng `voiceSettingsSchema.parse` |
 | P3-01 | X | done | main (3f2bcd6) | pgTAP 1407; mock `AI_MOCK` chỉ localhost; Grok hoãn; P3-02 sửa mock + báo hạn mức phút |
 | P3-02 | X | done | main (merge codex/P3-02) | 2 vòng sửa (wrapper staff=false; `isSourceOutdated` qua `api.translation_freshness` service_role); pgTAP 1490; smoke AI_MOCK build+start: 401 khách, NDJSON meta/title/paragraph/done, lần 2 cached |
-| P3-03 | X | todo | codex/P3-03-glossary-feedback-api | dep P3-00 · thuật ngữ, nhập CSV, báo lỗi, sửa tay + keyword-filter |
+| P3-03 | X | doing | codex/P3-03-glossary-feedback-api | dep P3-00 · thuật ngữ, nhập CSV, báo lỗi, sửa tay + keyword-filter |
 | P3-04 | G | doing | ag/P3-04-reader-translate | dep P3-00 (mock), P3-05; E2E cần P3-02/P3-03 |
 | P3-05 | G | done | main | E2E_PROD 109 + 2 fixme; WebKit reader:268 chập chờn (prefetch RSC hủy) — P6 lọc trong helper |
 | P3-06 | C+U | todo | main | dep P3-01/02 · đo bằng khóa thật (hỏi trước khi gọi mạng) |
