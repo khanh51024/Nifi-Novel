@@ -6,7 +6,10 @@ import type { z } from "zod";
 import { readRetryAfter, throwIfAborted } from "../retry";
 import { AiError, type AiCompletion, type AiProvider, type AiProviderAdapter, type AiRequest } from "../types";
 
-type Settings = Pick<Parameters<typeof generateText>[0], "providerOptions" | "reasoning"> & { model: LanguageModel };
+type Settings = Pick<Parameters<typeof generateText>[0], "providerOptions" | "reasoning"> & {
+  model: LanguageModel;
+  textOnly?: boolean;
+};
 
 function completion(model: string, finishReason: string, usage?: LanguageModelUsage): AiCompletion {
   return {
@@ -17,8 +20,7 @@ function completion(model: string, finishReason: string, usage?: LanguageModelUs
   };
 }
 
-function normalizeError(error: unknown, id: AiProvider, signal: AbortSignal, model: string): AiError {
-  throwIfAborted(signal, id);
+function classifyError(error: unknown, id: AiProvider, model: string): AiError {
   if (error instanceof AiError) return error;
   if (APICallError.isInstance(error)) {
     const { statusCode } = error;
@@ -33,17 +35,33 @@ function normalizeError(error: unknown, id: AiProvider, signal: AbortSignal, mod
   }
   if (NoOutputGeneratedError.isInstance(error)) return new AiError("invalid_output", id);
   if (error instanceof DOMException && error.name === "TimeoutError") return new AiError("timeout", id);
+  if (error instanceof DOMException && error.name === "AbortError") return new AiError("aborted", id);
   return new AiError("unavailable", id);
+}
+
+function normalizeError(error: unknown, provider: AiProvider, signal: AbortSignal, model: string): AiError {
+  if (signal.aborted) {
+    error = signal.reason instanceof AiError && signal.reason.kind === "timeout"
+      ? signal.reason : new AiError("aborted", provider);
+  }
+  const failure = classifyError(error, provider, model);
+  if (failure.kind !== "aborted") {
+    const statusCode = APICallError.isInstance(error) ? error.statusCode ?? null : null;
+    console.warn({ provider, model, statusCode, kind: failure.kind, code: "AI_PROVIDER_ERROR" });
+  }
+  return failure;
 }
 
 export function createSdkAdapter(
   id: AiProvider,
   select: (model: string) => Settings,
 ): AiProviderAdapter {
-  function options(request: AiRequest, signal: AbortSignal) {
+  function options(request: AiRequest, signal: AbortSignal, objectOutput = false) {
     throwIfAborted(signal, id);
+    const { textOnly, ...settings } = select(request.model);
+    if (textOnly && objectOutput) throw new AiError("config", id);
     return {
-      ...select(request.model),
+      ...settings,
       system: request.system,
       messages: [...request.messages],
       maxOutputTokens: request.maxOutputTokens,
@@ -74,7 +92,7 @@ export function createSdkAdapter(
     },
     async generateObject<T>(request: AiRequest, schema: z.ZodType<T>, signal: AbortSignal) {
       try {
-        const result = await generateText({ ...options(request, signal), output: Output.object({ schema: zodSchema(schema) }) });
+        const result = await generateText({ ...options(request, signal, true), output: Output.object({ schema: zodSchema(schema) }) });
         const usage = completion(request.model, result.finishReason, result.totalUsage);
         if (result.output === undefined) throw new AiError("invalid_output", id, undefined, usage);
         return { ...usage, output: result.output };

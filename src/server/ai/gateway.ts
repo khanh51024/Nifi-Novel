@@ -73,12 +73,14 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
       throw new AiError("config");
     }
 
+    const skippedProviders = new Set<AiProvider>();
     for (const { adapter, model } of candidates) {
       const provider = adapter.id;
-      if ((dailyExhaustion.get(provider) ?? -Infinity) > deps.now()) continue;
+      const breakerKey = `${provider}:${model}` as const;
+      if (skippedProviders.has(provider) || (dailyExhaustion.get(provider) ?? -Infinity) > deps.now()) continue;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         throwIfAborted(requestSignal, provider);
-        const settle = breaker.acquire(provider, config.breakerFailures);
+        const settle = breaker.acquire(breakerKey, config.breakerFailures);
         if (!settle) break;
         try {
           const reservationStarted = deps.now();
@@ -87,6 +89,7 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
           if (!reservation.ok) {
             settle("neutral");
             if (reservation.reason === "rpd") dailyExhaustion.set(provider, nextPacificMidnight(reservationStarted));
+            skippedProviders.add(provider);
             break;
           }
           throwIfAborted(requestSignal, provider);
@@ -95,6 +98,7 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
           settle("neutral");
           throwIfAborted(requestSignal, provider);
           console.warn({ provider, model, status: "skipped", code: "AI_CAPACITY_RESERVE_FAILED" });
+          skippedProviders.add(provider);
           break;
         }
 
@@ -153,7 +157,7 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
             : error instanceof AiError ? error : new AiError("unavailable", provider);
           completion ??= failure.usage;
           if (completion?.finishReason === "content-filter") status = "blocked";
-          settle(failure.kind === "aborted" ? "neutral" : "failure");
+          settle(failure.kind === "aborted" || failure.kind === "config" ? "neutral" : "failure");
         } finally {
           clearTimeout(firstTokenTimer);
           clearTimeout(chunkTimer);
@@ -168,8 +172,12 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
         throwIfAborted(requestSignal, provider);
         if (ttftMs !== null) yield { type: "reset" };
 
-        // Once text was emitted, restart the whole block with the next provider.
-        if (ttftMs !== null || attempt + 1 === maxAttempts || breaker.isCoolingDown(provider) ||
+        // Restart streamed or invalid output with the next provider.
+        if (ttftMs !== null || failure.kind === "invalid_output") {
+          skippedProviders.add(provider);
+          break;
+        }
+        if (attempt + 1 === maxAttempts || breaker.isCoolingDown(breakerKey) ||
           (failure.kind !== "rate_limited" && failure.kind !== "unavailable")) break;
         const wait = retryDelay(attempt, deps.random, failure.retryAfterMs);
         if (wait >= chunkMs) break;

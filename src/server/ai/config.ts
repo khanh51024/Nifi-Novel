@@ -28,7 +28,11 @@ export const defaultAiConfig: AiConfig = {
     extract: ["gemini", "openrouter"],
   },
   models: {
-    gemini: { translate: ["gemini-3.5-flash-lite"], moderate: ["gemini-3.1-flash-lite"], extract: ["gemini-3.1-flash-lite"] },
+    gemini: {
+      translate: ["gemini-3.5-flash-lite", "gemma-4-31b-it", "gemini-3.1-flash-lite"],
+      moderate: ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"],
+      extract: ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"],
+    },
     openrouter: { translate: openRouterFree, moderate: openRouterFree, extract: openRouterFree },
     grok: { translate: [], moderate: [], extract: [] },
   },

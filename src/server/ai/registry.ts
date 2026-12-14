@@ -8,6 +8,7 @@ import type { AiFeature, AiProviderAdapter } from "./types";
 
 const localHttpOrigin = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/;
 type ProviderEnv = Record<string, string | undefined>;
+const maxModelsPerProvider = 3;
 let warnedAboutMock = false;
 let loggedGrok = false;
 
@@ -25,7 +26,7 @@ export type AiCandidate = { adapter: AiProviderAdapter; model: string };
 
 export function selectCandidates(feature: AiFeature, config: AiConfig, env: ProviderEnv = process.env): AiCandidate[] {
   const candidates: AiCandidate[] = [];
-  for (const provider of config.providers[feature]) {
+  for (const provider of new Set(config.providers[feature])) {
     if (provider === "grok") {
       if (!loggedGrok) {
         loggedGrok = true;
@@ -33,11 +34,13 @@ export function selectCandidates(feature: AiFeature, config: AiConfig, env: Prov
       }
       continue;
     }
-    const model = config.models[provider][feature].find((value) => isAllowedModel(provider, value));
     const key = (provider === "gemini" ? env.GOOGLE_GENERATIVE_AI_API_KEY : env.OPENROUTER_API_KEY)?.trim();
-    if (!model || !key) continue;
+    if (!key) continue;
+    const models = [...new Set(config.models[provider][feature])]
+      .filter((model) => isAllowedModel(provider, model)).slice(0, maxModelsPerProvider);
+    if (!models.length) continue;
     const adapter = provider === "gemini" ? createGeminiAdapter(key) : createOpenRouterAdapter(key);
-    candidates.push({ adapter, model });
+    for (const model of models) candidates.push({ adapter, model });
   }
   return candidates;
 }
