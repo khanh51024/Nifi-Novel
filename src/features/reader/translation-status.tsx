@@ -10,7 +10,6 @@ import { formatNumber, t } from "@/components/i18n/t"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { formatChapterHeading } from "@/features/reader/chapter-heading"
-import { getIsSourceOutdated } from "@/features/reader/reader-api"
 import { useChapterSession } from "@/features/reader/reader-session-store"
 import { TranslateButton } from "@/features/reader/translate-button"
 import {
@@ -78,10 +77,14 @@ export function TranslationStatus({
 
   const isSourceOutdated = isStreamSynced
     ? stream.isSourceOutdated
-    : getIsSourceOutdated(initialTranslation)
+    : initialTranslation
+      ? initialTranslation.isSourceOutdated
+      : false
   const isStale = isStreamSynced
     ? stream.isStale
-    : (initialTranslation?.isStale ?? false)
+    : initialTranslation
+      ? initialTranslation.isStale
+      : false
 
   const isRetranslating = isStreamSynced ? stream.isRetranslating : false
   const retryAfterSec = isStreamSynced ? stream.retryAfterSec : null

@@ -6,13 +6,6 @@ import { errorCodes, type ErrorCode } from "@/lib/contracts"
 
 const KNOWN_CODES = new Set<string>(errorCodes)
 
-export function getIsSourceOutdated(translation: unknown): boolean {
-  if (!translation || typeof translation !== "object") return false
-  return Boolean(
-    (translation as { isSourceOutdated?: unknown }).isSourceOutdated
-  )
-}
-
 export function formatTranslationProblem(problem: ApiProblem): string {
   if (problem.code === "QUOTA_EXCEEDED") {
     return t("reader.translate.errorQuotaExceeded")

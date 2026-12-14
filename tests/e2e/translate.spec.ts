@@ -1,8 +1,12 @@
 import { expect, type Page, test } from "@playwright/test"
 
+import { chapterPayloadSchema } from "../../src/lib/contracts/catalog"
 import { chapterFixtures } from "../../src/lib/contracts/fixtures/catalog"
 import { createMockTranslationStream } from "../../src/lib/contracts/fixtures/translation"
-import type { TranslationEvent } from "../../src/lib/contracts/translation"
+import {
+  type TranslationEvent,
+  translationEventSchema,
+} from "../../src/lib/contracts/translation"
 import { encodeNdjson } from "../../src/lib/utils/ndjson"
 import { CATALOG_E2E_DATA } from "./fixtures/catalog-data"
 import { SEED_LOCAL_PASSWORD } from "./fixtures/seed-accounts"
@@ -20,6 +24,14 @@ function translateMemberEmail(projectName: string) {
 function encodeEvents(events: readonly TranslationEvent[]): string {
   const decoder = new TextDecoder()
   return events.map((event) => decoder.decode(encodeNdjson(event))).join("")
+}
+
+function parseNdjsonText(body: string): TranslationEvent[] {
+  return body
+    .trim()
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => translationEventSchema.parse(JSON.parse(line)))
 }
 
 async function signInTranslateMember(page: Page, baseURL: string | undefined, projectName: string) {
@@ -197,16 +209,16 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
       group0.locator('[data-reader-part="translation"]')
     ).toHaveAttribute("lang", "vi")
 
-    // 4. Stale glossary warning shows on chuong-2 (not "Bản dịch của phiên bản cũ").
+    // 4. Seeded chuong-2 has edited source content -> "Bản dịch của phiên bản cũ" overrides stale badge.
     await page.goto(
       `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.secondChapter.number}`
     )
     const reader2 = visibleReader(page)
     await expect(
-      reader2.getByText("Có thể cập nhật thuật ngữ", { exact: true })
+      reader2.getByText("Bản dịch của phiên bản cũ", { exact: true })
     ).toBeVisible()
     await expect(
-      reader2.getByText("Bản dịch của phiên bản cũ", { exact: true })
+      reader2.getByText("Có thể cập nhật thuật ngữ", { exact: true })
     ).toBeHidden()
 
     runtime.assertClean()
@@ -590,7 +602,8 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
           },
           status: "done",
           totalParagraphs: 3,
-          isStale: false,
+          isStale: true,
+          isSourceOutdated: false,
           leaseActive: false,
           retryAfter: null,
         }),
@@ -631,6 +644,16 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
         )
       ).toContainText("[VI] Đoạn 2 từ poll.")
       expect(getPollCount).toBeGreaterThanOrEqual(1)
+      await expect(
+        visibleReader(page).getByText("Có thể cập nhật thuật ngữ", {
+          exact: true,
+        })
+      ).toBeVisible()
+      await expect(
+        visibleReader(page).getByText("Bản dịch của phiên bản cũ", {
+          exact: true,
+        })
+      ).toBeHidden()
 
       // 3. Error (AI_UNAVAILABLE) keeps partial paragraphs + shows "Chưa dịch xong" + "Dịch tiếp".
       scenario = "error_resume"
@@ -683,8 +706,11 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
       await page.route(
         `**/api/v1/chapters/${featuredNovel.firstChapter.id}/translations`,
         async (route) => {
-          const reqBody = route.request().postDataJSON() as { force: boolean }
-          expect(reqBody.force).toBe(true)
+          const reqBody = route.request().postDataJSON() as {
+            translationId: string | null
+            force: boolean
+          }
+          expect(reqBody).toEqual({ translationId: null, force: true })
           if (!allowRetranslate) {
             await route.fulfill({
               status: 403,
@@ -894,6 +920,140 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
       await page.keyboard.press("Escape")
       await expect(dialog).toBeHidden()
       await expect(feedbackTrigger).toBeFocused()
+      runtime.assertClean()
+    } finally {
+      await page.request
+        .post("/api/v1/auth/sign-out", { headers: { Origin: auth.origin } })
+        .catch(() => {})
+    }
+  })
+})
+
+const STAGE2_CHAPTER_BY_PROJECT: Record<string, number> = {
+  chromium: 11,
+  firefox: 12,
+  webkit: 13,
+  mobile: 14,
+}
+
+test.describe("In-reader AI translation (P3-04 Stage 2 real backend)", () => {
+  test("translates a seeded EN chapter via real API (AI_MOCK=1) and accepts cached rerun", async ({
+    page,
+  }, testInfo) => {
+    const chapterNumber = STAGE2_CHAPTER_BY_PROJECT[testInfo.project.name]
+    if (!chapterNumber) {
+      throw new Error(`No Stage 2 chapter allocated for project ${testInfo.project.name}`)
+    }
+
+    const runtime = await trackRuntimeErrors(page)
+    const auth = await signInTranslateMember(
+      page,
+      testInfo.project.use.baseURL,
+      testInfo.project.name
+    )
+    test.skip(!auth.ok, "Local Supabase auth is not running")
+
+    const { featuredNovel } = CATALOG_E2E_DATA
+    const chapterUrl = `/truyen/${featuredNovel.slug}/chuong-${chapterNumber}`
+
+    try {
+      if (testInfo.project.name !== "mobile") {
+        await page.setViewportSize({ width: 1280, height: 720 })
+      }
+      await page.goto(chapterUrl)
+
+      const reader = visibleReader(page)
+      const translateBtn = reader.getByRole("button", { name: "Dịch sang tiếng Việt" })
+      const aiBadge = reader.getByText("Bản dịch AI", { exact: true })
+      await expect(translateBtn.or(aiBadge)).toBeVisible()
+
+      if (await translateBtn.isVisible()) {
+        const postPromise = page.waitForResponse(
+          (res) =>
+            res.request().method() === "POST" &&
+            /\/api\/v1\/chapters\/[^/]+\/translations$/.test(res.url())
+        )
+        await translateBtn.click()
+        const postRes = await postPromise
+
+        expect(postRes.status()).toBe(200)
+        const postHeaders = await postRes.request().allHeaders()
+        expect(postHeaders["origin"]).toBe(auth.origin)
+        expect(postRes.request().postDataJSON()).toEqual({
+          translationId: null,
+          force: false,
+        })
+        await expect(
+          reader.getByText("Đã hoàn thành bản dịch AI cho chương này.")
+        ).toBeVisible()
+      }
+
+      await expect(aiBadge).toBeVisible()
+      await expect(
+        reader.locator('h1 [data-reader-part="translation"][lang="vi"]')
+      ).toContainText("Đây là phần văn bản tiếng Việt dùng để kiểm thử.")
+      const translatedParagraphs = reader.locator(
+        '[data-paragraph-index][data-reader-part="translation"][lang="vi"]'
+      )
+      await expect(translatedParagraphs).toHaveCount(3)
+      for (let i = 0; i < 3; i += 1) {
+        await expect(translatedParagraphs.nth(i)).toContainText(
+          "Đây là phần văn bản tiếng Việt dùng để kiểm thử."
+        )
+      }
+
+      // Verify persisted canonical translation across full SSR reload.
+      await page.reload()
+      const reloadedReader = visibleReader(page)
+      await expect(
+        reloadedReader.getByText("Bản dịch AI", { exact: true })
+      ).toBeVisible()
+      await expect(
+        reloadedReader.locator(
+          '[data-paragraph-index][data-reader-part="translation"][lang="vi"]'
+        )
+      ).toHaveCount(3)
+
+      // Verify repeat POST /api/v1/chapters/{id}/translations returns cached NDJSON + done.
+      const chapterApiRes = await page.request.get(
+        `/api/v1/novels/${featuredNovel.slug}/chapters/${chapterNumber}`
+      )
+      expect(chapterApiRes.ok()).toBe(true)
+      const chapterPayload = chapterPayloadSchema.parse(
+        await chapterApiRes.json()
+      )
+      expect(chapterPayload.translation).not.toBeNull()
+      expect(chapterPayload.translation?.isSourceOutdated).toBe(false)
+
+      const cachedPostRes = await page.request.post(
+        `/api/v1/chapters/${chapterPayload.chapter.id}/translations`,
+        {
+          headers: { Origin: auth.origin },
+          data: { translationId: null, force: false },
+        }
+      )
+      expect(cachedPostRes.status()).toBe(200)
+      const cachedEvents = parseNdjsonText(await cachedPostRes.text())
+      expect(cachedEvents[0]?.type).toBe("meta")
+      if (cachedEvents[0]?.type === "meta") {
+        expect(cachedEvents[0].status).toBe("cached")
+      }
+      expect(cachedEvents.at(-1)?.type).toBe("done")
+
+      await assertNoHorizontalOverflow(page)
+      await assertAccessible(page)
+
+      if (testInfo.project.name !== "mobile") {
+        await page.setViewportSize({ width: 375, height: 812 })
+        await expect(
+          visibleReader(page).locator(
+            '[data-paragraph-index][data-reader-part="translation"][lang="vi"]'
+          )
+        ).toHaveCount(3)
+        await assertNoHorizontalOverflow(page)
+        await assertAccessible(page)
+      }
+
       runtime.assertClean()
     } finally {
       await page.request

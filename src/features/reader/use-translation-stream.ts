@@ -7,7 +7,6 @@ import { notify } from "@/components/common/notify"
 import { t } from "@/components/i18n/t"
 import {
   formatTranslationProblem,
-  getIsSourceOutdated,
   parseReaderProblem,
 } from "@/features/reader/reader-api"
 import {
@@ -112,8 +111,10 @@ export const useTranslationStreamStore = create<TranslationStreamState>(
         isRetranslating: false,
         totalParagraphs:
           initialTranslation?.totalParagraphs ?? totalParagraphs,
-        isStale: initialTranslation?.isStale ?? false,
-        isSourceOutdated: getIsSourceOutdated(initialTranslation),
+        isStale: initialTranslation ? initialTranslation.isStale : false,
+        isSourceOutdated: initialTranslation
+          ? initialTranslation.isSourceOutdated
+          : false,
         retryAfterSec: null,
         retryable: initialTranslation?.status === "failed",
         errorCode: null,
@@ -471,7 +472,7 @@ export function useTranslationStream({
               paragraphs: { ...current.paragraphs, ...data.paragraphs },
               totalParagraphs: data.totalParagraphs,
               isStale: data.isStale,
-              isSourceOutdated: getIsSourceOutdated(data),
+              isSourceOutdated: data.isSourceOutdated,
               hasLiveProse:
                 current.hasLiveProse || Object.keys(data.paragraphs).length > 0,
             }
@@ -633,7 +634,6 @@ export function useTranslationStream({
                 useTranslationStreamStore.setState((prev) => {
                   if (prev.chapterId !== chapterId) return prev
                   const staleFlag = event.stale
-                  const sourceOutdatedFlag = getIsSourceOutdated(event)
 
                   if (prev.isRetranslating) {
                     return {
@@ -645,7 +645,7 @@ export function useTranslationStream({
                         ...incomingParagraphs,
                       },
                       isStale: staleFlag,
-                      isSourceOutdated: sourceOutdatedFlag,
+                      isSourceOutdated: prev.isSourceOutdated,
                       phase: event.status === "busy" ? "busy" : "streaming",
                       retryAfterSec: event.retryAfter ?? null,
                     }
@@ -660,7 +660,8 @@ export function useTranslationStream({
                       ...incomingParagraphs,
                     },
                     isStale: staleFlag,
-                    isSourceOutdated: sourceOutdatedFlag,
+                    isSourceOutdated:
+                      event.status === "busy" ? prev.isSourceOutdated : false,
                     phase:
                       event.status === "cached"
                         ? "done"
