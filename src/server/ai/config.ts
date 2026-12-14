@@ -19,7 +19,8 @@ export type AiConfig = {
   breakerFailures: number;
 };
 
-const openRouterSample = ["meta-llama/llama-3.3-70b-instruct:free"];
+// Đo P3-06 (2026-12-15); đổi model qua app_config, không cần deploy.
+const openRouterFree = ["google/gemma-4-31b-it:free"];
 export const defaultAiConfig: AiConfig = {
   providers: {
     translate: ["gemini", "openrouter", "grok"],
@@ -27,17 +28,17 @@ export const defaultAiConfig: AiConfig = {
     extract: ["gemini", "openrouter"],
   },
   models: {
-    gemini: { translate: ["gemini-2.5-flash"], moderate: ["gemini-2.5-flash-lite"], extract: ["gemini-2.5-flash-lite"] },
-    openrouter: { translate: openRouterSample, moderate: openRouterSample, extract: openRouterSample },
+    gemini: { translate: ["gemini-3.5-flash-lite"], moderate: ["gemini-3.1-flash-lite"], extract: ["gemini-3.1-flash-lite"] },
+    openrouter: { translate: openRouterFree, moderate: openRouterFree, extract: openRouterFree },
     grok: { translate: [], moderate: [], extract: [] },
   },
   limits: {
-    gemini: { rpm: 10, tpm: 250_000, rpd: 250 },
+    gemini: { rpm: 15, tpm: 250_000, rpd: 500 },
     openrouter: { rpm: 20, tpm: 0, rpd: 50 },
     grok: { rpm: 60, tpm: 0, rpd: 0 },
   },
-  timeouts: { firstTokenMs: 8_000, chunkMs: 30_000 },
-  charsPerToken: { en: 4, zh: 1.5, vi: 3 },
+  timeouts: { firstTokenMs: 12_000, chunkMs: 30_000 },
+  charsPerToken: { en: 4, zh: 1, vi: 3 },
   breakerFailures: 3,
 };
 

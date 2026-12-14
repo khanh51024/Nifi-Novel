@@ -26,7 +26,7 @@ describe("provider configuration", () => {
     expect(config.limits.openrouter).toEqual({ rpm: 9, tpm: 20, rpd: 30 });
     const candidates = selectCandidates("extract", config, { OPENROUTER_API_KEY: "dummy", GOOGLE_GENERATIVE_AI_API_KEY: "dummy" });
     expect(candidates.map(({ adapter, model }) => [adapter.id, model])).toEqual([
-      ["openrouter", "group/free:free"], ["gemini", "gemini-2.5-flash-lite"],
+      ["openrouter", "group/free:free"], ["gemini", "gemini-3.1-flash-lite"],
     ]);
   });
 

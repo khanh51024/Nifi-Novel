@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
-Giai đoạn hiện tại: **P3 — Dịch AI và giọng đọc** · Cập nhật: 2026-12-14
+Giai đoạn hiện tại: **P3 — Dịch AI và giọng đọc** · Cập nhật: 2026-12-15
 Việc kế tiếp: Codex P3-00 → P3-01 → P3-03/P3-02; Antigravity P3-05 → P3-04 → P3-07.
-Đang chạy: không — P3 còn P3-06 (chờ người dùng đặt khóa Gemini/OpenRouter vào `.env.local`; hướng dẫn: `huong-dan-khoa-ai.md`)
+Đang chạy: không — P3 xong; kế tiếp lập kế hoạch P4 (`/phase-plan P4`)
 Câu hỏi chờ người dùng: không (Firefox/WebKit Playwright đã cài).
 
 <!-- END-SUMMARY -->
@@ -43,11 +43,12 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P3-03 | X | done | main (merge codex/P3-03) | 1 vòng sửa (route `novels/[slug]/glossary`; migration 000004; quyền staff cần aal2 qua `p_staff_session`); pgTAP 1616; smoke build+start: đề xuất/duyệt/403 KD aal1/báo lỗi/sửa tay đạt |
 | P3-04 | G | done | main (merge ag/P3-04-reader-translate) | 1 vòng sửa (nhãn `isSourceOutdated`, Idempotency-Key báo lỗi, E2E thật feedback); orchestrator E2E_PROD toàn bộ: 0 failed; WebKit library:498 axe chạm toast Sonner — chập chờn, P6 |
 | P3-05 | G | done | main | E2E_PROD 109 + 2 fixme; WebKit reader:268 chập chờn (prefetch RSC hủy) — P6 lọc trong helper |
-| P3-06 | C+U | todo | main | dep P3-01/02 · đo bằng khóa thật (hỏi trước khi gọi mạng) |
+| P3-06 | C+U | done | main | gemini-3.5-flash-lite (2.5-flash/llama:free đã hỏng), OR gemma-4-31b:free; migration 000005; pgTAP 1616, unit 265; p75 đoạn đầu 7,8 s (chưa đạt 4 s) |
 | P3-07 | G | done | main (merge ag/P3-07-studio-glossary) | vỏ studio tối thiểu + UI-17/UI-27, API thật; orchestrator E2E_PROD toàn bộ: 138 passed, 2 skipped, 0 flaky |
 
 ## Nhật ký quyết định
 - 2026-12-14: Antigravity từng mở nhầm thư mục chính và tạo `ag/P3-05-tts` ở đó → 4 commit orchestrator rơi vào branch AG; đã khôi phục bằng merge `43f779d` vào main. Antigravity CHỈ làm ở `D:\projects\nifinovel-ag`; orchestrator kiểm `git branch --show-current` = main trước mỗi commit.
+- 2026-12-15: P3-06: model mẫu P3-01 đã bị nhà cung cấp gỡ → đổi qua `app_config` (không cần deploy). Đề xuất P6: log mã lỗi adapter, model dự phòng trong cùng nhà cung cấp. Bench: `scripts/ai-bench/`.
 - 2026-12-14: P3 lập kế hoạch (P3-00…P3-07). Người dùng duyệt cài `opencc-js` (server-only, P3-02); hoãn adapter Grok (`@ai-sdk/xai` chưa cài). Test/E2E dùng mock adapter `AI_MOCK` chỉ bật khi `APP_ORIGIN` là localhost; khóa thật người dùng tự đặt `.env.local` (P3-06).
 - 2026-12-09: Người dùng cho phép điều chỉnh bảng/hàm DB (migration mới, không sửa migration đã áp dụng) để hợp với web và mở rộng sau này; giữ RLS/`api.*`/pgTAP. Lỗi SQL gốc thiết kế (keyset numeric↔double, embed PostgREST mơ hồ) sửa bằng migration.
 - 2026-12-09: Truyện 18+ ẩn khỏi mọi danh sách với khách và người chưa bật xem 18+; lọc trong SQL (`p_include_mature`), service nhận `opts.includeMature` (bổ sung P2-01). Trang truyện 18+ có cổng tuổi (khách → đăng nhập).
