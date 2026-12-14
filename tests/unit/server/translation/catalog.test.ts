@@ -16,16 +16,23 @@ it.each([false, true])("distinguishes isSourceOutdated=%s on stale chapter trans
     data: {
       novel: { ...novel, coverPath: null },
       chapter: { ...chapter, content: chapter.paragraphs.join("\n\n") },
-      translation: { ...translation, isSourceOutdated },
+      translation: translation && {
+        id: translation.id,
+        title: translation.title,
+        paragraphs: translation.paragraphs,
+        totalParagraphs: translation.totalParagraphs,
+        status: translation.status,
+      },
       prev: prevNumber,
       next: nextNumber,
     },
     error: null,
   });
-  serviceRpc.mockResolvedValueOnce({ data: true, error: null });
+  serviceRpc.mockReset().mockResolvedValueOnce({ data: { isStale: true, isSourceOutdated }, error: null });
 
   expect((await getChapter(novel.slug, chapter.number))?.translation).toMatchObject({
     isSourceOutdated,
     isStale: true,
   });
+  expect(serviceRpc).toHaveBeenCalledExactlyOnceWith("translation_freshness", { p_translation: translation?.id });
 });
