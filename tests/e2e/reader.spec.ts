@@ -70,7 +70,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
         name: new RegExp(featuredNovel.secondChapter.title),
       })
     ).toBeVisible()
-    await expect(reader2.getByText("Có thể cập nhật thuật ngữ")).toBeVisible()
+    await expect(reader2.getByText("Bản dịch của phiên bản cũ")).toBeVisible()
     await expect(
       reader2.locator('[data-paragraph-index="0"][data-reader-part="translation"]')
     ).toContainText(featuredNovel.secondChapter.translatedParagraph0)
@@ -85,8 +85,8 @@ test.describe("Chapter reader UI (P2-05)", () => {
     const reader3 = visibleReader(page)
     await expect(reader3.getByText("Chưa có bản dịch tiếng Việt")).toBeVisible()
     await expect(
-      reader3.getByRole("button", { name: "Dịch sang tiếng Việt (sắp có)" })
-    ).toBeDisabled()
+      reader3.getByRole("link", { name: "Đăng nhập để dịch" })
+    ).toBeVisible()
     await expect(
       reader3.locator('[data-paragraph-index="0"][lang="en"]')
     ).toContainText(featuredNovel.thirdChapter.originalParagraph0)

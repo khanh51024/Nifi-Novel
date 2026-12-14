@@ -1,9 +1,27 @@
 "use client"
 
-import type { ApiProblem } from "@/components/common/notify"
+import { getProblemMessage, type ApiProblem } from "@/components/common/notify"
+import { t } from "@/components/i18n/t"
 import { errorCodes, type ErrorCode } from "@/lib/contracts"
 
 const KNOWN_CODES = new Set<string>(errorCodes)
+
+export function formatTranslationProblem(problem: ApiProblem): string {
+  if (problem.code === "QUOTA_EXCEEDED") {
+    return t("reader.translate.errorQuotaExceeded")
+  }
+  if (problem.code === "AI_UNAVAILABLE") {
+    return t("reader.translate.errorAiUnavailable")
+  }
+  if (problem.code === "FORBIDDEN") {
+    const base = t("errors.FORBIDDEN")
+    if (problem.detail && problem.detail !== base) {
+      return `${base} ${problem.detail}`
+    }
+    return base
+  }
+  return getProblemMessage(problem)
+}
 
 export async function parseReaderProblem(
   response: Response,

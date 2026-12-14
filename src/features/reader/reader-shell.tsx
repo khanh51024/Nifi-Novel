@@ -7,10 +7,12 @@ import { useRouter } from "next/navigation"
 import { notify } from "@/components/common/notify"
 import { t } from "@/components/i18n/t"
 import { BookmarkDialog } from "@/features/reader/bookmark-button"
+import { formatChapterHeading } from "@/features/reader/chapter-heading"
 import {
   ChapterInlineNav,
   ChapterNavBar,
 } from "@/features/reader/chapter-nav"
+import { ParagraphFeedbackDialog } from "@/features/reader/paragraph-feedback-dialog"
 import { parseReaderProblem } from "@/features/reader/reader-api"
 import { ReaderInlineScript } from "@/features/reader/reader-inline-script"
 import { useChapterSession } from "@/features/reader/reader-session-store"
@@ -20,6 +22,10 @@ import {
 } from "@/features/reader/reader-settings-store"
 import { ReaderToolbar } from "@/features/reader/reader-toolbar"
 import { useReadingProgress } from "@/features/reader/use-reading-progress"
+import {
+  ReaderTranslationContext,
+  useTranslationStream,
+} from "@/features/reader/use-translation-stream"
 import type { TtsLang, TtsParagraphInput } from "@/features/tts/index"
 import { useTtsStore } from "@/features/tts/tts-store"
 import type { ChapterPayload } from "@/lib/contracts/catalog"
@@ -76,6 +82,8 @@ function extractChapterTtsSource(
   return { paragraphs, defaultLang, activePart }
 }
 
+const prefetchedNextChapters = new Set<string>()
+
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect
 
@@ -110,9 +118,11 @@ export interface ReaderShellProps {
     "id" | "number" | "title" | "label"
   > & {
     paragraphCount: number
+    paragraphs: string[]
   }
   chapterHeading: string
   hasTranslation: boolean
+  initialTranslation: ChapterPayload["translation"]
   prevNumber: number | null
   nextNumber: number | null
   children: React.ReactNode
@@ -123,6 +133,7 @@ export function ReaderShell({
   chapter,
   chapterHeading,
   hasTranslation,
+  initialTranslation,
   prevNumber,
   nextNumber,
   children,
@@ -131,6 +142,7 @@ export function ReaderShell({
   const rootRef = React.useRef<HTMLDivElement>(null)
   const contentRef = React.useRef<HTMLDivElement>(null)
   const ttsButtonRef = React.useRef<HTMLButtonElement>(null)
+  const feedbackTriggerRef = React.useRef<HTMLElement | null>(null)
 
   const settings = useReaderSettingsStore((state) => state.settings)
   const keyboardShortcutsEnabled = useReaderSettingsStore(
@@ -147,10 +159,49 @@ export function ReaderShell({
 
   const { isAuthenticated, bookmarks } = useChapterSession(chapter.id)
 
+  const {
+    state: translationState,
+    startTranslation,
+    cancelTranslation,
+  } = useTranslationStream({
+    chapterId: chapter.id,
+    totalParagraphs: chapter.paragraphCount,
+    initialTranslation,
+  })
+
+  const isStreamSynced = translationState.chapterId === chapter.id
+  const activeTranslationId = isStreamSynced
+    ? translationState.translationId
+    : (initialTranslation?.id ?? null)
+  const activeTranslatedParagraphs = isStreamSynced
+    ? translationState.paragraphs
+    : (initialTranslation?.paragraphs ?? {})
+  const liveTranslatedCount = Object.keys(activeTranslatedParagraphs).length
+  const effectiveHasTranslation =
+    novel.sourceLang !== "vi" && (hasTranslation || liveTranslatedCount > 0)
+  const isActivelyTranslating =
+    isStreamSynced &&
+    (translationState.phase === "streaming" || translationState.phase === "busy")
+  const proseRevision =
+    (isStreamSynced && translationState.hasLiveProse ? 1 : 0) +
+    (isStreamSynced ? translationState.completedRevision : 0) * 2
+  const effectiveChapterHeading =
+    isStreamSynced &&
+    translationState.hasLiveProse &&
+    translationState.title?.trim()
+      ? formatChapterHeading({
+          number: chapter.number,
+          label: chapter.label,
+          title: translationState.title,
+        })
+      : chapterHeading
+
   const [barsVisible, setBarsVisible] = React.useState(true)
   const [settingsOpen, setSettingsOpen] = React.useState(false)
   const [settingsMounted, setSettingsMounted] = React.useState(false)
   const [bookmarkOpen, setBookmarkOpen] = React.useState(false)
+  const [feedbackOpen, setFeedbackOpen] = React.useState(false)
+  const [feedbackParagraphIndex, setFeedbackParagraphIndex] = React.useState(0)
   const ttsSupported = React.useSyncExternalStore(
     emptySubscribe,
     checkWebSpeechSupported,
@@ -172,6 +223,7 @@ export function ReaderShell({
     return () => {
       setSettingsOpen(false)
       setBookmarkOpen(false)
+      setFeedbackOpen(false)
       useTtsStore.getState().deactivateChapter(chapter.id)
     }
   }, [chapter.id])
@@ -183,16 +235,16 @@ export function ReaderShell({
     const current = useReaderSettingsStore.getState().settings
     applyReaderSettingsToElement(rootRef.current, current, {
       isVietnameseSource: novel.sourceLang === "vi",
-      hasTranslation,
+      hasTranslation: effectiveHasTranslation,
     })
-  }, [hasTranslation, markHydrated, novel.sourceLang])
+  }, [effectiveHasTranslation, markHydrated, novel.sourceLang])
 
   React.useEffect(() => {
     applyReaderSettingsToElement(rootRef.current, settings, {
       isVietnameseSource: novel.sourceLang === "vi",
-      hasTranslation,
+      hasTranslation: effectiveHasTranslation,
     })
-  }, [hasTranslation, novel.sourceLang, settings])
+  }, [effectiveHasTranslation, novel.sourceLang, settings])
 
   const { activeParagraphIndex, percent, resumedStatus } = useReadingProgress({
     novel,
@@ -200,6 +252,7 @@ export function ReaderShell({
     totalParagraphs: chapter.paragraphCount,
     containerRef: contentRef,
     displayLanguage: settings.displayLanguage,
+    contentRevision: proseRevision,
   })
 
   // Auto-hide toolbars on scroll down; reveal on scroll up / near top / near bottom.
@@ -210,7 +263,7 @@ export function ReaderShell({
       const delta = y - lastScrollYRef.current
       if (y <= 64) {
         setBarsVisible(true)
-      } else if (delta > 18 && !settingsOpen && !bookmarkOpen) {
+      } else if (delta > 18 && !settingsOpen && !bookmarkOpen && !feedbackOpen) {
         setBarsVisible(false)
       } else if (delta < -14) {
         setBarsVisible(true)
@@ -220,7 +273,7 @@ export function ReaderShell({
 
     window.addEventListener("scroll", handleScroll, { passive: true })
     return () => window.removeEventListener("scroll", handleScroll)
-  }, [bookmarkOpen, settingsOpen])
+  }, [bookmarkOpen, feedbackOpen, settingsOpen])
 
   // Sync authenticated member reader settings with 1s debounce on user edits only.
   React.useEffect(() => {
@@ -331,23 +384,23 @@ export function ReaderShell({
         node.removeAttribute("data-selected-paragraph")
       }
     }
-  }, [bookmarkOpen, bookmarks, selectedParagraphIndex])
+  }, [bookmarkOpen, bookmarks, proseRevision, selectedParagraphIndex])
 
   const getParagraphText = React.useCallback(
     (index: number): string => {
       const container = contentRef.current
-      if (!container) return chapterHeading
+      if (!container) return effectiveChapterHeading
       const nodes = container.querySelectorAll<HTMLElement>(
         `[data-paragraph-index="${index}"]`
       )
       for (const node of nodes) {
         if (window.getComputedStyle(node).display !== "none") {
-          return node.textContent?.trim() || chapterHeading
+          return node.textContent?.trim() || effectiveChapterHeading
         }
       }
-      return nodes[0]?.textContent?.trim() || chapterHeading
+      return nodes[0]?.textContent?.trim() || effectiveChapterHeading
     },
-    [chapterHeading]
+    [effectiveChapterHeading]
   )
 
   const openBookmarkForParagraph = React.useCallback(
@@ -364,6 +417,40 @@ export function ReaderShell({
     [chapter.paragraphCount, getParagraphText]
   )
 
+  const openFeedbackDialog = React.useCallback(
+    (paragraphIndex?: number) => {
+      feedbackTriggerRef.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null
+      const candidate =
+        paragraphIndex ?? selectedParagraphIndex ?? activeParagraphIndex
+      const clamped = Math.max(
+        0,
+        Math.min(Math.max(0, chapter.paragraphCount - 1), candidate)
+      )
+      setFeedbackParagraphIndex(clamped)
+      setBarsVisible(true)
+      setFeedbackOpen(true)
+    },
+    [activeParagraphIndex, chapter.paragraphCount, selectedParagraphIndex]
+  )
+
+  // Prefetch next chapter route once at >= 80% progress (never calls translation).
+  // Skip when TTS is active on this chapter so TtsPlayer's own 80% prefetch runs once without duplication.
+  React.useEffect(() => {
+    if (nextNumber === null || percent < 0.8 || isTtsActiveHere) return
+    const key = `${novel.slug}:${nextNumber}`
+    if (prefetchedNextChapters.has(key)) return
+    if (prefetchedNextChapters.size >= 50) {
+      prefetchedNextChapters.clear()
+    }
+    prefetchedNextChapters.add(key)
+    router.prefetch(`/truyen/${novel.slug}/chuong-${nextNumber}`, {
+      kind: "full",
+    })
+  }, [isTtsActiveHere, nextNumber, novel.slug, percent, router])
+
   // Reader keyboard shortcuts (F08): ArrowLeft, ArrowRight, B. Never capture Space.
   React.useEffect(() => {
     if (!keyboardShortcutsEnabled) return
@@ -377,7 +464,7 @@ export function ReaderShell({
       ) {
         return
       }
-      if (settingsOpen || bookmarkOpen) return
+      if (settingsOpen || bookmarkOpen || feedbackOpen) return
       if (document.querySelector('[role="dialog"]')) return
       if (isEditableElement(event.target)) return
 
@@ -402,6 +489,7 @@ export function ReaderShell({
   }, [
     activeParagraphIndex,
     bookmarkOpen,
+    feedbackOpen,
     keyboardShortcutsEnabled,
     nextNumber,
     novel.slug,
@@ -413,7 +501,7 @@ export function ReaderShell({
   ])
 
   const effectiveDisplayLang =
-    novel.sourceLang === "vi" || !hasTranslation
+    novel.sourceLang === "vi" || !effectiveHasTranslation
       ? "original"
       : settings.displayLanguage
 
@@ -458,7 +546,7 @@ export function ReaderShell({
     ttsSupported,
   ])
 
-  // Keep active TTS queue aligned if reader switches between original/translation/bilingual.
+  // Keep active TTS queue aligned if reader switches between original/translation/bilingual or receives live prose.
   React.useEffect(() => {
     if (!isTtsActiveHere) return
     const source = extractChapterTtsSource(
@@ -469,7 +557,7 @@ export function ReaderShell({
     useTtsStore
       .getState()
       .setSource(source.paragraphs, source.defaultLang, source.activePart)
-  }, [effectiveDisplayLang, isTtsActiveHere, novel.sourceLang])
+  }, [effectiveDisplayLang, isTtsActiveHere, novel.sourceLang, proseRevision])
 
   const handleToggleTts = React.useCallback(() => {
     if (!ttsSupported) return
@@ -540,113 +628,150 @@ export function ReaderShell({
       item.paragraphIndex === (selectedParagraphIndex ?? activeParagraphIndex)
   )
 
+  const translationActions = React.useMemo(
+    () => ({
+      startTranslation,
+      cancelTranslation,
+      openFeedbackDialog,
+    }),
+    [cancelTranslation, openFeedbackDialog, startTranslation]
+  )
+
+  const canReportFeedback =
+    novel.sourceLang !== "vi" &&
+    activeTranslationId !== null &&
+    liveTranslatedCount > 0
+
   return (
-    <div
-      ref={rootRef}
-      data-reader-root="true"
-      data-source-lang={novel.sourceLang}
-      data-has-translation={hasTranslation ? "true" : "false"}
-      data-reader-theme={settings.theme}
-      data-reader-font={settings.fontFamily}
-      data-content-width={settings.contentWidth}
-      data-text-align={settings.textAlign}
-      data-indent={settings.indentFirstLine ? "true" : "false"}
-      data-display-lang={effectiveDisplayLang}
-      suppressHydrationWarning
-      className="flex min-h-[calc(100vh-3.5rem)] flex-col pb-16"
-    >
-      <ReaderInlineScript />
-
-      <ReaderToolbar
-        novelSlug={novel.slug}
-        novelTitle={novel.title}
-        chapterLabel={chapterHeading}
-        percent={percent}
-        barsVisible={barsVisible}
-        isActiveParagraphBookmarked={isActiveParagraphBookmarked}
-        onRevealBars={() => setBarsVisible(true)}
-        onOpenSettings={() => {
-          setSettingsMounted(true)
-          setSettingsOpen(true)
-          setBarsVisible(true)
-        }}
-        onOpenBookmark={() =>
-          openBookmarkForParagraph(
-            selectedParagraphIndex ?? activeParagraphIndex
-          )
-        }
-      />
-
-      <div aria-live="polite" className="sr-only">
-        {resumedStatus ?? ""}
-      </div>
-
+    <ReaderTranslationContext.Provider value={translationActions}>
       <div
-        ref={contentRef}
-        onClick={handleContentTap}
-        className="flex-1"
+        ref={rootRef}
+        data-reader-root="true"
+        data-source-lang={novel.sourceLang}
+        data-has-translation={effectiveHasTranslation ? "true" : "false"}
+        data-translating={isActivelyTranslating ? "true" : "false"}
+        data-reader-theme={settings.theme}
+        data-reader-font={settings.fontFamily}
+        data-content-width={settings.contentWidth}
+        data-text-align={settings.textAlign}
+        data-indent={settings.indentFirstLine ? "true" : "false"}
+        data-display-lang={effectiveDisplayLang}
+        suppressHydrationWarning
+        className="flex min-h-[calc(100vh-3.5rem)] flex-col pb-16"
       >
-        {children}
-      </div>
+        <ReaderInlineScript />
 
-      <ChapterInlineNav
-        novelSlug={novel.slug}
-        prevNumber={prevNumber}
-        nextNumber={nextNumber}
-      />
+        <ReaderToolbar
+          novelSlug={novel.slug}
+          novelTitle={novel.title}
+          chapterLabel={effectiveChapterHeading}
+          percent={percent}
+          barsVisible={barsVisible}
+          isActiveParagraphBookmarked={isActiveParagraphBookmarked}
+          canReportFeedback={canReportFeedback}
+          onRevealBars={() => setBarsVisible(true)}
+          onOpenSettings={() => {
+            setSettingsMounted(true)
+            setSettingsOpen(true)
+            setBarsVisible(true)
+          }}
+          onOpenBookmark={() =>
+            openBookmarkForParagraph(
+              selectedParagraphIndex ?? activeParagraphIndex
+            )
+          }
+          onOpenFeedback={() => openFeedbackDialog()}
+        />
 
-      <ChapterNavBar
-        novelSlug={novel.slug}
-        prevNumber={prevNumber}
-        nextNumber={nextNumber}
-        barsVisible={barsVisible}
-        isActiveParagraphBookmarked={isActiveParagraphBookmarked}
-        ttsSupported={ttsSupported}
-        isTtsActive={isTtsActiveHere}
-        ttsButtonRef={ttsButtonRef}
-        onRevealBars={() => setBarsVisible(true)}
-        onOpenBookmark={() =>
-          openBookmarkForParagraph(
-            selectedParagraphIndex ?? activeParagraphIndex
-          )
-        }
-        onToggleTts={handleToggleTts}
-      />
+        <div aria-live="polite" className="sr-only">
+          {resumedStatus ?? ""}
+        </div>
 
-      {ttsMounted ? (
-        <TtsPlayer
-          novel={novel}
-          chapterId={chapter.id}
-          chapterHeading={chapterHeading}
+        <div
+          ref={contentRef}
+          onClick={handleContentTap}
+          className="flex-1"
+        >
+          {children}
+        </div>
+
+        <ChapterInlineNav
+          novelSlug={novel.slug}
           prevNumber={prevNumber}
           nextNumber={nextNumber}
-          contentRef={contentRef}
-          keepAwake={settings.keepAwake}
-          onReturnFocus={handleReturnFocusToTtsButton}
         />
-      ) : null}
 
-      {settingsMounted ? (
-        <DisplaySettingsPanel
-          open={settingsOpen}
-          onOpenChange={setSettingsOpen}
+        <ChapterNavBar
+          novelSlug={novel.slug}
+          prevNumber={prevNumber}
+          nextNumber={nextNumber}
+          barsVisible={barsVisible}
+          isActiveParagraphBookmarked={isActiveParagraphBookmarked}
+          ttsSupported={ttsSupported}
+          isTtsActive={isTtsActiveHere}
+          ttsButtonRef={ttsButtonRef}
+          onRevealBars={() => setBarsVisible(true)}
+          onOpenBookmark={() =>
+            openBookmarkForParagraph(
+              selectedParagraphIndex ?? activeParagraphIndex
+            )
+          }
+          onToggleTts={handleToggleTts}
+        />
+
+        {ttsMounted ? (
+          <TtsPlayer
+            novel={novel}
+            chapterId={chapter.id}
+            chapterHeading={effectiveChapterHeading}
+            prevNumber={prevNumber}
+            nextNumber={nextNumber}
+            contentRef={contentRef}
+            keepAwake={settings.keepAwake}
+            onReturnFocus={handleReturnFocusToTtsButton}
+          />
+        ) : null}
+
+        {settingsMounted ? (
+          <DisplaySettingsPanel
+            open={settingsOpen}
+            onOpenChange={setSettingsOpen}
+            sourceLang={novel.sourceLang}
+            hasTranslation={effectiveHasTranslation}
+          />
+        ) : null}
+
+        <BookmarkDialog
+          open={bookmarkOpen}
+          onOpenChange={setBookmarkOpen}
+          novelId={novel.id}
+          novelSlug={novel.slug}
+          novelTitle={novel.title}
+          chapterId={chapter.id}
+          chapterNumber={chapter.number}
+          chapterTitle={chapter.title}
+          paragraphIndex={selectedParagraphIndex ?? activeParagraphIndex}
+          excerpt={bookmarkExcerpt}
+        />
+
+        <ParagraphFeedbackDialog
+          open={feedbackOpen}
+          onOpenChange={setFeedbackOpen}
+          novelSlug={novel.slug}
           sourceLang={novel.sourceLang}
-          hasTranslation={hasTranslation}
+          chapterId={chapter.id}
+          chapterNumber={chapter.number}
+          translationId={activeTranslationId}
+          paragraphIndex={feedbackParagraphIndex}
+          totalParagraphs={chapter.paragraphCount}
+          onChangeParagraphIndex={setFeedbackParagraphIndex}
+          getOriginalParagraph={(idx) => chapter.paragraphs[idx] ?? ""}
+          getTranslatedParagraph={(idx) =>
+            activeTranslatedParagraphs[String(idx)] ?? null
+          }
+          returnFocusToRef={feedbackTriggerRef}
         />
-      ) : null}
-
-      <BookmarkDialog
-        open={bookmarkOpen}
-        onOpenChange={setBookmarkOpen}
-        novelId={novel.id}
-        novelSlug={novel.slug}
-        novelTitle={novel.title}
-        chapterId={chapter.id}
-        chapterNumber={chapter.number}
-        chapterTitle={chapter.title}
-        paragraphIndex={selectedParagraphIndex ?? activeParagraphIndex}
-        excerpt={bookmarkExcerpt}
-      />
-    </div>
+      </div>
+    </ReaderTranslationContext.Provider>
   )
 }

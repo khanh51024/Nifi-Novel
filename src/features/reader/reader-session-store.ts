@@ -8,6 +8,7 @@ export interface ReaderSessionPayload {
   resolved: boolean
   isAuthenticated: boolean
   userId: string | null
+  canRetranslate: boolean
   bookmarks: Bookmark[]
   serverParagraphIndex: number | null
 }
@@ -16,6 +17,7 @@ const EMPTY_SESSION: ReaderSessionPayload = {
   resolved: false,
   isAuthenticated: false,
   userId: null,
+  canRetranslate: false,
   bookmarks: [],
   serverParagraphIndex: null,
 }
@@ -40,6 +42,7 @@ export const useReaderSessionStore = create<ReaderSessionState>((set) => ({
           resolved: true,
           isAuthenticated: next.isAuthenticated,
           userId: next.userId,
+          canRetranslate: next.canRetranslate,
           bookmarks: next.bookmarks,
           serverParagraphIndex: next.serverParagraphIndex,
         },

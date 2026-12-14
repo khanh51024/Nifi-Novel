@@ -11,6 +11,7 @@ export interface ReaderPersonalBridgeProps {
   chapterKey: string
   isAuthenticated: boolean
   userId: string | null
+  canRetranslate: boolean
   serverSettings: ReaderSettings | null
   bookmarks: Bookmark[]
   serverParagraphIndex: number | null
@@ -20,6 +21,7 @@ export function ReaderPersonalBridge({
   chapterKey,
   isAuthenticated,
   userId,
+  canRetranslate,
   serverSettings,
   bookmarks,
   serverParagraphIndex,
@@ -33,6 +35,7 @@ export function ReaderPersonalBridge({
     setSession(chapterKey, {
       isAuthenticated,
       userId,
+      canRetranslate,
       bookmarks,
       serverParagraphIndex,
     })
@@ -45,6 +48,7 @@ export function ReaderPersonalBridge({
     chapterKey,
     isAuthenticated,
     userId,
+    canRetranslate,
     serverSettings,
     bookmarks,
     serverParagraphIndex,
