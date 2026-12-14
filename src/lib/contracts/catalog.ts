@@ -92,6 +92,7 @@ const translationSchema = z.object({
   paragraphs: z.record(z.string().regex(/^(0|[1-9]\d*)$/), z.string()),
   status: z.enum(["processing", "done", "failed", "superseded"]),
   totalParagraphs: z.number().int().positive(),
+  isSourceOutdated: z.boolean(),
   isStale: z.boolean(),
 }).refine(
   ({ paragraphs, totalParagraphs }) =>

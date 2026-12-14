@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { z } from "zod";
+import { contentEnd, contentStart, glossaryPrefix } from "../pipeline/prompt";
 import { sleep, throwIfAborted } from "../retry";
 import { AiError, type AiCompletion, type AiObjectRequest, type AiProviderAdapter, type AiRequest } from "../types";
 
@@ -13,6 +14,23 @@ function completion(request: AiRequest, output: string): AiCompletion {
     model: request.model, finishReason: "stop", cachedTokens: 0,
     inputTokens: Math.ceil(inputChars / 4), outputTokens: Math.ceil(output.length / 4),
   };
+}
+
+function translateChapter(source: string): string[] | undefined {
+  const start = source.indexOf(`\n${contentStart}\n`);
+  if (start < 0 || !source.endsWith(`\n${contentEnd}`)) return;
+  const glossaryLine = source.slice(0, start).split("\n").find((line) => line.startsWith(glossaryPrefix));
+  const terms: { source: string; target: string }[] = JSON.parse(glossaryLine?.slice(glossaryPrefix.length) ?? "[]");
+  const content = source.slice(start + contentStart.length + 2, -(contentEnd.length + 1));
+  return content.split("\n").map((line) => {
+    const entry = /^(\[\[(?:\d+|title)\]\]) (.+)$/.exec(line);
+    if (!entry) throw new AiError("invalid_output", "mock");
+    const text: string = JSON.parse(entry[2]);
+    const targets = terms.filter((term) => text.toLowerCase().includes(term.source.toLowerCase())).map((term) => term.target);
+    const sample = "Đây là phần văn bản tiếng Việt dùng để kiểm thử.";
+    const count = Math.max(1, Math.ceil(text.length * 0.3 / sample.length));
+    return `${entry[1]} ${Array<string>(count).fill(sample).concat(targets).join(" ")}`;
+  });
 }
 
 export function createMockAdapter(mode: MockMode): AiProviderAdapter {
@@ -32,12 +50,12 @@ export function createMockAdapter(mode: MockMode): AiProviderAdapter {
     async *streamText(request, signal) {
       intercept(request, signal);
       const source = request.messages.filter(({ role }) => role === "user").map(({ content }) => content).join("\n\n");
-      const paragraphs = source.split(/(?=\[\[\d+\]\])|\r?\n[\t ]*\r?\n/).filter((part) => part.trim());
+      const paragraphs = translateChapter(source) ?? source.split(/(?=\[\[\d+\]\])|\r?\n[\t ]*\r?\n/)
+        .filter((part) => part.trim()).map((part) => part.trim().replace(/^(\[\[\d+\]\]\s*)?/, "$1[VI] "));
       let output = "";
-      for (const paragraph of paragraphs) {
+      for (const translated of paragraphs) {
         if (mode === "slow") await sleep(250, signal);
         throwIfAborted(signal, "mock");
-        const translated = paragraph.trim().replace(/^(\[\[\d+\]\]\s*)?/, "$1[VI] ");
         const delta = output ? `\n\n${translated}` : translated;
         output += delta;
         yield delta;

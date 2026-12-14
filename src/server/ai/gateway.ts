@@ -17,6 +17,7 @@ type GatewayRequest<T> = {
   estimatedTokens: number;
   signal?: AbortSignal;
   validate?: (output: T) => boolean | Promise<boolean>;
+  onReservation?: (provider: AiProvider, minuteRemaining: number) => void;
 };
 
 type StreamUpdate = { type: "delta"; delta: string } | { type: "reset" };
@@ -81,7 +82,7 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
         if (!settle) break;
         try {
           const reservationStarted = deps.now();
-          const reservation = provider === "mock" ? { ok: true as const }
+          const reservation = provider === "mock" ? { ok: true as const, minuteRemaining: 1 }
             : await abortable(deps.reserve(provider, estimatedTokens, requestSignal), requestSignal);
           if (!reservation.ok) {
             settle("neutral");
@@ -89,6 +90,7 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
             break;
           }
           throwIfAborted(requestSignal, provider);
+          options.onReservation?.(provider, reservation.minuteRemaining ?? 0);
         } catch {
           settle("neutral");
           throwIfAborted(requestSignal, provider);

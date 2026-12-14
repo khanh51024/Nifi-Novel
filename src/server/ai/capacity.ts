@@ -5,7 +5,7 @@ import { getServiceClient } from "@/server/db/service-client";
 import type { AiProvider } from "./types";
 
 const reservation = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(true), minuteRemaining: z.number().min(0).max(1).optional() }),
   z.object({ ok: z.literal(false), reason: z.enum(["rpm", "tpm", "rpd"]) }),
 ]);
 export type CapacityReservation = z.infer<typeof reservation>;
