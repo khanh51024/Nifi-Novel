@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P3 — Dịch AI và giọng đọc** · Cập nhật: 2026-12-14
 Việc kế tiếp: Codex P3-00 → P3-01 → P3-03/P3-02; Antigravity P3-05 → P3-04 → P3-07.
-Đang chạy: Codex — P3-02 · Antigravity — P3-05 (build/E2E)
+Đang chạy: Codex — P3-02 · Antigravity — P3-04 (chờ người dùng dán prompt; E2E thật cần P3-02)
 Câu hỏi chờ người dùng: không (Firefox/WebKit Playwright đã cài).
 
 <!-- END-SUMMARY -->
@@ -41,8 +41,8 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P3-01 | X | done | main (3f2bcd6) | pgTAP 1407; mock `AI_MOCK` chỉ localhost; Grok hoãn; P3-02 sửa mock + báo hạn mức phút |
 | P3-02 | X | doing | codex/P3-02-translate-pipeline | dep P3-01 · effort high · cần `opencc-js` (orchestrator cài trước) |
 | P3-03 | X | todo | codex/P3-03-glossary-feedback-api | dep P3-00 · thuật ngữ, nhập CSV, báo lỗi, sửa tay + keyword-filter |
-| P3-04 | G | todo | ag/P3-04-reader-translate | dep P3-00 (mock), P3-05; E2E cần P3-02/P3-03 |
-| P3-05 | G | doing | ag/P3-05-tts | dep P3-00 (VoiceSettings) · trình phát Web Speech + tab giọng đọc |
+| P3-04 | G | doing | ag/P3-04-reader-translate | dep P3-00 (mock), P3-05; E2E cần P3-02/P3-03 |
+| P3-05 | G | done | main | E2E_PROD 109 + 2 fixme; WebKit reader:268 chập chờn (prefetch RSC hủy) — P6 lọc trong helper |
 | P3-06 | C+U | todo | main | dep P3-01/02 · đo bằng khóa thật (hỏi trước khi gọi mạng) |
 | P3-07 | G | todo | ag/P3-07-studio-glossary | dep P3-03 · UI-17, UI-27 + vỏ studio tối thiểu |
 
