@@ -70,7 +70,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
         name: new RegExp(featuredNovel.secondChapter.title),
       })
     ).toBeVisible()
-    await expect(reader2.getByText("Có thể cập nhật thuật ngữ")).toBeVisible()
+    await expect(reader2.getByText("Bản dịch của phiên bản cũ")).toBeVisible()
     await expect(
       reader2.locator('[data-paragraph-index="0"][data-reader-part="translation"]')
     ).toContainText(featuredNovel.secondChapter.translatedParagraph0)

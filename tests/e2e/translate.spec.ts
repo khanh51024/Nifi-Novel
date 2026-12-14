@@ -7,6 +7,7 @@ import {
   type TranslationEvent,
   translationEventSchema,
 } from "../../src/lib/contracts/translation"
+import { uuidSchema } from "../../src/lib/schemas/common"
 import { encodeNdjson } from "../../src/lib/utils/ndjson"
 import { CATALOG_E2E_DATA } from "./fixtures/catalog-data"
 import { SEED_LOCAL_PASSWORD } from "./fixtures/seed-accounts"
@@ -829,8 +830,11 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
     test.skip(!auth.ok, "Local Supabase auth is not running")
 
     const capturedFeedback: Array<{ paragraphIndex: number; message: string }> = []
+    const capturedKeys: Array<string | undefined> = []
     let failWith429 = false
     await page.route("**/api/v1/translations/*/feedback", async (route) => {
+      const headers = await route.request().allHeaders()
+      capturedKeys.push(headers["idempotency-key"])
       if (failWith429) {
         await route.fulfill({
           status: 429,
@@ -897,8 +901,10 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
       expect(capturedFeedback).toEqual([
         { paragraphIndex: 1, message: "Cụm từ dịch chưa sát nghĩa." },
       ])
+      expect(uuidSchema.safeParse(capturedKeys[0]).success).toBe(true)
 
-      // Verify 429 RATE_LIMITED keeps dialog open and renders §12.1 message at 375px.
+      // Verify 429 RATE_LIMITED keeps dialog open, reuses Idempotency-Key across retry,
+      // and renders §12.1 message at 375px.
       failWith429 = true
       await page.setViewportSize({ width: 375, height: 812 })
       const feedbackTrigger = reader
@@ -914,6 +920,15 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
       await expect(
         dialog.getByText(/Bạn thao tác hơi nhanh, vui lòng thử lại sau 45 giây/)
       ).toBeVisible()
+      expect(uuidSchema.safeParse(capturedKeys[1]).success).toBe(true)
+      expect(capturedKeys[1]).not.toBe(capturedKeys[0])
+
+      // Retry within the same open dialog sends the exact same Idempotency-Key.
+      await dialog.getByRole("button", { name: "Gửi báo lỗi" }).click()
+      await expect
+        .poll(() => capturedKeys.length)
+        .toBe(3)
+      expect(capturedKeys[2]).toBe(capturedKeys[1])
       await assertNoHorizontalOverflow(page)
       await assertAccessible(page)
 
@@ -1052,7 +1067,52 @@ test.describe("In-reader AI translation (P3-04 Stage 2 real backend)", () => {
         ).toHaveCount(3)
         await assertNoHorizontalOverflow(page)
         await assertAccessible(page)
+        await page.setViewportSize({ width: 1280, height: 720 })
       }
+
+      // Submit real paragraph feedback (UI-27) against P3-03 POST /api/v1/translations/{id}/feedback.
+      const feedbackReader = visibleReader(page)
+      await feedbackReader
+        .locator('[data-paragraph-index="1"][data-reader-part="translation"]')
+        .click()
+      await feedbackReader
+        .getByRole("article", { name: "Nội dung chương" })
+        .getByRole("button", { name: "Báo lỗi đoạn dịch" })
+        .click()
+
+      const feedbackDialog = page.getByRole("dialog", {
+        name: "Báo lỗi đoạn dịch",
+      })
+      await expect(feedbackDialog).toBeVisible()
+      await expect(feedbackDialog.getByText("Đoạn số 2")).toBeVisible()
+      await assertAccessible(page)
+      await feedbackDialog
+        .getByLabel(/Nội dung góp ý/)
+        .fill("Bản dịch máy mẫu chưa tự nhiên ở đoạn 2.")
+
+      const feedbackResponsePromise = page.waitForResponse(
+        (res) =>
+          res.request().method() === "POST" &&
+          /\/api\/v1\/translations\/[^/]+\/feedback$/.test(res.url())
+      )
+      await feedbackDialog.getByRole("button", { name: "Gửi báo lỗi" }).click()
+      const feedbackRes = await feedbackResponsePromise
+
+      expect(feedbackRes.status()).toBe(201)
+      const feedbackHeaders = await feedbackRes.request().allHeaders()
+      expect(
+        uuidSchema.safeParse(feedbackHeaders["idempotency-key"]).success
+      ).toBe(true)
+      expect(feedbackRes.request().postDataJSON()).toEqual({
+        paragraphIndex: 1,
+        message: "Bản dịch máy mẫu chưa tự nhiên ở đoạn 2.",
+      })
+
+      await expect(feedbackDialog).toBeHidden()
+      await expect(
+        page.getByText("Đã gửi báo lỗi cho đoạn 2.").first()
+      ).toBeVisible()
+      await assertNoHorizontalOverflow(page)
 
       runtime.assertClean()
     } finally {

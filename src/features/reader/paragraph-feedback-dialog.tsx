@@ -67,10 +67,22 @@ export function ParagraphFeedbackDialog({
   const [fieldError, setFieldError] = React.useState<string | null>(null)
   const [submitError, setSubmitError] = React.useState<string | null>(null)
   const [isPending, setIsPending] = React.useState(false)
+  const idempotencyKeyRef = React.useRef<string | null>(null)
+
+  React.useEffect(() => {
+    if (open) {
+      if (!idempotencyKeyRef.current) {
+        idempotencyKeyRef.current = crypto.randomUUID()
+      }
+    } else {
+      idempotencyKeyRef.current = null
+    }
+  }, [open])
 
   const handleOpenChange = React.useCallback(
     (nextOpen: boolean) => {
       if (!nextOpen) {
+        idempotencyKeyRef.current = null
         setMessage("")
         setFieldError(null)
         setSubmitError(null)
@@ -115,6 +127,10 @@ export function ParagraphFeedbackDialog({
       return
     }
 
+    const idempotencyKey =
+      idempotencyKeyRef.current ??
+      (idempotencyKeyRef.current = crypto.randomUUID())
+
     setFieldError(null)
     setSubmitError(null)
     setIsPending(true)
@@ -127,6 +143,7 @@ export function ParagraphFeedbackDialog({
           credentials: "same-origin",
           headers: {
             "Content-Type": "application/json",
+            "Idempotency-Key": idempotencyKey,
           },
           body: JSON.stringify(validated.data),
         }
