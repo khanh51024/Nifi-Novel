@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P3 — Dịch AI và giọng đọc** · Cập nhật: 2026-12-14
 Việc kế tiếp: Codex P3-00 → P3-01 → P3-03/P3-02; Antigravity P3-05 → P3-04 → P3-07.
-Đang chạy: Antigravity — P3-07 (chờ người dùng dán prompt) · Codex — rảnh (P3 backend xong; P3-06 chờ người dùng đặt khóa thật)
+Đang chạy: không — P3 còn P3-06 (chờ người dùng đặt khóa Gemini/OpenRouter vào `.env.local`; hướng dẫn: `huong-dan-khoa-ai.md`)
 Câu hỏi chờ người dùng: không (Firefox/WebKit Playwright đã cài).
 
 <!-- END-SUMMARY -->
@@ -44,7 +44,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P3-04 | G | done | main (merge ag/P3-04-reader-translate) | 1 vòng sửa (nhãn `isSourceOutdated`, Idempotency-Key báo lỗi, E2E thật feedback); orchestrator E2E_PROD toàn bộ: 0 failed; WebKit library:498 axe chạm toast Sonner — chập chờn, P6 |
 | P3-05 | G | done | main | E2E_PROD 109 + 2 fixme; WebKit reader:268 chập chờn (prefetch RSC hủy) — P6 lọc trong helper |
 | P3-06 | C+U | todo | main | dep P3-01/02 · đo bằng khóa thật (hỏi trước khi gọi mạng) |
-| P3-07 | G | doing | ag/P3-07-studio-glossary | dep P3-03 (đã merge) · UI-17, UI-27 + vỏ studio tối thiểu |
+| P3-07 | G | done | main (merge ag/P3-07-studio-glossary) | vỏ studio tối thiểu + UI-17/UI-27, API thật; orchestrator E2E_PROD toàn bộ: 138 passed, 2 skipped, 0 flaky |
 
 ## Nhật ký quyết định
 - 2026-12-14: Antigravity từng mở nhầm thư mục chính và tạo `ag/P3-05-tts` ở đó → 4 commit orchestrator rơi vào branch AG; đã khôi phục bằng merge `43f779d` vào main. Antigravity CHỈ làm ở `D:\projects\nifinovel-ag`; orchestrator kiểm `git branch --show-current` = main trước mỗi commit.
