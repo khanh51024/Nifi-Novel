@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P3 — Dịch AI và giọng đọc** · Cập nhật: 2026-12-15
 Việc kế tiếp: Codex P3-00 → P3-01 → P3-03/P3-02; Antigravity P3-05 → P3-04 → P3-07.
-Đang chạy: không — P3 xong; kế tiếp lập kế hoạch P4 (`/phase-plan P4`)
+Đang chạy: Codex P6-06 (AI gateway: log lỗi + model dự phòng); sau đó lập kế hoạch P4
 Câu hỏi chờ người dùng: không (Firefox/WebKit Playwright đã cài).
 
 <!-- END-SUMMARY -->
@@ -45,6 +45,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P3-05 | G | done | main | E2E_PROD 109 + 2 fixme; WebKit reader:268 chập chờn (prefetch RSC hủy) — P6 lọc trong helper |
 | P3-06 | C+U | done | main | gemini-3.5-flash-lite (2.5-flash/llama:free đã hỏng), OR gemma-4-31b:free; migration 000005; pgTAP 1616, unit 265; p75 đoạn đầu 7,8 s (chưa đạt 4 s) |
 | P3-07 | G | done | main (merge ag/P3-07-studio-glossary) | vỏ studio tối thiểu + UI-17/UI-27, API thật; orchestrator E2E_PROD toàn bộ: 138 passed, 2 skipped, 0 flaky |
+| P6-06 | C | running | codex/P6-06-ai-model-fallback | log mã lỗi nhà cung cấp + model dự phòng cùng nhà cung cấp (đề xuất từ P3-06) |
 
 ## Nhật ký quyết định
 - 2026-12-14: Antigravity từng mở nhầm thư mục chính và tạo `ag/P3-05-tts` ở đó → 4 commit orchestrator rơi vào branch AG; đã khôi phục bằng merge `43f779d` vào main. Antigravity CHỈ làm ở `D:\projects\nifinovel-ag`; orchestrator kiểm `git branch --show-current` = main trước mỗi commit.
