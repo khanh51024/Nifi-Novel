@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P3 — Dịch AI và giọng đọc** · Cập nhật: 2026-12-14
 Việc kế tiếp: Codex P3-00 → P3-01 → P3-03/P3-02; Antigravity P3-05 → P3-04 → P3-07.
-Đang chạy: Codex — P3-01 · Antigravity — P3-05 (chờ người dùng dán prompt)
+Đang chạy: Codex — P3-03 · Antigravity — P3-05 (build/E2E)
 Câu hỏi chờ người dùng: không (Firefox/WebKit Playwright đã cài).
 
 <!-- END-SUMMARY -->
@@ -38,15 +38,16 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P2-08 | G | done | main | reading-flow E2E 4 project (khách + thành viên sync thật); orchestrator: cookie không Secure trên http://localhost, rate limit đăng nhập local 300 |
 | P2-10 | X | done | main | E2E cả bộ 4 project 98 + 2 fixme (Firefox crash khi axe ở catalog/novel — P6); workers 3 + retry firefox 1 khi E2E_PROD |
 | P3-00 | X | done | main | hợp đồng + mock stream NDJSON; 162 test; FE chuẩn hóa `voice` bằng `voiceSettingsSchema.parse` |
-| P3-01 | X | doing | codex/P3-01-ai-gateway | dep P3-00 · effort high · Gemini + OpenRouter + mock (`AI_MOCK`, chỉ localhost); Grok hoãn |
+| P3-01 | X | done | main (3f2bcd6) | pgTAP 1407; mock `AI_MOCK` chỉ localhost; Grok hoãn; P3-02 sửa mock + báo hạn mức phút |
 | P3-02 | X | todo | codex/P3-02-translate-pipeline | dep P3-01 · effort high · cần `opencc-js` (orchestrator cài trước) |
-| P3-03 | X | todo | codex/P3-03-glossary-feedback-api | dep P3-00 · thuật ngữ, nhập CSV, báo lỗi, sửa tay + keyword-filter |
+| P3-03 | X | doing | codex/P3-03-glossary-feedback-api | dep P3-00 · thuật ngữ, nhập CSV, báo lỗi, sửa tay + keyword-filter |
 | P3-04 | G | todo | ag/P3-04-reader-translate | dep P3-00 (mock), P3-05; E2E cần P3-02/P3-03 |
-| P3-05 | G | todo | ag/P3-05-tts | dep P3-00 (VoiceSettings) · trình phát Web Speech + tab giọng đọc |
+| P3-05 | G | doing | ag/P3-05-tts | dep P3-00 (VoiceSettings) · trình phát Web Speech + tab giọng đọc |
 | P3-06 | C+U | todo | main | dep P3-01/02 · đo bằng khóa thật (hỏi trước khi gọi mạng) |
 | P3-07 | G | todo | ag/P3-07-studio-glossary | dep P3-03 · UI-17, UI-27 + vỏ studio tối thiểu |
 
 ## Nhật ký quyết định
+- 2026-12-14: Antigravity từng mở nhầm thư mục chính và tạo `ag/P3-05-tts` ở đó → 4 commit orchestrator rơi vào branch AG; đã khôi phục bằng merge `43f779d` vào main. Antigravity CHỈ làm ở `D:\projects\nifinovel-ag`; orchestrator kiểm `git branch --show-current` = main trước mỗi commit.
 - 2026-12-14: P3 lập kế hoạch (P3-00…P3-07). Người dùng duyệt cài `opencc-js` (server-only, P3-02); hoãn adapter Grok (`@ai-sdk/xai` chưa cài). Test/E2E dùng mock adapter `AI_MOCK` chỉ bật khi `APP_ORIGIN` là localhost; khóa thật người dùng tự đặt `.env.local` (P3-06).
 - 2026-12-09: Người dùng cho phép điều chỉnh bảng/hàm DB (migration mới, không sửa migration đã áp dụng) để hợp với web và mở rộng sau này; giữ RLS/`api.*`/pgTAP. Lỗi SQL gốc thiết kế (keyset numeric↔double, embed PostgREST mơ hồ) sửa bằng migration.
 - 2026-12-09: Truyện 18+ ẩn khỏi mọi danh sách với khách và người chưa bật xem 18+; lọc trong SQL (`p_include_mature`), service nhận `opts.includeMature` (bổ sung P2-01). Trang truyện 18+ có cổng tuổi (khách → đăng nhập).
