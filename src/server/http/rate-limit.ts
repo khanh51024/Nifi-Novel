@@ -31,7 +31,7 @@ function getClientIp(request: NextRequest): string {
   return "unknown";
 }
 
-export async function enforcePublicRateLimit(request: NextRequest, bucket: "search" | "catalog") {
+export async function enforcePublicRateLimit(request: NextRequest, bucket: "search" | "catalog" | "community") {
   const { data, error } = await getServiceClient().rpc("check_public_rate_limit", {
     p_bucket: bucket,
     p_key_hash: createHash("sha256").update(getClientIp(request)).digest("hex"),

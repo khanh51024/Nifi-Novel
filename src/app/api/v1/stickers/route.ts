@@ -11,7 +11,7 @@ async function cachedStickers() {
 }
 
 export const GET = withApi(async (request) => {
-  await enforcePublicRateLimit(request, "catalog");
+  await enforcePublicRateLimit(request, "community");
   return Response.json(await cachedStickers(), {
     headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" },
   });

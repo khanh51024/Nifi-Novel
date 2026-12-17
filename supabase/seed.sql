@@ -288,3 +288,40 @@ values
   (pg_temp.seed_uuid('p4-07/announcement/info'), 'Lịch đăng tuần này', null, 'info', now(), null),
   (pg_temp.seed_uuid('p4-07/announcement/warning'), 'Bảo trì thư viện',
     'Thư viện có thể tải chậm trong thời gian bảo trì.', 'warning', now(), now() + interval '7 days');
+
+-- P4-03. Hàng chờ cho đủ loại nội dung và nguồn kiểm duyệt.
+select private.enqueue('novel', pg_temp.seed_uuid('p1-10/novel/clock'), 'submit');
+
+with revision as (
+  insert into public.chapter_revisions (chapter_id, proposed_by, title, content)
+  select id, pg_temp.seed_uuid('p1-10/user/author'), 'The Lantern on the Steps',
+    E'Mara stood on the lowest step with the lantern.\n\nThe ferry answered with a bell.'
+  from public.chapters where novel_id = pg_temp.seed_uuid('p1-10/novel/lantern') and number = 1
+  returning id, chapter_id
+)
+select private.enqueue('chapter', chapter_id, 'revision', id, 4) from revision;
+
+select private.enqueue('rating', id, 'ai_flag', null, 3,
+  '{"category":"spam","severity":0.55,"reason":"Cần xem xét nhận xét trong ngữ cảnh của truyện."}')
+from public.novel_ratings where novel_id = pg_temp.seed_uuid('p1-10/novel/bridge');
+
+select private.enqueue('profile', pg_temp.seed_uuid('p1-10/user/reader'), 'report', null, 8);
+select private.enqueue('glossary_term', id, 'report', null, 8)
+from public.glossary_terms where source_term = 'Lowwater Lantern';
+
+insert into public.comments (id, novel_id, user_id, body)
+values (pg_temp.seed_uuid('p4-03/reported-comment'), pg_temp.seed_uuid('p1-10/novel/lantern'),
+  pg_temp.seed_uuid('p1-10/user/reader'), 'Bình luận mẫu có báo cáo dưới ngưỡng tự động.');
+
+insert into public.reports (reporter_id, target_type, target_id, reason, detail, weight)
+values
+  (pg_temp.seed_uuid('p1-10/user/author'), 'comment', pg_temp.seed_uuid('p4-03/reported-comment'),
+    'spam', 'Cần kiểm tra bình luận mẫu.', 1),
+  (pg_temp.seed_uuid('p1-10/user/admin'), 'comment', pg_temp.seed_uuid('p4-03/reported-comment'),
+    'other', null, 1),
+  (pg_temp.seed_uuid('p1-10/user/author'), 'profile', pg_temp.seed_uuid('p1-10/user/reader'),
+    'other', 'Cần xem lại nội dung hồ sơ.', 1);
+
+select api.appeal(pg_temp.seed_uuid('p1-10/user/reader'), id, 'Tôi xin giải thích thêm ngữ cảnh của bình luận.')
+from public.moderation_queue
+where target_type = 'comment' and target_id = pg_temp.seed_uuid('p4-01/rejected') and status = 'rejected';

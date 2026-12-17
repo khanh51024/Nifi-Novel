@@ -11,7 +11,7 @@ import { commentWriteResponse, createComment, listComments } from "@/server/serv
 import { readJson, readListQuery } from "@/server/services/glossary";
 
 export const GET = withApi(async (request) => {
-  await enforcePublicRateLimit(request, "catalog");
+  await enforcePublicRateLimit(request, "community");
   const query = commentListQuerySchema.parse(readListQuery(request));
   return Response.json(await listComments(query, await getActor()), {
     headers: { "Cache-Control": "private, no-store" },

@@ -32,6 +32,13 @@ export default defineConfig({
     timeout: process.env.E2E_PROD ? 300_000 : 120_000,
     // Dịch AI trong E2E luôn dùng mock adapter (chỉ có hiệu lực khi APP_ORIGIN là localhost) — không gọi nhà cung cấp thật.
     // GIPHY luôn được stub bằng page.route trong E2E; khóa giả chỉ để bản build bật tab GIF (không gọi mạng thật).
-    env: { AI_MOCK: process.env.AI_MOCK ?? "1", NEXT_PUBLIC_GIPHY_KEY: "e2e-dummy-giphy-key" },
+    // APP_ORIGIN được ghim theo cổng E2E: bản build bắt buộc có nó (kiểm tra Origin, cookie không Secure trên http)
+    // và E2E không được phụ thuộc .env.local của máy.
+    env: {
+      AI_MOCK: process.env.AI_MOCK ?? "1",
+      NEXT_PUBLIC_GIPHY_KEY: "e2e-dummy-giphy-key",
+      APP_ORIGIN: `http://localhost:${PORT}`,
+      NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
+    },
   },
 });
