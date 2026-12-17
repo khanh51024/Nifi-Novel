@@ -1,4 +1,7 @@
 import { z } from "zod";
+import {
+  legacyNotificationPrefsSchema, notificationPrefsInputSchema, notificationPrefsSchema, toStoredNotificationPrefs,
+} from "@/lib/contracts/notifications";
 import { uuidSchema } from "./common";
 
 export const progressInputSchema = z.strictObject({
@@ -75,9 +78,21 @@ const legacyVoiceSettingsSchema = z.looseObject({}).refine(
   (value) => Object.keys(voiceSettingsSchema.shape).every((key) => !Object.hasOwn(value, key)),
 );
 
-export const userSettingsSchema = z.strictObject({
+export const userSettingsResponseSchema = z.strictObject({
   reader: readerSettingsSchema,
   voice: z.union([legacyVoiceSettingsSchema, voiceSettingsSchema]),
-  notify: z.record(z.string(), z.unknown()),
+  notify: z.union([legacyNotificationPrefsSchema, notificationPrefsInputSchema]),
   showMature: z.boolean(),
+});
+
+export const settingsUpdateSchema = userSettingsResponseSchema.extend({
+  notify: z.union([notificationPrefsInputSchema, legacyNotificationPrefsSchema.pipe(notificationPrefsSchema)]),
+}).partial();
+
+// The existing PUT handler passes this output directly to api.update_settings.
+export const userSettingsSchema = userSettingsResponseSchema.extend({
+  notify: z.union([
+    legacyNotificationPrefsSchema,
+    notificationPrefsInputSchema.transform(toStoredNotificationPrefs),
+  ]),
 });

@@ -11,11 +11,13 @@ import {
   type historySyncInputSchema,
   type progressInputSchema,
   type readerSettingsSchema,
-  type userSettingsSchema,
+  type userSettingsResponseSchema,
+  type settingsUpdateSchema,
 } from "@/lib/schemas/library";
 
 export {
-  DEFAULT_VOICE_SETTINGS, readerSettingsSchema, userSettingsSchema, voiceSettingsSchema,
+  DEFAULT_VOICE_SETTINGS, readerSettingsSchema, settingsUpdateSchema,
+  userSettingsResponseSchema as userSettingsSchema, voiceSettingsSchema,
 } from "@/lib/schemas/library";
 export type { VoiceSettings } from "@/lib/schemas/library";
 
@@ -61,7 +63,8 @@ export type Bookmark = z.infer<typeof bookmarkSchema>;
 export type BookmarkCreate = z.infer<typeof bookmarkCreateSchema>;
 export type BookmarkPatch = z.infer<typeof bookmarkPatchSchema>;
 export type ReaderSettings = z.infer<typeof readerSettingsSchema>;
-export type UserSettings = z.infer<typeof userSettingsSchema>;
+export type UserSettings = z.infer<typeof userSettingsResponseSchema>;
+export type SettingsUpdate = z.infer<typeof settingsUpdateSchema>;
 export type HistorySyncInput = z.infer<typeof historySyncInputSchema>;
 
 export const DEFAULT_READER_SETTINGS: Readonly<ReaderSettings> = {
