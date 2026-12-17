@@ -17,6 +17,9 @@ import {
   type ProgressInput,
   type UserSettings,
 } from "@/lib/contracts/library";
+import {
+  legacyNotificationPrefsSchema, notificationPrefsSchema, toStoredNotificationPrefs,
+} from "@/lib/contracts/notifications";
 import { uuidSchema } from "@/lib/schemas/common";
 import { readerSettingsSchema } from "@/lib/schemas/library";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -345,6 +348,8 @@ export async function deleteBookmark(actor: Actor, id: string): Promise<void> {
   await rpc("delete_bookmark", { p_bookmark: id, p_require_existing: true }, actor);
 }
 
+const storedNotifySchema = z.object(legacyNotificationPrefsSchema.shape);
+
 export async function getSettings(actor: Actor): Promise<UserSettings> {
   const client = await createServerSupabaseClient({ readOnly: true });
   const row = await settingsRow(client, actor);
@@ -352,7 +357,7 @@ export async function getSettings(actor: Actor): Promise<UserSettings> {
   return {
     reader: reader.data ?? { ...DEFAULT_READER_SETTINGS },
     voice: row?.voice ?? {},
-    notify: row?.notify ?? {},
+    notify: storedNotifySchema.safeParse(row?.notify).data ?? {},
     showMature: row?.show_mature ?? false,
   };
 }
@@ -366,7 +371,10 @@ export async function updateSettings(
   await rpc("update_settings", {
     p_reader: settings.reader ?? null,
     p_voice: settings.voice ?? null,
-    p_notify: settings.notify ?? null,
+    p_notify: settings.notify === undefined ? null
+      : legacyNotificationPrefsSchema.safeParse(settings.notify).success
+        ? storedNotifySchema.parse(settings.notify)
+        : toStoredNotificationPrefs(notificationPrefsSchema.parse(settings.notify)),
     p_show_mature: settings.showMature ?? null,
     p_birth_year_confirmed: ageConfirmed,
   }, actor);
