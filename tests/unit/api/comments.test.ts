@@ -64,7 +64,7 @@ describe("comment API reads", () => {
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(await res.json()).toMatchObject({ items: [{ id }], nextCursor: null });
     expect(rpc).toHaveBeenNthCalledWith(1, "check_public_rate_limit", expect.objectContaining({
-      p_bucket: "catalog", p_key_hash: expect.stringMatching(/^[a-f\d]{64}$/),
+      p_bucket: "community", p_key_hash: expect.stringMatching(/^[a-f\d]{64}$/),
     }));
     expect(rpc).toHaveBeenNthCalledWith(2, "list_comments", expect.objectContaining({ p_actor: null, p_novel: novelId, p_limit: 10 }));
   });

@@ -9,7 +9,7 @@ import { readListQuery } from "@/server/services/glossary";
 type Route = { params: Promise<{ id: string }> };
 
 export const GET = withApi<Route>(async (request, { route }) => {
-  await enforcePublicRateLimit(request, "catalog");
+  await enforcePublicRateLimit(request, "community");
   const id = uuidSchema.parse((await route.params).id);
   const query = replyListQuerySchema.parse(readListQuery(request));
   return Response.json(await listReplies(id, query, await getActor()), {
