@@ -39,6 +39,8 @@ export default defineConfig({
       NEXT_PUBLIC_GIPHY_KEY: "e2e-dummy-giphy-key",
       APP_ORIGIN: `http://localhost:${PORT}`,
       NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
+      // Turnstile chỉ chặn ở client; E2E không gọi Cloudflare.
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
     },
   },
 });
