@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P4 — Cộng đồng và kiểm duyệt tối thiểu** · Cập nhật: 2026-12-17
 Việc kế tiếp: Codex P4-00 → P4-01 → P4-07 → P4-03 → P4-05; Antigravity P4-02 → P4-08 → P4-04 → P4-06.
-Đang chạy: Codex P4-05; review Antigravity P4-02. Staging (bsqvzhyzduoobneuhosv) đã đủ 17 migration tới 20261215000001 (2026-12-17)
+Đang chạy: Codex P4-05 --fix (stale rating); Antigravity P4-02 sửa vòng 1 (429 + target-size). Staging (bsqvzhyzduoobneuhosv) đã đủ 17 migration tới 20261215000001 (2026-12-17)
 Câu hỏi chờ người dùng: không (ảnh nhãn dán: hiện tên thay ảnh tới P5-05).
 
 <!-- END-SUMMARY -->
