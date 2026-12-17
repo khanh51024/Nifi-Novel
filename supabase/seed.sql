@@ -293,10 +293,12 @@ values
 select private.enqueue('novel', pg_temp.seed_uuid('p1-10/novel/clock'), 'submit');
 
 with revision as (
-  insert into public.chapter_revisions (chapter_id, proposed_by, title, content)
-  select id, pg_temp.seed_uuid('p1-10/user/author'), 'The Lantern on the Steps',
-    E'Mara stood on the lowest step with the lantern.\n\nThe ferry answered with a bell.'
-  from public.chapters where novel_id = pg_temp.seed_uuid('p1-10/novel/lantern') and number = 1
+  insert into public.chapter_revisions (chapter_id, proposed_by, title, content, content_hash)
+  select id, pg_temp.seed_uuid('p1-10/user/author'), v.title, v.content,
+    private.content_hash(v.title || E'\x1f' || v.content)
+  from (values ('The Lantern on the Steps',
+    E'Mara stood on the lowest step with the lantern.\n\nThe ferry answered with a bell.')) as v(title, content),
+    public.chapters where novel_id = pg_temp.seed_uuid('p1-10/novel/lantern') and number = 1
   returning id, chapter_id
 )
 select private.enqueue('chapter', chapter_id, 'revision', id, 4) from revision;
