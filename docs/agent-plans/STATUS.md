@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P4 — Cộng đồng và kiểm duyệt tối thiểu** · Cập nhật: 2026-12-17
 Việc kế tiếp: Codex P4-00 → P4-01 → P4-07 → P4-03 → P4-05; Antigravity P4-02 → P4-08 → P4-04 → P4-06.
-Đang chạy: Codex P4-05 --fix (stale rating); Antigravity P4-02 sửa vòng 1 (429 + target-size). Staging (bsqvzhyzduoobneuhosv) đã đủ 17 migration tới 20261215000001 (2026-12-17)
+Đang chạy: Antigravity P4-02 sửa vòng 1 (429 + target-size). Staging (bsqvzhyzduoobneuhosv) đã đủ 17 migration tới 20261215000001 (2026-12-17)
 Câu hỏi chờ người dùng: không (ảnh nhãn dán: hiện tên thay ảnh tới P5-05).
 
 <!-- END-SUMMARY -->
@@ -53,7 +53,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P4-08 | G | todo | — | dep P4-00 (mock), P4-07 · UI-10, chuông, banner |
 | P4-03 | X | done | main (merge codex/P4-03) | pgTAP 1865, unit 347, luồng /mod thật với TOTP aal2 đạt; orchestrator: fixture hash, unban body rỗng, vai trò trước aal2 |
 | P4-04 | G | todo | — | dep P4-00 (mock), P4-03 · UI-18, UI-19, hồ sơ vi phạm |
-| P4-05 | X | todo | — | dep P4-00, P4-01 · F17 API đánh giá |
+| P4-05 | X | done | main (merge codex/P4-05) | pgTAP 1926, unit 362, luồng thật đạt (401/400/lưu/sửa/danh sách/AI reject ẩn/xóa); vòng fix: kiểm tra bản cũ bodyHash+updatedAt cho rating |
 | P4-06 | G | todo | — | dep P4-00 (mock), P4-02, P4-05 · F17 UI đánh giá |
 
 ## Nhật ký quyết định
