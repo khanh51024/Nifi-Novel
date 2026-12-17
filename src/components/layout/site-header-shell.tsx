@@ -160,7 +160,6 @@ export function SiteHeaderShell({
         <div className="flex items-center gap-1.5">
           <ThemeToggle />
 
-          {/* TODO(P4): bật lại nút chuông thông báo (/me/thong-bao) khi trang thông báo hoàn tất */}
           {desktopAuth}
 
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -202,7 +201,6 @@ export function SiteHeaderShell({
                   </React.Suspense>
                 </div>
 
-                {/* TODO(P4): bật lại liên kết /me/thong-bao trong menu mobile khi P4 hoàn tất */}
                 <div className="border-t border-border pt-3">
                   <MobileMenuProvider onClose={closeMobileMenu}>
                     {mobileAuth}

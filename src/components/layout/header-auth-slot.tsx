@@ -11,6 +11,7 @@ import {
 } from "@/components/layout/header-account-menu"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { NotificationBell } from "@/features/notifications/notification-bell"
 import { accountPaths } from "@/lib/contracts/account"
 import { getActor } from "@/server/auth/get-actor"
 
@@ -54,7 +55,14 @@ export async function HeaderAuthDesktopSlot() {
     )
   }
 
-  return <HeaderAccountMenu variant="desktop" />
+  return (
+    <div className="flex items-center gap-1.5">
+      <NotificationBell />
+      <div className="hidden sm:inline-flex">
+        <HeaderAccountMenu variant="desktop" />
+      </div>
+    </div>
+  )
 }
 
 export async function HeaderAuthMobileSlot() {

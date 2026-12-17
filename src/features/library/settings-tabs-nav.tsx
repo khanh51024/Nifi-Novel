@@ -16,6 +16,10 @@ const SETTINGS_TABS = [
     labelKey: "settings.tabs.voice" as const,
   },
   {
+    href: "/me/cai-dat/thong-bao",
+    labelKey: "settings.tabs.notify" as const,
+  },
+  {
     href: "/me/cai-dat/noi-dung",
     labelKey: "settings.tabs.mature" as const,
   },
