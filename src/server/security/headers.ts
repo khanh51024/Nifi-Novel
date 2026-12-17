@@ -23,7 +23,8 @@ export function contentSecurityPolicy(nonce?: string) {
     `style-src 'self'${nonceSource}`,
     `img-src 'self' blob: data:${supabase} https://*.giphy.com`,
     "media-src 'self' https://*.giphy.com",
-    `connect-src 'self'${supabase} https://api.giphy.com`,
+    // cdn.jsdelivr.net: dữ liệu emoji (emojibase-data) của bộ chọn frimousse (P4-02); P6-02 cân nhắc tự host qua `emojibaseUrl`.
+    `connect-src 'self'${supabase} https://api.giphy.com https://cdn.jsdelivr.net`,
     "frame-src https://challenges.cloudflare.com",
     "font-src 'self'",
     "object-src 'none'",
