@@ -38,9 +38,11 @@ select throws_ok(format('select pg_temp.query_as(%L, %L, %L, %L)', role, 'author
   format('select api.appeal(%L, null, %L)', pg_temp.id('author'), 'Appeal')), '42501', null, 'appeal denies ' || role)
 from (values ('anon'), ('authenticated')) as roles(role);
 
-insert into public.chapter_revisions (id, chapter_id, proposed_by, title, content)
-values (pg_temp.id('mod-revision'), pg_temp.id('mod-chapter'), pg_temp.id('author'),
-  'Revised title', repeat('é', 2001) || E'\n\nSecond paragraph');
+-- api.propose_chapter_edit always stores content_hash; the fixture does the same.
+insert into public.chapter_revisions (id, chapter_id, proposed_by, title, content, content_hash)
+select pg_temp.id('mod-revision'), pg_temp.id('mod-chapter'), pg_temp.id('author'), title, content,
+  private.content_hash(title || E'\x1f' || content)
+from (values ('Revised title', repeat('é', 2001) || E'\n\nSecond paragraph')) v(title, content);
 insert into public.moderation_queue (id, target_type, target_id, revision_id, source, priority, auto_result)
 values (pg_temp.id('mod-queue'), 'chapter', pg_temp.id('mod-chapter'), pg_temp.id('mod-revision'), 'revision', 9,
   '{"category":"spam","severity":0.5,"reason":"Review first paragraph"}');
