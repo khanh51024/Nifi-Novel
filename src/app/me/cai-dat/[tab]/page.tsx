@@ -9,10 +9,16 @@ import { ReaderSettingsTab } from "@/features/library/reader-settings-tab"
 import { requireMeActor } from "@/features/library/require-me-actor"
 import { SettingsTabsNav } from "@/features/library/settings-tabs-nav"
 import { VoiceSettingsTab } from "@/features/library/voice-settings-tab"
+import { NotificationSettingsTab } from "@/features/notifications/notification-settings-tab"
 import { getSettings } from "@/server/services/library"
 
 export function generateStaticParams() {
-  return [{ tab: "giao-dien-doc" }, { tab: "giong-doc" }, { tab: "noi-dung" }]
+  return [
+    { tab: "giao-dien-doc" },
+    { tab: "giong-doc" },
+    { tab: "thong-bao" },
+    { tab: "noi-dung" },
+  ]
 }
 
 export async function generateMetadata({
@@ -36,6 +42,13 @@ export async function generateMetadata({
     }
   }
 
+  if (tab === "thong-bao") {
+    return {
+      title: t("library.meta.settingsNotifyTitle"),
+      robots: { index: false, follow: false },
+    }
+  }
+
   if (tab === "noi-dung") {
     return {
       title: t("library.meta.settingsMatureTitle"),
@@ -55,7 +68,12 @@ async function SettingsTabContent({
 }) {
   const { tab } = await params
 
-  if (tab !== "giao-dien-doc" && tab !== "giong-doc" && tab !== "noi-dung") {
+  if (
+    tab !== "giao-dien-doc" &&
+    tab !== "giong-doc" &&
+    tab !== "thong-bao" &&
+    tab !== "noi-dung"
+  ) {
     notFound()
   }
 
@@ -76,6 +94,8 @@ async function SettingsTabContent({
           userId={actor.userId}
           initialVoiceSettings={settings.voice}
         />
+      ) : tab === "thong-bao" ? (
+        <NotificationSettingsTab initialSettings={settings} />
       ) : (
         <MatureSettingsTab initialShowMature={settings.showMature} />
       )}

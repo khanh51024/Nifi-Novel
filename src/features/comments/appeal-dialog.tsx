@@ -26,6 +26,8 @@ export interface AppealDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   appealQueueId: string
+  title?: string
+  description?: string
   returnFocusToRef?: React.RefObject<HTMLElement | null>
   onAppealed: () => void
 }
@@ -34,6 +36,8 @@ export function AppealDialog({
   open,
   onOpenChange,
   appealQueueId,
+  title,
+  description,
   returnFocusToRef,
   onAppealed,
 }: AppealDialogProps) {
@@ -87,6 +91,14 @@ export function AppealDialog({
       handleOpenChange(false)
     } catch (error) {
       if (error instanceof CommunityApiError) {
+        if (error.problem.status === 409) {
+          onAppealed()
+          notify.info(t("comments.appealAlreadySubmitted"), {
+            id: "appeal-already-submitted",
+          })
+          handleOpenChange(false)
+          return
+        }
         setSubmitError(error.message)
         notify.error(error.message, { id: error.problem.code })
       } else {
@@ -113,9 +125,9 @@ export function AppealDialog({
       >
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <DialogHeader>
-            <DialogTitle>{t("comments.appeal.dialogTitle")}</DialogTitle>
+            <DialogTitle>{title ?? t("comments.appeal.dialogTitle")}</DialogTitle>
             <DialogDescription>
-              {t("comments.appeal.dialogDesc")}
+              {description ?? t("comments.appeal.dialogDesc")}
             </DialogDescription>
           </DialogHeader>
 

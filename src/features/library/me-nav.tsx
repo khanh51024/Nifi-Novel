@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "cn"
 import {
+  BellIcon,
   BookmarkIcon,
   HeartIcon,
   HistoryIcon,
@@ -15,6 +16,11 @@ import {
 import { t } from "@/components/i18n/t"
 
 const ME_NAV_ITEMS = [
+  {
+    href: "/me/thong-bao",
+    labelKey: "library.nav.notifications" as const,
+    icon: BellIcon,
+  },
   {
     href: "/me/lich-su",
     labelKey: "library.nav.history" as const,

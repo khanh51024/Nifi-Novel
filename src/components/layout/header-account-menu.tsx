@@ -3,6 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import {
+  BellIcon,
   BookmarkIcon,
   ChevronDownIcon,
   HeartIcon,
@@ -27,6 +28,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { authRequest, resolveAuthErrorMessage } from "@/features/auth/api"
 import { clearGuestHistorySyncSessionFlag } from "@/features/library/sync-guest-history"
+import { useUnreadCountStore } from "@/features/notifications/unread-count-store"
 import {
   type AccountActionResponse,
   accountEndpoints,
@@ -34,6 +36,11 @@ import {
 } from "@/lib/contracts/account"
 
 const ACCOUNT_MENU_ITEMS = [
+  {
+    href: "/me/thong-bao",
+    labelKey: "nav.notifications" as const,
+    icon: BellIcon,
+  },
   {
     href: "/me/lich-su",
     labelKey: "nav.history" as const,
@@ -98,6 +105,7 @@ export function HeaderAccountMenu({
     }
 
     clearGuestHistorySyncSessionFlag()
+    useUnreadCountStore.getState().reset()
     // Tải lại toàn trang có chủ đích: xóa cache Router/TanStack Query của phiên vừa đăng xuất.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/")
