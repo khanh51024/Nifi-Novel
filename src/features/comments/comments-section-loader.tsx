@@ -43,6 +43,7 @@ export async function CommentsSectionLoader({
 
   return (
     <CommentsSection
+      key={`${novelId}:${chapterId ?? "novel"}`}
       novelId={novelId}
       chapterId={chapterId}
       isAuthenticated={actor !== null}

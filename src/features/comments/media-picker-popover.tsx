@@ -46,6 +46,7 @@ function GiphyTabContent({
   const { data, isPending, isError, error } = useQuery({
     queryKey: ["giphy-gifs", searchQuery],
     staleTime: 60_000,
+    refetchOnWindowFocus: false,
     retry: false,
     queryFn: ({ signal }) => fetchGiphyGifs({ query: searchQuery, signal }),
   })
@@ -132,6 +133,7 @@ function StickerTabContent({
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ["comment-stickers"],
     staleTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: false,
     retry: shouldRetryCommunityQuery,
     queryFn: ({ signal }) => fetchStickers(signal),
   })

@@ -65,8 +65,10 @@ export function CommentsSection({
   returnTo,
 }: CommentsSectionProps) {
   const headingId = React.useId()
+  const sectionRef = React.useRef<HTMLElement>(null)
   const queryClient = useQueryClient()
 
+  const [shouldLoad, setShouldLoad] = React.useState(false)
   const [sort, setSort] = React.useState<CommentSort>("newest")
   const [pinnedComments, setPinnedComments] = React.useState<RootComment[]>([])
   const [extraRepliesByParent, setExtraRepliesByParent] = React.useState<
@@ -74,6 +76,46 @@ export function CommentsSection({
   >({})
   const [replyingToId, setReplyingToId] = React.useState<string | null>(null)
   const [highlightedId, setHighlightedId] = React.useState<string | null>(null)
+
+  React.useEffect(() => {
+    if (shouldLoad) return
+
+    const hasCommentHash = () => window.location.hash.startsWith("#comment")
+    if (hasCommentHash() || typeof IntersectionObserver === "undefined") {
+      const timer = window.setTimeout(() => setShouldLoad(true), 0)
+      return () => window.clearTimeout(timer)
+    }
+
+    const element = sectionRef.current
+    if (!element) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldLoad(true)
+          observer.disconnect()
+        }
+      },
+      {
+        rootMargin: chapterId ? "0px" : "400px 0px",
+        threshold: chapterId ? 0.05 : 0,
+      }
+    )
+    observer.observe(element)
+
+    const handleHashChange = () => {
+      if (hasCommentHash()) {
+        setShouldLoad(true)
+        observer.disconnect()
+      }
+    }
+    window.addEventListener("hashchange", handleHashChange)
+
+    return () => {
+      observer.disconnect()
+      window.removeEventListener("hashchange", handleHashChange)
+    }
+  }, [chapterId, shouldLoad])
 
   const queryKey = React.useMemo(
     () => ["comments", novelId, chapterId, sort] as const,
@@ -92,7 +134,9 @@ export function CommentsSection({
   } = useInfiniteQuery({
     queryKey,
     initialPageParam: undefined as string | undefined,
-    staleTime: 0,
+    enabled: shouldLoad,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
     retry: shouldRetryCommunityQuery,
     queryFn: ({ pageParam, signal }) =>
       fetchCommentsPage({
@@ -304,6 +348,7 @@ export function CommentsSection({
   return (
     <section
       id="comments-section"
+      ref={sectionRef}
       aria-labelledby={headingId}
       className="space-y-5 rounded-xl border border-border bg-card p-5"
     >
@@ -331,7 +376,10 @@ export function CommentsSection({
             size="sm"
             variant={sort === "newest" ? "secondary" : "ghost"}
             aria-pressed={sort === "newest"}
-            onClick={() => setSort("newest")}
+            onClick={() => {
+              setShouldLoad(true)
+              setSort("newest")
+            }}
             className="h-8 px-3 text-xs"
           >
             {t("comments.sortNewest")}
@@ -341,7 +389,10 @@ export function CommentsSection({
             size="sm"
             variant={sort === "top" ? "secondary" : "ghost"}
             aria-pressed={sort === "top"}
-            onClick={() => setSort("top")}
+            onClick={() => {
+              setShouldLoad(true)
+              setSort("top")
+            }}
             className="h-8 px-3 text-xs"
           >
             {t("comments.sortTop")}
@@ -356,6 +407,7 @@ export function CommentsSection({
         isAuthenticated={isAuthenticated}
         returnTo={returnTo}
         onOptimisticCreate={(optimistic) => {
+          setShouldLoad(true)
           setPinnedComments((prev) => [toRootComment(optimistic), ...prev])
         }}
         onCreateSuccess={(tempId, created) => {
@@ -370,9 +422,12 @@ export function CommentsSection({
         }}
       />
 
-      {isPending ? (
+      {!shouldLoad ? (
+        <CommentsListSkeleton />
+      ) : isPending ? (
         <LoadingState
           isLoading
+          stage="skeleton"
           skeleton={<CommentsListSkeleton />}
           label={t("comments.loadingList")}
         />

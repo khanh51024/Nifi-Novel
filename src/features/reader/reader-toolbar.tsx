@@ -80,20 +80,22 @@ export function ReaderToolbar({
             </Link>
           </Button>
 
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-medium text-[var(--reader-muted-fg)]">
+          <div className="min-w-0 flex-1 overflow-hidden">
+            <p className="text-xs font-medium text-[var(--reader-muted-fg)]">
               <Link
                 href={`/truyen/${novelSlug}`}
-                className="hover:underline underline-offset-2"
+                className="block truncate leading-6 hover:underline underline-offset-2"
               >
                 {novelTitle}
               </Link>
             </p>
-            <p className="truncate text-sm font-semibold">{chapterLabel}</p>
+            <p className="truncate text-sm font-semibold leading-5">
+              {chapterLabel}
+            </p>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
           <Button
             asChild
             variant="ghost"

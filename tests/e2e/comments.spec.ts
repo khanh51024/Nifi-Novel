@@ -377,8 +377,10 @@ function createCommentStubState(options: {
   const reportedKeys = new Set<string>()
   const seenIdempotencyKeys = new Map<string, Comment>()
   const capturedCreateKeys: string[] = []
+  let listRequestCount = 0
   let nextIdCounter = 900
   let forceNextCreateMuted = false
+  let forceNextListRateLimited = false
 
   function applyReactionUpdate(
     target: Comment,
@@ -401,8 +403,14 @@ function createCommentStubState(options: {
 
   return {
     capturedCreateKeys,
+    getListRequestCount() {
+      return listRequestCount
+    },
     setForceNextCreateMuted(value: boolean) {
       forceNextCreateMuted = value
+    },
+    setForceNextListRateLimited(value: boolean) {
+      forceNextListRateLimited = value
     },
     async installRoutes(page: Page) {
       // Sticker storage fallback check: return invalid image bytes with 200 so <img> fires onError cleanly without console 404/ERR_FAILED.
@@ -565,6 +573,25 @@ function createCommentStubState(options: {
       await page.route("**/api/v1/comments?*", async (route) => {
         if (route.request().method() !== "GET") {
           await route.continue()
+          return
+        }
+        listRequestCount += 1
+        if (forceNextListRateLimited) {
+          forceNextListRateLimited = false
+          await route.fulfill({
+            status: 429,
+            headers: { "Retry-After": "60" },
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "/errors/rate-limited",
+              title: "Quá nhiều yêu cầu.",
+              status: 429,
+              code: "RATE_LIMITED",
+              detail: "Bạn thao tác quá nhanh, vui lòng thử lại sau 60 giây.",
+              retryAfter: 60,
+              requestId: "req-e2e-list-429",
+            }),
+          })
           return
         }
         const url = new URL(route.request().url())
@@ -745,7 +772,9 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
   }, testInfo) => {
     test.setTimeout(60_000)
 
-    const runtime = await trackRuntimeErrors(page)
+    const runtime = await trackRuntimeErrors(page, {
+      allowStatuses: [429],
+    })
     const { featuredNovel } = CATALOG_E2E_DATA
 
     const stub = createCommentStubState({
@@ -753,6 +782,7 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
       chapterId: featuredNovel.firstChapter.id,
       isAuthenticated: false,
     })
+    stub.setForceNextListRateLimited(true)
     await stub.installRoutes(page)
     await stubGiphyRoutes(page)
     await stubEmojibaseCdn(page)
@@ -765,10 +795,23 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
     const commentsSection = page.locator("#comments-section")
     await expect(
       commentsSection.getByRole("heading", { name: "Bình luận truyện" })
+    ).toBeAttached()
+    // Comments list must stay idle until scrolled near the viewport (IntersectionObserver).
+    await expect.poll(() => stub.getListRequestCount()).toBe(0)
+
+    await commentsSection.scrollIntoViewIfNeeded()
+    await expect(
+      commentsSection.getByRole("heading", { name: "Bình luận truyện" })
     ).toBeVisible()
     await expect(
       commentsSection.getByText(/Đăng nhập để viết bình luận/)
     ).toBeVisible()
+
+    // 429 RATE_LIMITED displays notice + retry button without crashing or throwing console errors.
+    await expect(
+      commentsSection.getByText(/thao tác hơi nhanh/i)
+    ).toBeVisible()
+    await commentsSection.getByRole("button", { name: "Thử lại" }).click()
 
     // Initial 20 root items loaded -> Load more fetches remaining items.
     const articles = commentsSection.locator(
@@ -850,17 +893,16 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
       `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.firstChapter.number}`
     )
     const chapterComments = page.locator("#comments-section")
-    await expect(
-      chapterComments.getByRole("heading", { name: "Bình luận chương" })
-    ).toBeVisible()
-    await expect(chapterComments.locator("article").first()).toBeVisible()
-
     // Bottom bar comment button scrolls to #comments-section without showing "sắp có" toast.
     const readerRoot = visibleReader(page)
     await page.getByRole("button", { name: "Đi tới khu bình luận" }).click()
     await expect(
       page.getByText(/giai đoạn tiếp theo/i)
     ).toHaveCount(0)
+    await expect(
+      chapterComments.getByRole("heading", { name: "Bình luận chương" })
+    ).toBeVisible()
+    await expect(chapterComments.locator("article").first()).toBeVisible()
 
     // Scroll back near top so ReaderToolbar auto-reveals (`y <= 64`), then open chapter report prompt.
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "auto" }))
@@ -880,6 +922,14 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
     await assertNoHorizontalOverflow(page)
     if (browserName !== "firefox") {
       await assertAccessible(page)
+    }
+    if (testInfo.project.name !== "mobile") {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await assertNoHorizontalOverflow(page)
+      if (browserName !== "firefox") {
+        await assertAccessible(page)
+      }
+      await page.setViewportSize({ width: 1280, height: 720 })
     }
     runtime.assertClean()
   })
@@ -921,6 +971,7 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
       await page.goto(`/truyen/${featuredNovel.slug}`)
 
       const commentsSection = page.locator("#comments-section")
+      await commentsSection.scrollIntoViewIfNeeded()
       await expect(
         commentsSection.getByRole("heading", { name: "Bình luận truyện" })
       ).toBeVisible()
@@ -1368,6 +1419,7 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
       // 1. Seeded lanternNovel verifies real deleted root placeholder + reply + sticker comment + report 201/409.
       await page.goto(`/truyen/${lanternNovel.slug}`)
       const lanternComments = page.locator("#comments-section")
+      await lanternComments.scrollIntoViewIfNeeded()
       await expect(
         lanternComments.getByText("Bình luận đã bị xóa")
       ).toBeVisible()
@@ -1393,6 +1445,7 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
       // 2. Real 422 nifi-demo-block, create, react, edit, delete, and sticker create/cleanup on featuredNovel.
       await page.goto(`/truyen/${featuredNovel.slug}`)
       const commentsSection = page.locator("#comments-section")
+      await commentsSection.scrollIntoViewIfNeeded()
       const composer = commentsSection.getByLabel("Viết bình luận")
       await expect(
         commentsSection

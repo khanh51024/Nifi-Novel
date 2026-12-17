@@ -71,6 +71,8 @@ export function CommentReplies({
     queryKey: ["comment-replies", rootComment.id],
     initialPageParam: undefined as string | undefined,
     enabled: expanded,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
     retry: shouldRetryCommunityQuery,
     queryFn: ({ pageParam, signal }) =>
       fetchCommentReplies({
