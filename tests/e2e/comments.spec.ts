@@ -869,10 +869,13 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
     })
     await expect(chapterReportBtn).toBeVisible()
     await chapterReportBtn.click()
-    await expect(
-      page.getByRole("dialog", { name: "Đăng nhập để gửi báo cáo" })
-    ).toBeVisible()
+    const chapterReportDialog = page.getByRole("dialog", {
+      name: "Đăng nhập để gửi báo cáo",
+    })
+    await expect(chapterReportDialog).toBeVisible()
     await page.keyboard.press("Escape")
+    // Wait for the close animation to finish: axe would measure the fading dialog's contrast.
+    await expect(chapterReportDialog).toBeHidden()
 
     await assertNoHorizontalOverflow(page)
     if (browserName !== "firefox") {
