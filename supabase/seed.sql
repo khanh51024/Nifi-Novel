@@ -259,3 +259,32 @@ select private.enqueue('comment', pg_temp.seed_uuid('p4-01/pending'), 'ai_flag',
 select private.enqueue('comment', pg_temp.seed_uuid('p4-01/flagged'), 'report', null, 8);
 insert into public.moderation_queue (target_type, target_id, source, status, decision_reason, decided_at)
 values ('comment', pg_temp.seed_uuid('p4-01/rejected'), 'ai_flag', 'rejected', 'Lý do từ chối dùng để kiểm thử.', now());
+
+-- P4-07. Mẫu đã đọc để phân biệt với sự kiện phát sinh khi thử luồng thông báo.
+with sample(type, data, novel_id, chapter_id, comment_id) as (
+  values
+    ('new_chapter', '{"count":1,"lastNumber":1}', pg_temp.seed_uuid('p2-02/novel/renamed'),
+      pg_temp.seed_uuid('p2-02/chapter/renamed/1'), null),
+    ('comment_reply', '{}', pg_temp.seed_uuid('p1-10/novel/lantern'), null,
+      (select id from public.comments where parent_id = pg_temp.seed_uuid('p4-01/deleted') order by id limit 1)),
+    ('comment_reaction', '{"count":2}', pg_temp.seed_uuid('p1-10/novel/lantern'), null,
+      (select id from public.comments where body = 'Mình thích chi tiết chiếc ghế ở bến mới.' order by id limit 1)),
+    ('novel_comment', '{"count":1}', pg_temp.seed_uuid('p1-10/novel/lantern'), null, null),
+    ('moderation_result', '{"event":"staff_edit"}', pg_temp.seed_uuid('p1-10/novel/lantern'), null, null),
+    ('report_result', '{"targetType":"comment","actionTaken":true}', null, null, null),
+    ('author_request_result', '{"approved":false,"reason":null}', null, null, null),
+    ('comment_hidden', '{"status":"rejected","reason":"Cần sửa nội dung."}',
+      pg_temp.seed_uuid('p1-10/novel/lantern'), null, pg_temp.seed_uuid('p4-01/rejected')),
+    ('warning', '{"event":"warning","message":"Vui lòng đọc lại nội quy bình luận."}', null, null, null)
+)
+insert into public.notifications (user_id, type, actor_id, novel_id, chapter_id, comment_id, data, read_at)
+select pg_temp.seed_uuid('p1-10/user/reader'), type::public.notification_type,
+  case when type in ('comment_reply', 'comment_reaction', 'novel_comment') then pg_temp.seed_uuid('p1-10/user/author') end,
+  novel_id, chapter_id, comment_id, data::jsonb, now()
+from sample;
+
+insert into public.announcements (id, title, body, level, starts_at, ends_at)
+values
+  (pg_temp.seed_uuid('p4-07/announcement/info'), 'Lịch đăng tuần này', null, 'info', now(), null),
+  (pg_temp.seed_uuid('p4-07/announcement/warning'), 'Bảo trì thư viện',
+    'Thư viện có thể tải chậm trong thời gian bảo trì.', 'warning', now(), now() + interval '7 days');

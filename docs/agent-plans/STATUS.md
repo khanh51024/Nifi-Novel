@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P4 — Cộng đồng và kiểm duyệt tối thiểu** · Cập nhật: 2026-12-17
 Việc kế tiếp: Codex P4-00 → P4-01 → P4-07 → P4-03 → P4-05; Antigravity P4-02 → P4-08 → P4-04 → P4-06.
-Đang chạy: Codex P4-07; Antigravity P4-02. Staging (bsqvzhyzduoobneuhosv) đã đủ 17 migration tới 20261215000001 (2026-12-17)
+Đang chạy: Codex P4-03; Antigravity P4-02. Staging (bsqvzhyzduoobneuhosv) đã đủ 17 migration tới 20261215000001 (2026-12-17)
 Câu hỏi chờ người dùng: không (ảnh nhãn dán: hiện tên thay ảnh tới P5-05).
 
 <!-- END-SUMMARY -->
@@ -49,7 +49,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P4-00 | X | done | main (merge codex/P4-00) | 284 test; orchestrator: datetime `{offset:true}`, `bannedUntil` nhận `'infinity'`; FE chuẩn hóa `notify` bằng `notificationPrefsSchema.parse` |
 | P4-01 | X | done | main (merge codex/P4-01) | pgTAP 1666, unit 313, luồng thật AI_MOCK đạt; orchestrator: trả lời xếp cũ trước |
 | P4-02 | G | todo | — | dep P4-00 (mock), P4-01 · UI bình luận, frimousse, GIPHY |
-| P4-07 | X | todo | — | dep P4-00 · thông báo, announcements, tùy chọn thông báo |
+| P4-07 | X | done | main (merge codex/P4-07) | pgTAP 1711, unit 329, luồng thật đạt; orchestrator: avatarUrl công khai |
 | P4-08 | G | todo | — | dep P4-00 (mock), P4-07 · UI-10, chuông, banner |
 | P4-03 | X | todo | — | dep P4-00, P4-01 · API /mod aal2 trong RPC, xử lý báo cáo, kháng nghị |
 | P4-04 | G | todo | — | dep P4-00 (mock), P4-03 · UI-18, UI-19, hồ sơ vi phạm |
