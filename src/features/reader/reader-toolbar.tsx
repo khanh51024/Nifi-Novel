@@ -1,10 +1,12 @@
 "use client"
 
+import * as React from "react"
 import Link from "next/link"
 import {
   ArrowLeftIcon,
   FlagIcon,
   ListOrderedIcon,
+  ShieldAlertIcon,
   SlidersHorizontalIcon,
 } from "lucide-react"
 
@@ -12,6 +14,11 @@ import { IconButton } from "@/components/common/icon-button"
 import { formatNumber, t } from "@/components/i18n/t"
 import { Button } from "@/components/ui/button"
 import { BookmarkButton } from "@/features/reader/bookmark-button"
+import { useChapterSession } from "@/features/reader/reader-session-store"
+import {
+  ReportDialog,
+  useOptionalChapterReportContext,
+} from "@/features/reports"
 
 export interface ReaderToolbarProps {
   novelSlug: string
@@ -41,6 +48,10 @@ export function ReaderToolbar({
   onOpenFeedback,
 }: ReaderToolbarProps) {
   const pct = Math.round(percent * 100)
+  const reportContext = useOptionalChapterReportContext()
+  const chapterSession = useChapterSession(reportContext?.chapterId ?? "")
+  const [reportOpen, setReportOpen] = React.useState(false)
+  const reportTriggerRef = React.useRef<HTMLButtonElement>(null)
 
   return (
     <div
@@ -109,6 +120,22 @@ export function ReaderToolbar({
             />
           ) : null}
 
+          {reportContext ? (
+            <IconButton
+              ref={reportTriggerRef}
+              icon={<ShieldAlertIcon className="size-4" />}
+              label={t("reports.reportChapterButton")}
+              size="icon"
+              variant="ghost"
+              tooltipSide="bottom"
+              className="min-h-9 min-w-9 text-current hover:bg-current/10"
+              onClick={() => {
+                onRevealBars()
+                setReportOpen(true)
+              }}
+            />
+          ) : null}
+
           <BookmarkButton
             isBookmarked={isActiveParagraphBookmarked}
             onOpenBookmark={onOpenBookmark}
@@ -146,6 +173,19 @@ export function ReaderToolbar({
           style={{ width: `${pct}%` }}
         />
       </div>
+
+      {reportContext ? (
+        <ReportDialog
+          open={reportOpen}
+          onOpenChange={setReportOpen}
+          targetType="chapter"
+          targetId={reportContext.chapterId}
+          targetLabel={reportContext.chapterLabel}
+          isAuthenticated={chapterSession.isAuthenticated}
+          returnTo={reportContext.returnTo}
+          returnFocusToRef={reportTriggerRef}
+        />
+      ) : null}
     </div>
   )
 }

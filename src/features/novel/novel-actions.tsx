@@ -1,17 +1,20 @@
 "use client"
 
+import * as React from "react"
 import Link from "next/link"
-import { BookOpenIcon, PlayIcon } from "lucide-react"
+import { BookOpenIcon, FlagIcon, PlayIcon } from "lucide-react"
 
 import { formatNumber, t } from "@/components/i18n/t"
 import { Button } from "@/components/ui/button"
 import { FavoriteButton } from "@/features/novel/favorite-button"
 import { useGuestNovelChapter } from "@/features/novel/guest-novel-history"
+import { ReportDialog } from "@/features/reports"
 import type { TocItem } from "@/lib/contracts/catalog"
 
 export interface NovelActionsProps {
   novelId: string
   novelSlug: string
+  novelTitle?: string
   firstChapter: TocItem | null
   latestChapter: TocItem | null
   initialFavoriteCount: number
@@ -23,6 +26,7 @@ export interface NovelActionsProps {
 export function NovelActions({
   novelId,
   novelSlug,
+  novelTitle,
   firstChapter,
   latestChapter,
   initialFavoriteCount,
@@ -30,6 +34,8 @@ export function NovelActions({
   isAuthenticated,
   serverHistoryChapterNumber,
 }: NovelActionsProps) {
+  const [reportOpen, setReportOpen] = React.useState(false)
+  const reportTriggerRef = React.useRef<HTMLButtonElement>(null)
   const guestChapterNumber = useGuestNovelChapter(novelId, !isAuthenticated)
   const continueChapterNumber = isAuthenticated
     ? serverHistoryChapterNumber
@@ -90,7 +96,30 @@ export function NovelActions({
           initialFavoriteCount={initialFavoriteCount}
           isAuthenticated={isAuthenticated}
         />
+
+        <Button
+          ref={reportTriggerRef}
+          type="button"
+          variant="ghost"
+          size="lg"
+          onClick={() => setReportOpen(true)}
+          className="text-muted-foreground hover:text-foreground"
+        >
+          <FlagIcon aria-hidden="true" className="size-4" />
+          <span>{t("reports.reportNovelButton")}</span>
+        </Button>
       </div>
+
+      <ReportDialog
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        targetType="novel"
+        targetId={novelId}
+        targetLabel={novelTitle}
+        isAuthenticated={isAuthenticated}
+        returnTo={`/truyen/${novelSlug}`}
+        returnFocusToRef={reportTriggerRef}
+      />
 
       {latestChapter ? (
         <p className="text-xs text-muted-foreground sm:text-sm">

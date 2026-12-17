@@ -4,6 +4,10 @@ import { notFound, permanentRedirect } from "next/navigation"
 
 import { t } from "@/components/i18n/t"
 import { HomeSectionSkeleton } from "@/features/catalog/catalog-skeletons"
+import {
+  CommentsSectionLoader,
+  CommentsSectionSkeleton,
+} from "@/features/comments/comments-section-loader"
 import { MatureGate } from "@/features/novel/mature-gate"
 import { NovelActions } from "@/features/novel/novel-actions"
 import { NovelGoneState } from "@/features/novel/novel-gone-state"
@@ -115,12 +119,14 @@ export async function generateMetadata({
 async function NovelPersonalActions({
   novelId,
   novelSlug,
+  novelTitle,
   firstChapter,
   latestChapter,
   initialFavoriteCount,
 }: {
   novelId: string
   novelSlug: string
+  novelTitle: string
   firstChapter: TocItem | null
   latestChapter: TocItem | null
   initialFavoriteCount: number
@@ -131,6 +137,7 @@ async function NovelPersonalActions({
       <NovelActions
         novelId={novelId}
         novelSlug={novelSlug}
+        novelTitle={novelTitle}
         firstChapter={firstChapter}
         latestChapter={latestChapter}
         initialFavoriteCount={initialFavoriteCount}
@@ -150,6 +157,7 @@ async function NovelPersonalActions({
     <NovelActions
       novelId={novelId}
       novelSlug={novelSlug}
+      novelTitle={novelTitle}
       firstChapter={firstChapter}
       latestChapter={latestChapter}
       initialFavoriteCount={initialFavoriteCount}
@@ -189,6 +197,7 @@ function NovelPublicView({
             <NovelPersonalActions
               novelId={novel.id}
               novelSlug={novel.slug}
+              novelTitle={novel.title}
               firstChapter={novel.firstChapter}
               latestChapter={novel.latestChapter}
               initialFavoriteCount={novel.favoriteCount}
@@ -217,6 +226,13 @@ function NovelPublicView({
           {t("novel.reviewsPlaceholder")}
         </p>
       </section>
+
+      <Suspense fallback={<CommentsSectionSkeleton />}>
+        <CommentsSectionLoader
+          novelId={novel.id}
+          returnTo={`/truyen/${novel.slug}`}
+        />
+      </Suspense>
 
       <Suspense fallback={<HomeSectionSkeleton count={3} />}>
         <SimilarNovels slug={novel.slug} includeMature={novel.isMature} />

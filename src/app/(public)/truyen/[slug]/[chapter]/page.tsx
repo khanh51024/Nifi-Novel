@@ -3,6 +3,10 @@ import type { Metadata } from "next"
 import { notFound, permanentRedirect } from "next/navigation"
 
 import { t } from "@/components/i18n/t"
+import {
+  CommentsSectionLoader,
+  CommentsSectionSkeleton,
+} from "@/features/comments/comments-section-loader"
 import { MatureGate } from "@/features/novel/mature-gate"
 import { NovelGoneState } from "@/features/novel/novel-gone-state"
 import {
@@ -12,6 +16,7 @@ import {
 import { ReaderPersonalSync } from "@/features/reader/reader-personal-sync"
 import { ReaderShell } from "@/features/reader/reader-shell"
 import { ReaderPageSkeleton } from "@/features/reader/reader-skeleton"
+import { ChapterReportProvider } from "@/features/reports"
 import { chapterNumberSchema, type ChapterPayload } from "@/lib/contracts/catalog"
 import { getActor } from "@/server/auth/get-actor"
 import {
@@ -129,6 +134,8 @@ function ReaderPublicView({ payload }: { payload: ChapterPayload }) {
         })
       : formatChapterHeading(payload.chapter)
 
+  const returnTo = `/truyen/${payload.novel.slug}/chuong-${payload.chapter.number}`
+
   return (
     <>
       <Suspense fallback={null}>
@@ -139,25 +146,41 @@ function ReaderPublicView({ payload }: { payload: ChapterPayload }) {
         />
       </Suspense>
 
-      <ReaderShell
-        key={payload.chapter.id}
-        novel={payload.novel}
-        chapter={{
-          id: payload.chapter.id,
-          number: payload.chapter.number,
-          title: payload.chapter.title,
-          label: payload.chapter.label,
-          paragraphCount: payload.chapter.paragraphs.length,
-          paragraphs: payload.chapter.paragraphs,
-        }}
-        chapterHeading={chapterHeading}
-        hasTranslation={hasTranslation}
-        initialTranslation={payload.translation}
-        prevNumber={payload.prevNumber}
-        nextNumber={payload.nextNumber}
+      <ChapterReportProvider
+        chapterId={payload.chapter.id}
+        chapterLabel={chapterHeading}
+        returnTo={returnTo}
       >
-        <ChapterContent payload={payload} />
-      </ReaderShell>
+        <ReaderShell
+          key={payload.chapter.id}
+          novel={payload.novel}
+          chapter={{
+            id: payload.chapter.id,
+            number: payload.chapter.number,
+            title: payload.chapter.title,
+            label: payload.chapter.label,
+            paragraphCount: payload.chapter.paragraphs.length,
+            paragraphs: payload.chapter.paragraphs,
+          }}
+          chapterHeading={chapterHeading}
+          hasTranslation={hasTranslation}
+          initialTranslation={payload.translation}
+          prevNumber={payload.prevNumber}
+          nextNumber={payload.nextNumber}
+        >
+          <ChapterContent payload={payload} />
+        </ReaderShell>
+      </ChapterReportProvider>
+
+      <div className="mx-auto w-full max-w-3xl px-4 pt-2 pb-24 sm:px-6">
+        <Suspense fallback={<CommentsSectionSkeleton />}>
+          <CommentsSectionLoader
+            novelId={payload.novel.id}
+            chapterId={payload.chapter.id}
+            returnTo={returnTo}
+          />
+        </Suspense>
+      </div>
     </>
   )
 }
