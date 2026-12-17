@@ -1,9 +1,9 @@
 # STATUS — Nifi Novel
 
-Giai đoạn hiện tại: **P3 — Dịch AI và giọng đọc** · Cập nhật: 2026-12-15
-Việc kế tiếp: Codex P3-00 → P3-01 → P3-03/P3-02; Antigravity P3-05 → P3-04 → P3-07.
-Đang chạy: không — kế tiếp lập kế hoạch P4 (`/phase-plan P4`). Staging (bsqvzhyzduoobneuhosv) đã đủ 17 migration tới 20261215000001 (2026-12-17)
-Câu hỏi chờ người dùng: không (Firefox/WebKit Playwright đã cài).
+Giai đoạn hiện tại: **P4 — Cộng đồng và kiểm duyệt tối thiểu** · Cập nhật: 2026-12-17
+Việc kế tiếp: Codex P4-00 → P4-01 → P4-07 → P4-03 → P4-05; Antigravity P4-02 → P4-08 → P4-04 → P4-06.
+Đang chạy: Codex P4-00. Staging (bsqvzhyzduoobneuhosv) đã đủ 17 migration tới 20261215000001 (2026-12-17)
+Câu hỏi chờ người dùng: không (ảnh nhãn dán: hiện tên thay ảnh tới P5-05).
 
 <!-- END-SUMMARY -->
 
@@ -46,8 +46,18 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P3-06 | C+U | done | main | gemini-3.5-flash-lite (2.5-flash/llama:free đã hỏng), OR gemma-4-31b:free; migration 000005; pgTAP 1616, unit 265; p75 đoạn đầu 7,8 s (chưa đạt 4 s) |
 | P3-07 | G | done | main (merge ag/P3-07-studio-glossary) | vỏ studio tối thiểu + UI-17/UI-27, API thật; orchestrator E2E_PROD toàn bộ: 138 passed, 2 skipped, 0 flaky |
 | P6-06 | C | done | main (merge codex/P6-06) | log `AI_PROVIDER_ERROR` {provider,model,statusCode,kind}; ≤3 model/nhà cung cấp, breaker theo provider:model, lỗi config = neutral; Gemma chỉ translate (textOnly); migration 20261215000001; unit 274, pgTAP PASS |
+| P4-00 | X | todo | — | hợp đồng P4 + fixture/mock |
+| P4-01 | X | todo | — | dep P4-00 · bình luận/biểu cảm/nhãn dán/báo cáo + AI after() |
+| P4-02 | G | todo | — | dep P4-00 (mock), P4-01 · UI bình luận, frimousse, GIPHY |
+| P4-07 | X | todo | — | dep P4-00 · thông báo, announcements, tùy chọn thông báo |
+| P4-08 | G | todo | — | dep P4-00 (mock), P4-07 · UI-10, chuông, banner |
+| P4-03 | X | todo | — | dep P4-00, P4-01 · API /mod aal2 trong RPC, xử lý báo cáo, kháng nghị |
+| P4-04 | G | todo | — | dep P4-00 (mock), P4-03 · UI-18, UI-19, hồ sơ vi phạm |
+| P4-05 | X | todo | — | dep P4-00, P4-01 · F17 API đánh giá |
+| P4-06 | G | todo | — | dep P4-00 (mock), P4-02, P4-05 · F17 UI đánh giá |
 
 ## Nhật ký quyết định
+- 2026-12-17: P4 lập kế hoạch (P4-00…P4-08). Duyệt: cài `frimousse`; thêm endpoint `POST /mod/reports/{id}/decision`; aal2 kiểm cả trong RPC (`p_staff_session`). GIPHY gọi từ trình duyệt bằng `NEXT_PUBLIC_GIPHY_KEY` (CSP đã có `*.giphy.com`); không có khóa → ẩn tab GIF. Gom kiểm duyệt theo lô để P6.
 - 2026-12-14: Antigravity từng mở nhầm thư mục chính và tạo `ag/P3-05-tts` ở đó → 4 commit orchestrator rơi vào branch AG; đã khôi phục bằng merge `43f779d` vào main. Antigravity CHỈ làm ở `D:\projects\nifinovel-ag`; orchestrator kiểm `git branch --show-current` = main trước mỗi commit.
 - 2026-12-17: Repo đã link staging (`supabase/.temp/project-ref`); CLI v3 mặc định nhắm local → luôn dùng `--remote` (thay `--linked`, bị bỏ ở v4) và chạy `--dry-run` trước. CLI gắn nhãn project là "production".
 - 2026-12-15: P3-06: model mẫu P3-01 đã bị nhà cung cấp gỡ → đổi qua `app_config` (không cần deploy). Đề xuất P6: log mã lỗi adapter, model dự phòng trong cùng nhà cung cấp. Bench: `scripts/ai-bench/`.

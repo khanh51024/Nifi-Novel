@@ -58,6 +58,9 @@ Effort Codex: (H) high, (M) medium, (L) low. Task Giai đoạn 1 đã có file c
 | P4-04 | G | UI-18 hàng chờ, UI-19 báo cáo |
 | P4-05 | X+G | F17 đánh giá truyện (API + UI), bảng xếp hạng |
 
+Lập kế hoạch 2026-12-17: thêm P4-00 (X, hợp đồng), tách P4-05 thành P4-05 (X, API) + P4-06 (G, UI), tách thông báo khỏi P4-01/P4-02
+thành P4-07 (X, API) + P4-08 (G, UI-10). Bảng xếp hạng đã xong ở P2-09.
+
 ## P5 — Đăng truyện
 | ID | Owner | Việc |
 |---|---|---|
