@@ -44,7 +44,8 @@ export async function trackRuntimeErrors(
 
   page.on("pageerror", (error) => {
     // WebKit báo prefetch RSC bị hủy khi chuyển trang thành lỗi "access control checks" (không phải lỗi ứng dụng).
-    if (/\?_rsc=\S* due to access control checks\.?$/.test(error.message)) {
+    // Tương tự với fetch /api/v1 cùng origin bị hủy khi chuyển trang (mã ứng dụng đã catch + AbortController).
+    if (/(\?_rsc=|\/\/localhost:\d+\/api\/v1\/)\S* due to access control checks\.?$/.test(error.message)) {
       return
     }
     pageErrors.push(error.message)
