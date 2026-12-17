@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P3 — Dịch AI và giọng đọc** · Cập nhật: 2026-12-15
 Việc kế tiếp: Codex P3-00 → P3-01 → P3-03/P3-02; Antigravity P3-05 → P3-04 → P3-07.
-Đang chạy: không — kế tiếp lập kế hoạch P4 (`/phase-plan P4`). Staging: người dùng tự đẩy migration 000005 + 20261215000001
+Đang chạy: không — kế tiếp lập kế hoạch P4 (`/phase-plan P4`). Staging (bsqvzhyzduoobneuhosv) đã đủ 17 migration tới 20261215000001 (2026-12-17)
 Câu hỏi chờ người dùng: không (Firefox/WebKit Playwright đã cài).
 
 <!-- END-SUMMARY -->
@@ -49,6 +49,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 
 ## Nhật ký quyết định
 - 2026-12-14: Antigravity từng mở nhầm thư mục chính và tạo `ag/P3-05-tts` ở đó → 4 commit orchestrator rơi vào branch AG; đã khôi phục bằng merge `43f779d` vào main. Antigravity CHỈ làm ở `D:\projects\nifinovel-ag`; orchestrator kiểm `git branch --show-current` = main trước mỗi commit.
+- 2026-12-17: Repo đã link staging (`supabase/.temp/project-ref`); CLI v3 mặc định nhắm local → luôn dùng `--remote` (thay `--linked`, bị bỏ ở v4) và chạy `--dry-run` trước. CLI gắn nhãn project là "production".
 - 2026-12-15: P3-06: model mẫu P3-01 đã bị nhà cung cấp gỡ → đổi qua `app_config` (không cần deploy). Đề xuất P6: log mã lỗi adapter, model dự phòng trong cùng nhà cung cấp. Bench: `scripts/ai-bench/`.
 - 2026-12-14: P3 lập kế hoạch (P3-00…P3-07). Người dùng duyệt cài `opencc-js` (server-only, P3-02); hoãn adapter Grok (`@ai-sdk/xai` chưa cài). Test/E2E dùng mock adapter `AI_MOCK` chỉ bật khi `APP_ORIGIN` là localhost; khóa thật người dùng tự đặt `.env.local` (P3-06).
 - 2026-12-09: Người dùng cho phép điều chỉnh bảng/hàm DB (migration mới, không sửa migration đã áp dụng) để hợp với web và mở rộng sau này; giữ RLS/`api.*`/pgTAP. Lỗi SQL gốc thiết kế (keyset numeric↔double, embed PostgREST mơ hồ) sửa bằng migration.
