@@ -7,7 +7,7 @@ import { readListQuery } from "@/server/services/glossary";
 import { listRatings } from "@/server/services/ratings";
 
 export const GET = withApi<RouteContext<"/api/v1/novels/[slug]/ratings">>(async (request, { route }) => {
-  await enforcePublicRateLimit(request, "catalog");
+  await enforcePublicRateLimit(request, "community");
   const slug = novelSlugSchema.parse((await route.params).slug);
   const query = ratingListQuerySchema.parse(readListQuery(request));
   return Response.json(await listRatings(slug, query, await getActor()), {
