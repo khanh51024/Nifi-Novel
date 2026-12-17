@@ -71,7 +71,9 @@ select ok((select j @> '{"author":null,"body":null,"gif":null,"sticker":null,"is
   from jsonb_array_elements(pg_temp.comments(null, 'thread')) j where j->>'id' = pg_temp.id('one')::text),
   'deleted placeholder is anonymous and counts only visible replies');
 select is((select j->'firstReplies'->0->>'id' from jsonb_array_elements(pg_temp.comments(null, 'thread')) j
-  where j->>'id' = pg_temp.id('one')::text), pg_temp.id('reply-c')::text, 'first replies use newest visible first');
+  where j->>'id' = pg_temp.id('one')::text), pg_temp.id('reply-a')::text, 'first replies use oldest visible first');
+select is((select jsonb_agg(j->>'id' order by n) from jsonb_array_elements(pg_temp.comments(null, null, null, 'one')) with ordinality x(j, n)),
+  jsonb_build_array(pg_temp.id('reply-a')::text, pg_temp.id('reply-b')::text, pg_temp.id('reply-c')::text), 'reply pages read oldest first');
 select is(jsonb_array_length(pg_temp.comments(null, null, null, 'one')), 3, 'guests can open visible replies');
 select is(jsonb_array_length(pg_temp.comments('author', null, null, 'one')), 4, 'author can see their pending reply');
 select is((select j->>'myReaction' from jsonb_array_elements(pg_temp.comments('author', 'thread')) j

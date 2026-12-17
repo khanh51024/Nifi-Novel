@@ -94,17 +94,22 @@ begin
         and private.community_comment_visible(c, p_actor)
         and (p_after_id is null or (p_sort = 'top' and c.reaction_total < p_after_reaction_total)
           or ((p_sort = 'newest' or c.reaction_total = p_after_reaction_total)
-            and (c.created_at < p_after_created_at or (c.created_at = p_after_created_at and c.id > p_after_id))))
-      order by case when p_sort = 'top' then c.reaction_total end desc, c.created_at desc, c.id
+            and ((p_parent is null and c.created_at < p_after_created_at)
+              or (p_parent is not null and c.created_at > p_after_created_at)
+              or (c.created_at = p_after_created_at and c.id > p_after_id))))
+      -- Replies read oldest first (thread order, §6.5 "2 trả lời đầu"); top-level lists newest/top first.
+      order by case when p_sort = 'top' then c.reaction_total end desc,
+        case when p_parent is null then c.created_at end desc, case when p_parent is not null then c.created_at end, c.id
       limit p_limit + 1
     )
     select coalesce(jsonb_agg(private.community_comment_json(c.comment, p_actor)
       || case when p_parent is not null then '{}'::jsonb else jsonb_build_object('firstReplies', (
-        select coalesce(jsonb_agg(private.community_comment_json(r.comment, p_actor) order by r.created_at desc, r.id), '[]')
+        select coalesce(jsonb_agg(private.community_comment_json(r.comment, p_actor) order by r.created_at, r.id), '[]')
         from (select r as comment, r.id, r.created_at from public.comments r
           where r.parent_id = c.id and private.community_comment_visible(r, p_actor)
-          order by r.created_at desc, r.id limit 2) r
-      )) end order by case when p_sort = 'top' then c.reaction_total end desc, c.created_at desc, c.id), '[]')
+          order by r.created_at, r.id limit 2) r
+      )) end order by case when p_sort = 'top' then c.reaction_total end desc,
+        case when p_parent is null then c.created_at end desc, case when p_parent is not null then c.created_at end, c.id), '[]')
     from page c
   );
 end $$;
