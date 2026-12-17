@@ -27,14 +27,12 @@ export function withModerationApi<Route = unknown>(
   handler: (request: NextRequest, actor: Actor, route: Route) => Promise<Response>,
 ) {
   return withApi<Route>(async (request, { route, requestId }) => {
-    let actor: Actor;
-    try {
-      actor = await requireActor({ aal2: true, roles: ["moderator", "admin"] });
-    } catch (error) {
-      if (!(error instanceof ApiProblem) || error.kind !== "MFA_REQUIRED") throw error;
+    // Check the role first so a reader gets FORBIDDEN rather than an MFA prompt.
+    const actor = await requireActor({ roles: ["moderator", "admin"] });
+    if (actor.aal !== "aal2") {
       // The shared formatter exposes this as FORBIDDEN elsewhere. The mod API
       // distinguishes it so its caller can prompt for MFA.
-      const problem = problemResponse(error, requestId);
+      const problem = problemResponse(new ApiProblem("MFA_REQUIRED"), requestId);
       return Response.json({ ...await problem.json(), code: "MFA_REQUIRED" }, {
         status: problem.status, headers: problem.headers,
       });

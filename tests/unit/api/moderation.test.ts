@@ -64,6 +64,10 @@ describe("moderation reads", () => {
     const reader = await getQueue(request("/mod/queue"), {});
     expect(reader.status).toBe(403);
     expect(await reader.json()).toMatchObject({ code: "FORBIDDEN" });
+    // A reader without MFA is refused for the role, not asked to set up MFA.
+    getClaims.mockResolvedValueOnce({ data: { claims: { sub: actor, aal: "aal1" } } });
+    roles.mockResolvedValueOnce({ data: [{ role: "reader" }] });
+    expect(await (await getQueue(request("/mod/queue"), {})).json()).toMatchObject({ code: "FORBIDDEN" });
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -134,6 +138,16 @@ describe("moderation writes", () => {
     expect((await handler(request(path, method, { ...body, actorId: id }), route)).status).toBe(400);
     expect((await handler(request(path, method, body, "https://elsewhere.example"), route)).status).toBe(403);
     expect(rpc).toHaveBeenCalledOnce();
+  });
+
+  it("accepts unban with an empty request body or an empty JSON object", async () => {
+    for (const body of ["", "{}"]) {
+      const response = await unban(new NextRequest(`${origin}/api/v1/mod/users/${id}/unban`, {
+        method: "POST", body, headers: { origin, "content-type": "application/json" },
+      }), route);
+      expect(response.status).toBe(204);
+    }
+    expect(rpc).toHaveBeenCalledTimes(2);
   });
 
   it("returns 409 and prompts a reload when the reviewed content changed", async () => {
