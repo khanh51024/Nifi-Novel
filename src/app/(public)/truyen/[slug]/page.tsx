@@ -20,6 +20,10 @@ import {
 import { RecordView } from "@/features/novel/record-view"
 import { SimilarNovels } from "@/features/novel/similar-novels"
 import { TocSection } from "@/features/novel/toc-section"
+import {
+  RatingsSectionLoader,
+  RatingsSectionSkeleton,
+} from "@/features/ratings/ratings-section-loader"
 import type { NovelDetail, TocItem, TocRange } from "@/lib/contracts/catalog"
 import { getActor } from "@/server/auth/get-actor"
 import {
@@ -212,20 +216,15 @@ function NovelPublicView({
         initialToc={initialToc}
       />
 
-      <section
-        aria-labelledby="novel-reviews-heading"
-        className="space-y-2 rounded-xl border border-dashed border-border bg-card/60 p-5"
-      >
-        <h2
-          id="novel-reviews-heading"
-          className="font-heading text-lg font-bold tracking-tight text-foreground sm:text-xl"
-        >
-          {t("novel.reviewsSectionTitle")}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {t("novel.reviewsPlaceholder")}
-        </p>
-      </section>
+      <Suspense fallback={<RatingsSectionSkeleton />}>
+        <RatingsSectionLoader
+          novelSlug={novel.slug}
+          novelUploaderUsername={novel.uploader?.username ?? null}
+          ratingAvg={novel.ratingAvg}
+          ratingCount={novel.ratingCount}
+          returnTo={`/truyen/${novel.slug}`}
+        />
+      </Suspense>
 
       <Suspense fallback={<CommentsSectionSkeleton />}>
         <CommentsSectionLoader

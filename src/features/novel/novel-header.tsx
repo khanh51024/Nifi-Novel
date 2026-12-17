@@ -234,23 +234,26 @@ export function NovelHeader({ novel, actionsSlot }: NovelHeaderProps) {
                 </p>
               </div>
 
-              <div className="space-y-0.5">
-                <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              <a
+                href="#ratings-section"
+                className="group block space-y-0.5 rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                <span className="flex items-center gap-1 text-xs text-muted-foreground transition-colors group-hover:text-primary">
                   <StarIcon
                     aria-hidden="true"
                     className="size-3.5 fill-current text-warning-text"
                   />
                   <span>{t("novel.ratingStatLabel")}</span>
-                </p>
-                <p className="font-semibold text-foreground tabular-nums">
+                </span>
+                <span className="block font-semibold text-foreground tabular-nums transition-colors group-hover:text-primary">
                   {formattedRating !== null
                     ? t("novel.ratingSummary", {
                         avg: formattedRating,
                         count: formatNumber(novel.ratingCount),
                       })
                     : t("novel.noRatingsYet")}
-                </p>
-              </div>
+                </span>
+              </a>
             </div>
 
             {actionsSlot}
