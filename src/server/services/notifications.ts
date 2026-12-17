@@ -29,6 +29,14 @@ function decodeCursor(cursor?: string) {
   }
 }
 
+// The RPC returns the storage path; clients receive the public URL, as comments do.
+function withAvatarUrl(notification: Notification): Notification {
+  const { actor } = notification;
+  if (!actor?.avatarUrl) return notification;
+  const url = createPublicClient().storage.from("avatars").getPublicUrl(actor.avatarUrl).data.publicUrl;
+  return { ...notification, actor: { ...actor, avatarUrl: url } };
+}
+
 export async function listNotifications(actor: Actor, query: NotificationListQuery): Promise<NotificationPage> {
   const { type, unreadOnly, cursor, limit } = query;
   const after = decodeCursor(cursor);
@@ -43,7 +51,7 @@ export async function listNotifications(actor: Actor, query: NotificationListQue
   const items: Notification[] = [];
   for (const row of rows.slice(0, limit)) {
     const parsed = notificationSchema.safeParse(row);
-    if (parsed.success) items.push(parsed.data);
+    if (parsed.success) items.push(withAvatarUrl(parsed.data));
     else console.warn("Invalid notification row skipped");
   }
 
