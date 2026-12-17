@@ -61,6 +61,7 @@ export const novelDetailSchema = novelCardSchema.extend({
   description: z.string().nullable(),
   authorName: z.string().nullable(),
   uploader: z.object({
+    id: uuidSchema,
     username: z.string(),
     displayName: z.string(),
   }).nullable(),
