@@ -220,3 +220,42 @@ where c.novel_id = pg_temp.seed_uuid('p2-02/novel/long-toc') and c.number in (1,
 update public.chapters
 set content = replace(content, 'A boat answered with a bell.', 'The bay remained silent.')
 where id = pg_temp.seed_uuid('p2-02/chapter/long-toc/2');
+
+-- P4-01. Bộ nhãn dán và luồng bình luận cho dữ liệu phát triển local.
+insert into public.stickers (pack, name, storage_path, sort_order) values
+  ('Ga cuối trời', 'Chào bạn', 'ga-cuoi-troi/1.webp', 1),
+  ('Ga cuối trời', 'Lên tàu', 'ga-cuoi-troi/2.webp', 2),
+  ('Ga cuối trời', 'Ánh sao', 'ga-cuoi-troi/3.webp', 3),
+  ('Ga cuối trời', 'Ngủ ngon', 'ga-cuoi-troi/4.webp', 4),
+  ('Bạn đọc', 'Hay quá', 'ban-doc/1.webp', 1),
+  ('Bạn đọc', 'Đợi chương', 'ban-doc/2.webp', 2),
+  ('Bạn đọc', 'Bất ngờ', 'ban-doc/3.webp', 3),
+  ('Bạn đọc', 'Cảm ơn', 'ban-doc/4.webp', 4)
+on conflict (pack, name) do nothing;
+
+insert into private.banned_terms (term, match_type, severity) values
+  ('nifi-demo-block', 'substring', 'block'), ('nifi-demo-review', 'substring', 'review');
+
+insert into public.comments (id, novel_id, user_id, body, moderation_status)
+select pg_temp.seed_uuid('p4-01/' || sample.label), pg_temp.seed_uuid('p1-10/novel/lantern'),
+  pg_temp.seed_uuid('p1-10/user/reader'), sample.body, sample.status::public.moderation_status
+from (values
+  ('pending', 'Bình luận mẫu nifi-demo-review đang chờ duyệt.', 'pending'),
+  ('flagged', 'Bình luận mẫu đang được xem xét sau báo cáo.', 'flagged'),
+  ('rejected', 'Bình luận mẫu đã nhận quyết định từ chối.', 'rejected'),
+  ('deleted', 'Bình luận có trả lời để thử xóa mềm.', 'approved')
+) sample(label, body, status);
+
+insert into public.comments (novel_id, parent_id, user_id, body)
+values (pg_temp.seed_uuid('p1-10/novel/lantern'), pg_temp.seed_uuid('p4-01/deleted'),
+  pg_temp.seed_uuid('p1-10/user/author'), 'Đoạn ở nhà ga cũng là đoạn mình thích nhất.');
+update public.comments set body = null, deleted_at = now() where id = pg_temp.seed_uuid('p4-01/deleted');
+
+insert into public.comments (novel_id, user_id, sticker_id)
+select pg_temp.seed_uuid('p1-10/novel/lantern'), pg_temp.seed_uuid('p1-10/user/author'), id
+from public.stickers where pack = 'Bạn đọc' and name = 'Hay quá';
+
+select private.enqueue('comment', pg_temp.seed_uuid('p4-01/pending'), 'ai_flag', null, 3);
+select private.enqueue('comment', pg_temp.seed_uuid('p4-01/flagged'), 'report', null, 8);
+insert into public.moderation_queue (target_type, target_id, source, status, decision_reason, decided_at)
+values ('comment', pg_temp.seed_uuid('p4-01/rejected'), 'ai_flag', 'rejected', 'Lý do từ chối dùng để kiểm thử.', now());

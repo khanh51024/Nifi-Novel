@@ -65,7 +65,17 @@ export function createMockAdapter(mode: MockMode): AiProviderAdapter {
     async generateObject<T>(request: AiObjectRequest, schema: z.ZodType<T>, signal: AbortSignal) {
       intercept(request, signal);
       if (mode === "slow") await sleep(250, signal);
-      const parsed = await schema.safeParseAsync(request.mockOutput ?? {});
+      let output = request.mockOutput;
+      const moderation = request.messages.find(({ role, content }) => role === "user" && content.startsWith("<moderation-data-"));
+      if (output === undefined && moderation) {
+        const decision = moderation.content.includes("[[mock-reject]]") ? "reject"
+          : moderation.content.includes("[[mock-review]]") ? "review" : "approve";
+        output = {
+          decision, category: decision === "approve" ? "none" : "spam",
+          severity: { approve: 0, review: 0.5, reject: 1 }[decision], reason: "Kết quả kiểm duyệt kiểm thử",
+        };
+      }
+      const parsed = await schema.safeParseAsync(output ?? {});
       if (!parsed.success) throw new AiError("invalid_output", "mock");
       return { ...completion(request, JSON.stringify(parsed.data) ?? ""), output: parsed.data };
     },
