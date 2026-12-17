@@ -325,3 +325,16 @@ values
 select api.appeal(pg_temp.seed_uuid('p1-10/user/reader'), id, 'Tôi xin giải thích thêm ngữ cảnh của bình luận.')
 from public.moderation_queue
 where target_type = 'comment' and target_id = pg_temp.seed_uuid('p4-01/rejected') and status = 'rejected';
+
+-- P4-05. Đánh giá mẫu cho bảng Đánh giá cao.
+insert into public.novel_ratings (user_id, novel_id, score, review)
+select pg_temp.seed_uuid(user_key), pg_temp.seed_uuid('p1-10/novel/lantern'), score, review
+from (values
+  ('p2-08/user/chromium', 5, 'Mình thích bối cảnh bến sông.'),
+  ('p2-08/user/firefox', 4, 'Một truyện ngắn dễ đọc.'),
+  ('p2-08/user/webkit', 5, null),
+  ('p2-08/user/mobile', 4, 'Phần kết khiến mình nhớ mãi.'),
+  ('p1-10/user/moderator', 5, 'Nhân vật người giữ đèn rất đáng nhớ.')
+) as ratings(user_key, score, review);
+
+select private.job_refresh_rankings();

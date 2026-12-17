@@ -15,7 +15,8 @@ const verdictSchema = z.strictObject({
 
 type ModerationTarget = { targetId: string; text: string } & (
   | { targetType: "comment"; editedAt?: string | null }
-  | { targetType: "rating" | "profile" }
+  | { targetType: "rating"; updatedAt?: string }
+  | { targetType: "profile" }
   | { targetType: "novel" | "chapter"; queueId: string }
 );
 
@@ -38,11 +39,17 @@ async function classify(text: string) {
 export async function moderateText(target: ModerationTarget) {
   try {
     const { decision, ...result } = await classify(target.text);
-    const snapshot = target.targetType === "comment" ? {
-      bodyHash: createHash("sha256").update(target.text).digest("hex"),
-      ...(target.editedAt !== undefined && { editedAt: target.editedAt }),
-    } : {};
-    const args = { p_decision: decision, p_result: { ...result, ...snapshot } };
+    const snapshot = target.targetType === "comment"
+      ? { ...(target.editedAt !== undefined && { editedAt: target.editedAt }) }
+      : target.targetType === "rating" && target.updatedAt !== undefined
+        ? { updatedAt: target.updatedAt }
+        : null;
+    const args = {
+      p_decision: decision,
+      p_result: snapshot === null ? result : {
+        ...result, ...snapshot, bodyHash: createHash("sha256").update(target.text).digest("hex"),
+      },
+    };
     const client = getServiceClient();
     const { error } = "queueId" in target
       ? await client.rpc("record_auto_moderation", { ...args, p_queue: target.queueId })
