@@ -9,7 +9,6 @@ import {
   Volume2Icon,
 } from "lucide-react"
 
-import { notify } from "@/components/common/notify"
 import { t } from "@/components/i18n/t"
 import { Button } from "@/components/ui/button"
 import { BookmarkButton } from "@/features/reader/bookmark-button"
@@ -161,7 +160,17 @@ export function ChapterNavBar({
             variant="ghost"
             size="icon"
             aria-label={t("reader.commentsButton")}
-            onClick={() => notify.info(t("reader.commentsComingSoon"))}
+            onClick={() => {
+              const target = document.getElementById("comments-section")
+              if (!target) return
+              const reducedMotion = window.matchMedia?.(
+                "(prefers-reduced-motion: reduce)"
+              ).matches
+              target.scrollIntoView({
+                behavior: reducedMotion ? "auto" : "smooth",
+                block: "start",
+              })
+            }}
             className="min-h-9 min-w-9 text-current hover:bg-current/10"
           >
             <MessageSquareIcon aria-hidden="true" className="size-4" />
