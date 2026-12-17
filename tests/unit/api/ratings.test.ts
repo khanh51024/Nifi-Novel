@@ -69,7 +69,9 @@ describe("rating writes", () => {
     expect(moderateText).not.toHaveBeenCalled();
     expect(after).toHaveBeenCalledOnce();
     await after.mock.calls[0][0]();
-    expect(moderateText).toHaveBeenCalledWith({ targetType: "rating", targetId: id, text: rating.review });
+    expect(moderateText).toHaveBeenCalledWith({
+      targetType: "rating", targetId: id, text: rating.review, updatedAt: rating.updatedAt,
+    });
     expect(revalidateTag).toHaveBeenCalledTimes(4);
   });
 

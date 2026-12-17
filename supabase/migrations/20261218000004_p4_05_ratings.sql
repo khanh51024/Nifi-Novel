@@ -85,11 +85,67 @@ begin
   );
 end $$;
 
+create or replace function api.record_auto_moderation_target(p_target_type public.target_type, p_target uuid,
+  p_decision public.auto_decision, p_result jsonb) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v_q uuid; c public.comments; r public.novel_ratings;
+begin
+  perform private.set_actor(null);
+  if p_target_type not in ('comment','rating','profile') then
+    perform private.raise('PT400', 'Truyện, chương dùng api.record_auto_moderation với mã hàng chờ');
+  end if;
+  if p_target_type = 'comment' then
+    select * into c from public.comments where id = p_target and deleted_at is null for update;
+    if not found then return 'skipped'; end if;
+    if (p_result ? 'bodyHash' and (p_result->>'bodyHash') is distinct from encode(private.content_hash(c.body), 'hex'))
+      or (p_result ? 'editedAt' and (p_result->>'editedAt')::timestamptz is distinct from c.edited_at) then
+      return 'skipped';
+    end if;
+    if p_result ? 'bodyHash' and exists (select 1 from public.moderation_queue q
+      where q.target_type = 'comment' and q.target_id = p_target and q.status <> 'pending'
+        and q.decided_at >= coalesce(c.edited_at, c.created_at)) then
+      return 'skipped';
+    end if;
+    p_result := p_result - 'bodyHash' - 'editedAt';
+  elsif p_target_type = 'rating' then
+    select * into r from public.novel_ratings where id = p_target for update;
+    if not found then return 'skipped'; end if;
+    if (p_result->>'bodyHash') is distinct from encode(private.content_hash(r.review), 'hex')
+      or (p_result->>'updatedAt')::timestamptz is distinct from r.updated_at then
+      return 'skipped';
+    end if;
+    -- A staff decision and its rating update can share the same transaction timestamp.
+    if exists (select 1 from public.moderation_queue q
+      where q.target_type = 'rating' and q.target_id = p_target and q.status <> 'pending'
+        and q.reviewer_id is not null and q.decided_at >= r.updated_at) then
+      return 'skipped';
+    end if;
+    p_result := p_result - 'bodyHash' - 'updatedAt';
+  end if;
+  select id into v_q from public.moderation_queue
+   where target_type = p_target_type and target_id = p_target and status = 'pending' and revision_id is null;
+  if v_q is null then
+    if p_decision = 'approve' then return 'ok'; end if;
+    if p_target_type <> 'comment' and private.target_owner(p_target_type, p_target) is null then return 'skipped'; end if;
+    v_q := private.enqueue(p_target_type, p_target, 'ai_flag', null, 3, p_result);
+  elsif p_target_type in ('comment','rating') then
+    -- Some staff decisions lock the queue first. Yield when one is already in progress.
+    perform 1 from public.moderation_queue where id = v_q and status = 'pending' for update skip locked;
+    if not found then return 'skipped'; end if;
+  end if;
+  if p_target_type = 'comment' and p_decision in ('review', 'error') and c.moderation_status = 'approved' then
+    update public.comments set moderation_status = 'pending' where id = p_target;
+  end if;
+  return api.record_auto_moderation(v_q, p_decision, p_result);
+end $$;
+
 revoke execute on function private.rating_novel(uuid, uuid, text), private.rating_json(public.novel_ratings, uuid)
   from public, anon, authenticated;
 revoke execute on function api.save_novel_rating(uuid, uuid, text, int, text), api.delete_rating(uuid, uuid),
-  api.remove_novel_rating(uuid, uuid, text), api.list_novel_ratings(uuid, text, timestamptz, uuid, int)
+  api.remove_novel_rating(uuid, uuid, text), api.list_novel_ratings(uuid, text, timestamptz, uuid, int),
+  api.record_auto_moderation_target(public.target_type, uuid, public.auto_decision, jsonb)
   from public, anon, authenticated;
 grant execute on function api.save_novel_rating(uuid, uuid, text, int, text), api.delete_rating(uuid, uuid),
-  api.remove_novel_rating(uuid, uuid, text), api.list_novel_ratings(uuid, text, timestamptz, uuid, int)
+  api.remove_novel_rating(uuid, uuid, text), api.list_novel_ratings(uuid, text, timestamptz, uuid, int),
+  api.record_auto_moderation_target(public.target_type, uuid, public.auto_decision, jsonb)
   to service_role;

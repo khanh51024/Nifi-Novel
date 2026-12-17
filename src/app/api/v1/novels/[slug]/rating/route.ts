@@ -21,11 +21,11 @@ export const PUT = withApi<Route>(async (request, { actor, requestId, route }) =
   const segment = (await route.params).slug;
   try {
     const { slug, rating } = await saveRating(segment, input, actor);
-    const { id, novelId, review, moderationStatus } = rating;
+    const { id, novelId, review, moderationStatus, updatedAt } = rating;
     revalidateNovel(novelId, slug);
     if (review && (moderationStatus === "approved" || moderationStatus === "pending")) {
       after(async () => {
-        await moderateText({ targetType: "rating", targetId: id, text: review });
+        await moderateText({ targetType: "rating", targetId: id, text: review, updatedAt });
         revalidateNovel(novelId, slug);
       });
     }
