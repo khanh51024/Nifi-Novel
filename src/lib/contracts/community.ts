@@ -57,11 +57,11 @@ export const commentSchema = z.object({
   isMine: z.boolean(),
   canDelete: z.boolean(),
   // For the owner, this is createdAt plus 15 minutes.
-  editableUntil: z.iso.datetime().nullable(),
+  editableUntil: z.iso.datetime({ offset: true }).nullable(),
   // A deleted placeholder has no author, body, GIF or sticker.
   isDeleted: z.boolean(),
-  createdAt: z.iso.datetime(),
-  editedAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  editedAt: z.iso.datetime({ offset: true }).nullable(),
 });
 
 export const replySchema = commentSchema.extend({ parentId: uuidSchema });

@@ -5,8 +5,8 @@ import { publicUserSchema, targetTypeSchema } from "./community";
 
 const notificationBaseSchema = z.object({
   id: z.int().positive(),
-  createdAt: z.iso.datetime(),
-  readAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  readAt: z.iso.datetime({ offset: true }).nullable(),
   actor: publicUserSchema.nullable(),
   novel: novelSummarySchema.pick({ id: true, slug: true, title: true }).nullable(),
   chapter: tocItemSchema.pick({ id: true, number: true, title: true })
@@ -25,8 +25,8 @@ const queueDecisionDataSchema = decisionDataSchema.extend({
 });
 const warningDataSchema = z.union([
   z.object({ event: z.literal("warning"), message: z.string() }),
-  z.object({ event: z.literal("banned"), until: z.iso.datetime().nullable(), reason: z.string().nullable() }),
-  z.object({ event: z.literal("muted"), until: z.iso.datetime(), reason: z.string().nullable() }),
+  z.object({ event: z.literal("banned"), until: z.iso.datetime({ offset: true }).nullable(), reason: z.string().nullable() }),
+  z.object({ event: z.literal("muted"), until: z.iso.datetime({ offset: true }), reason: z.string().nullable() }),
   z.object({ event: z.undefined().optional(), reason: z.string().nullable() }),
 ]);
 
@@ -77,8 +77,8 @@ export const announcementSchema = z.object({
   title: z.string(),
   body: z.string().nullable(),
   level: announcementLevelSchema,
-  startsAt: z.iso.datetime(),
-  endsAt: z.iso.datetime().nullable(),
+  startsAt: z.iso.datetime({ offset: true }),
+  endsAt: z.iso.datetime({ offset: true }).nullable(),
 });
 
 const notificationPrefFields = z.strictObject({

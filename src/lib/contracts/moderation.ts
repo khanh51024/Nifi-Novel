@@ -45,8 +45,8 @@ export const queueItemSchema = z.object({
   appealOf: uuidSchema.nullable(),
   appealMessage: z.string().nullable(),
   decisionReason: z.string().nullable(),
-  createdAt: z.iso.datetime(),
-  decidedAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  decidedAt: z.iso.datetime({ offset: true }).nullable(),
   target: modTargetPreviewSchema,
 });
 
@@ -61,8 +61,8 @@ export const modReportSchema = z.object({
   reporter: publicUserSchema.nullable(),
   handledBy: publicUserSchema.nullable(),
   resolutionNote: z.string().nullable(),
-  createdAt: z.iso.datetime(),
-  handledAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  handledAt: z.iso.datetime({ offset: true }).nullable(),
   target: modTargetPreviewSchema,
 });
 
@@ -74,11 +74,12 @@ export const modReportPageSchema = queuePageSchema.extend({ items: z.array(modRe
 
 export const modUserProfileSchema = z.object({
   user: publicUserSchema.extend({
-    createdAt: z.iso.datetime(),
+    createdAt: z.iso.datetime({ offset: true }),
     trustLevel: z.int().min(0).max(3),
     roles: z.array(z.enum(["reader", "author", "moderator", "admin"])),
-    bannedUntil: z.iso.datetime().nullable(),
-    mutedUntil: z.iso.datetime().nullable(),
+    // api.ban_user stores an indefinite ban as Postgres infinity.
+    bannedUntil: z.union([z.iso.datetime({ offset: true }), z.literal("infinity")]).nullable(),
+    mutedUntil: z.iso.datetime({ offset: true }).nullable(),
   }),
   counts: z.object({
     reportsAgainst: z.int().nonnegative(),
@@ -86,7 +87,7 @@ export const modUserProfileSchema = z.object({
     warnings: z.int().nonnegative(),
   }),
   history: z.array(z.object({
-    at: z.iso.datetime(),
+    at: z.iso.datetime({ offset: true }),
     kind: z.enum(["report", "decision", "warning", "mute", "ban", "unban", "hide"]),
     summary: z.string(),
     actor: publicUserSchema.nullable(),

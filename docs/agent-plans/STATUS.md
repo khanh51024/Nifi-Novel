@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P4 — Cộng đồng và kiểm duyệt tối thiểu** · Cập nhật: 2026-12-17
 Việc kế tiếp: Codex P4-00 → P4-01 → P4-07 → P4-03 → P4-05; Antigravity P4-02 → P4-08 → P4-04 → P4-06.
-Đang chạy: Codex P4-00. Staging (bsqvzhyzduoobneuhosv) đã đủ 17 migration tới 20261215000001 (2026-12-17)
+Đang chạy: Codex P4-01; Antigravity P4-02 (chờ người dùng dán prompt). Staging (bsqvzhyzduoobneuhosv) đã đủ 17 migration tới 20261215000001 (2026-12-17)
 Câu hỏi chờ người dùng: không (ảnh nhãn dán: hiện tên thay ảnh tới P5-05).
 
 <!-- END-SUMMARY -->
@@ -46,7 +46,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P3-06 | C+U | done | main | gemini-3.5-flash-lite (2.5-flash/llama:free đã hỏng), OR gemma-4-31b:free; migration 000005; pgTAP 1616, unit 265; p75 đoạn đầu 7,8 s (chưa đạt 4 s) |
 | P3-07 | G | done | main (merge ag/P3-07-studio-glossary) | vỏ studio tối thiểu + UI-17/UI-27, API thật; orchestrator E2E_PROD toàn bộ: 138 passed, 2 skipped, 0 flaky |
 | P6-06 | C | done | main (merge codex/P6-06) | log `AI_PROVIDER_ERROR` {provider,model,statusCode,kind}; ≤3 model/nhà cung cấp, breaker theo provider:model, lỗi config = neutral; Gemma chỉ translate (textOnly); migration 20261215000001; unit 274, pgTAP PASS |
-| P4-00 | X | todo | — | hợp đồng P4 + fixture/mock |
+| P4-00 | X | done | main (merge codex/P4-00) | 284 test; orchestrator: datetime `{offset:true}`, `bannedUntil` nhận `'infinity'`; FE chuẩn hóa `notify` bằng `notificationPrefsSchema.parse` |
 | P4-01 | X | todo | — | dep P4-00 · bình luận/biểu cảm/nhãn dán/báo cáo + AI after() |
 | P4-02 | G | todo | — | dep P4-00 (mock), P4-01 · UI bình luận, frimousse, GIPHY |
 | P4-07 | X | todo | — | dep P4-00 · thông báo, announcements, tùy chọn thông báo |

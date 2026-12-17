@@ -33,8 +33,8 @@ export const commentVisibilityInputSchema = z.strictObject({
   reason: requiredNoteSchema,
 });
 export const warnInputSchema = z.strictObject({ message: requiredNoteSchema });
-export const muteInputSchema = z.strictObject({ until: z.iso.datetime(), reason: requiredNoteSchema });
-export const banInputSchema = muteInputSchema.extend({ until: z.iso.datetime().nullable() });
+export const muteInputSchema = z.strictObject({ until: z.iso.datetime({ offset: true }), reason: requiredNoteSchema });
+export const banInputSchema = muteInputSchema.extend({ until: z.iso.datetime({ offset: true }).nullable() });
 export const appealInputSchema = z.strictObject({
   message: z.string().trim().min(1).refine((value) => [...value].length <= 1000),
 });

@@ -10,8 +10,8 @@ export const ratingSchema = z.object({
   review: z.string().nullable(),
   moderationStatus: moderationStatusSchema.exclude(["draft"]),
   isMine: z.boolean(),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
 });
 
 export const ratingPageSchema = z.object({
