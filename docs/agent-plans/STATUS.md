@@ -1,9 +1,9 @@
 # STATUS — Nifi Novel
 
-Giai đoạn hiện tại: **P4 — Cộng đồng và kiểm duyệt tối thiểu** · Cập nhật: 2026-12-18
-Việc kế tiếp: Codex P4-00 → P4-01 → P4-07 → P4-03 → P4-05; Antigravity P4-02 → P4-08 → P4-04 → P4-06.
-Đang chạy: không — P4 xong. Staging (bsqvzhyzduoobneuhosv) đã đủ 21 migration tới 20261218000004_p4_05_ratings (2026-12-18); chưa deploy Vercel.
-Câu hỏi chờ người dùng: không (ảnh nhãn dán: hiện tên thay ảnh tới P5-05).
+Giai đoạn hiện tại: **P5 — Đăng truyện** · Cập nhật: 2026-12-18
+Việc kế tiếp: Codex P5-00 → P5-01 → P5-02 → P5-03 → P5-04 → P5-05 → P5-06 → P5-07; Antigravity P5-08 → P5-09 → P5-10 → P5-11 → P5-12 → P5-13.
+Đang chạy: không — P5 đã duyệt kế hoạch; kế tiếp Codex P5-00. Staging (bsqvzhyzduoobneuhosv) đã đủ 21 migration tới 20261218000004_p4_05_ratings (2026-12-18); chưa deploy Vercel.
+Câu hỏi chờ người dùng: đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (xem `docs/turnstile.md`) trước khi test thật P5-05.
 
 <!-- END-SUMMARY -->
 
@@ -55,8 +55,23 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P4-04 | G | done | main (merge ag/P4-04-mod-ui) | E2E_PROD 160 passed (còn axe Firefox P6); luồng thật TOTP: duyệt/từ chối (thiếu lý do bị chặn)/ẩn bình luận/xác nhận báo cáo/cảnh cáo, 375px không tràn; orchestrator: seed bản sửa thiếu content_hash |
 | P4-05 | X | done | main (merge codex/P4-05) | pgTAP 1926, unit 362, luồng thật đạt (401/400/lưu/sửa/danh sách/AI reject ẩn/xóa); vòng fix: kiểm tra bản cũ bodyHash+updatedAt cho rating |
 | P4-06 | G | done | main (merge ag/P4-06-ratings-ui) | E2E_PROD 169 passed; còn axe Firefox + TTS tốc độ flaky (P6); vòng sửa: so tác giả theo uploader.id (orchestrator thêm id vào contract), stub ảnh nhãn dán local |
+| P5-00 | X | todo | — | contract studio/chương/content-status/takedown/admin + `splitChapters` |
+| P5-01 | X | todo | — | dep P5-00 · cần `sharp` · truyện + bìa + studio list/stats/withdraw |
+| P5-02 | X | todo | — | dep P5-01 · chương, import, order, SimHash |
+| P5-03 | X | todo | — | dep P5-01 · AI Gateway nhận ảnh, kiểm duyệt ảnh bìa + GIF bình luận (ảnh AI được phép) |
+| P5-04 | X | todo | — | dep P5-02, P5-03 · AI kiểm duyệt truyện/chương after(), chép bìa, content-status, preview /mod |
+| P5-05 | X | todo | — | dep P5-04 · takedown + Turnstile siteverify, /mod/takedown, yêu cầu tác giả |
+| P5-06 | X | todo | — | dep P5-05 · /admin users/roles/trust/author-requests/announcements/featured |
+| P5-07 | X | todo | — | dep P5-06 · /admin config/genres/stickers(ảnh)/banned-terms/stats |
+| P5-08 | G | todo | — | dep P5-00 (mock), P5-01 · UI-13, UI-14, yêu cầu tác giả |
+| P5-09 | G | todo | — | dep P5-08, P5-02 · UI-15, UI-16 |
+| P5-10 | G | todo | — | dep P5-04, P5-05 · F20 ModerationNotice + kháng nghị, UI-27 |
+| P5-11 | G | todo | — | dep P5-04, P5-05 · UI-28, UI-18 bổ sung truyện/chương |
+| P5-12 | G | todo | — | dep P5-06 · vỏ /admin, UI-20, UI-30 |
+| P5-13 | G | todo | — | dep P5-07, P5-12 · UI-21, UI-22, ảnh nhãn dán |
 
 ## Nhật ký quyết định
+- 2026-12-18: P5 lập kế hoạch (P5-00…P5-13, 8 X + 6 G), người dùng duyệt. Quản trị thực tế là UI-20/21/22/30 (roadmap ghi nhầm UI-20…24: UI-23 trang lỗi, UI-24 đã xong P3-07); thêm UI-27/UI-28. Duyệt cài `sharp`. Thêm P5-03 kiểm duyệt ảnh (bìa + GIF bình luận — trước đó bình luận chỉ GIF không qua AI); ảnh do AI tạo được phép nếu phù hợp. Turnstile: `TURNSTILE_SECRET_KEY` chỉ ở `.env.local`/Vercel; `docs/turnstile.md` chỉ ghi khóa thử công khai.
 - 2026-12-17: P4 lập kế hoạch (P4-00…P4-08). Duyệt: cài `frimousse`; thêm endpoint `POST /mod/reports/{id}/decision`; aal2 kiểm cả trong RPC (`p_staff_session`). GIPHY gọi từ trình duyệt bằng `NEXT_PUBLIC_GIPHY_KEY` (CSP đã có `*.giphy.com`); không có khóa → ẩn tab GIF. Gom kiểm duyệt theo lô để P6.
 - 2026-12-14: Antigravity từng mở nhầm thư mục chính và tạo `ag/P3-05-tts` ở đó → 4 commit orchestrator rơi vào branch AG; đã khôi phục bằng merge `43f779d` vào main. Antigravity CHỈ làm ở `D:\projects\nifinovel-ag`; orchestrator kiểm `git branch --show-current` = main trước mỗi commit.
 - 2026-12-17: Repo đã link staging (`supabase/.temp/project-ref`); CLI v3 mặc định nhắm local → luôn dùng `--remote` (thay `--linked`, bị bỏ ở v4) và chạy `--dry-run` trước. CLI gắn nhãn project là "production".

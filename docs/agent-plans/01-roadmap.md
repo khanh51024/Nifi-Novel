@@ -70,6 +70,9 @@ thành P4-07 (X, API) + P4-08 (G, UI-10). Bảng xếp hạng đã xong ở P2-0
 | P5-04 | G | Trang F20, kháng nghị, form gỡ bản quyền, yêu cầu làm tác giả |
 | P5-05 | X+G | Quản trị UI-20…24 (người dùng, vai trò, cấu hình, thống kê) |
 
+Lập kế hoạch 2026-12-18: tách thành P5-00 (X, hợp đồng), P5-01…P5-07 (X: truyện+bìa, chương, kiểm duyệt ảnh, kiểm duyệt AI+F20,
+gỡ bản quyền+tác giả, quản trị A, quản trị B) và P5-08…P5-13 (G: UI-13/14, UI-15/16, F20+UI-27, UI-28+UI-18, UI-20/30, UI-21/22). Quản trị đúng là UI-20/21/22/30.
+
 ## P6 — Hoàn thiện → "Sẵn sàng phát hành"
 | ID | Owner | Việc |
 |---|---|---|
