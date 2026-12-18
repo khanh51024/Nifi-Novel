@@ -7,6 +7,7 @@ export const errorCodes = [
   "QUOTA_EXCEEDED",
   "TRANSLATION_IN_PROGRESS",
   "AI_UNAVAILABLE",
+  "MAINTENANCE",
   "INTERNAL",
   "PENDING_REVIEW",
 ] as const;

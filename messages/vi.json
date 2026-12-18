@@ -116,6 +116,7 @@
     "QUOTA_EXCEEDED": "Bạn đã dùng hết lượt dịch hôm nay. Lượt dịch được làm mới lúc 00:00.",
     "TRANSLATION_IN_PROGRESS": "Chương đang được dịch, kết quả sẽ hiện ngay khi xong.",
     "AI_UNAVAILABLE": "Dịch vụ dịch đang bận, vui lòng thử lại sau ít phút. Bạn vẫn có thể đọc bản gốc.",
+    "MAINTENANCE": "Hệ thống đang bảo trì. Bạn vẫn đọc được truyện; thao tác ghi tạm thời bị khóa.",
     "INTERNAL": "Đã có lỗi xảy ra. Vui lòng thử lại; nếu vẫn lỗi, hãy báo cho chúng tôi kèm mã {requestId}.",
     "INTERNAL_NO_ID": "Đã có lỗi xảy ra. Vui lòng thử lại sau ít phút.",
     "NETWORK": "Không có kết nối mạng. Thay đổi sẽ được gửi khi có mạng lại.",

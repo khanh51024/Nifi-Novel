@@ -135,6 +135,15 @@
     // The maximum file size allowed (e.g. "5MB", "500KB").
     "file_size_limit": "50MiB",
 
+    // Seed Storage local (P6-07): ảnh nhãn dán seed. Thuộc tính khớp migration 0005 (bucket tạo ở đó).
+    "buckets": {
+      "stickers": {
+        "public": true,
+        "file_size_limit": "300KiB",
+        "allowed_mime_types": ["image/webp"],
+        "objects_path": "./seed/storage/stickers"
+      }
+    },
     // Uncomment to configure local storage buckets
     // "buckets": {
     //   "images": {
