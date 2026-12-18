@@ -1,155 +1,20 @@
-import { createHmac } from "node:crypto"
 import { expect, test, type Cookie, type Page, type Route } from "@playwright/test"
 
-import type {
-  MfaChallengeResponse,
-  MfaEnrollResponse,
-  MfaStatusResponse,
-} from "../../src/lib/contracts/account"
 import { novelCardSchema, type NovelCard } from "../../src/lib/contracts/catalog"
 import { communityFixtureId, communityFixtureTime } from "../../src/lib/contracts/fixtures/community"
 import { modTakedownFixtures } from "../../src/lib/contracts/fixtures/takedown"
 import type { ModTakedown } from "../../src/lib/contracts/takedown"
 import { takedownDecisionInputSchema } from "../../src/lib/schemas/takedown"
-import { SEED_LOCAL_PASSWORD } from "./fixtures/seed-accounts"
+import {
+  elevateSessionToAal2,
+  getStaffCookies,
+  signInLocal,
+} from "./fixtures/staff-session"
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
   trackRuntimeErrors,
 } from "./helpers/runtime"
-
-const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
-
-function decodeBase32(secret: string): Buffer {
-  const cleaned = secret.toUpperCase().replace(/[^A-Z2-7]/g, "")
-  let bits = 0
-  let value = 0
-  const bytes: number[] = []
-
-  for (const ch of cleaned) {
-    const idx = BASE32_ALPHABET.indexOf(ch)
-    if (idx === -1) continue
-    value = (value << 5) | idx
-    bits += 5
-    if (bits >= 8) {
-      bytes.push((value >>> (bits - 8)) & 0xff)
-      bits -= 8
-    }
-  }
-  return Buffer.from(bytes)
-}
-
-function generateTotp(secret: string, timeMs: number = Date.now()): string {
-  const key = decodeBase32(secret)
-  const counter = BigInt(Math.floor(timeMs / 30_000))
-  const counterBuf = Buffer.alloc(8)
-  counterBuf.writeBigUInt64BE(counter, 0)
-  const digest = createHmac("sha1", key).update(counterBuf).digest()
-  const offset = digest[digest.length - 1] & 0x0f
-  const binary =
-    ((digest[offset] & 0x7f) << 24) |
-    ((digest[offset + 1] & 0xff) << 16) |
-    ((digest[offset + 2] & 0xff) << 8) |
-    (digest[offset + 3] & 0xff)
-  return String(binary % 1_000_000).padStart(6, "0")
-}
-
-function resolveBaseOrigin(baseURL: string | undefined): string {
-  return new URL(baseURL ?? "http://localhost:3000").origin
-}
-
-async function signInLocal(
-  page: Page,
-  baseURL: string | undefined,
-  email: string,
-  options?: { allowSignUp?: boolean }
-) {
-  const origin = resolveBaseOrigin(baseURL)
-  expect(["localhost", "127.0.0.1", "[::1]"]).toContain(
-    new URL(origin).hostname
-  )
-  const headers = { Origin: origin }
-  const data = { email, password: SEED_LOCAL_PASSWORD }
-
-  let res = await page.request.post("/api/v1/auth/sign-in", { headers, data })
-  if (res.status() === 401 && options?.allowSignUp) {
-    const signUp = await page.request.post("/api/v1/auth/sign-up", {
-      headers,
-      data,
-    })
-    if (!signUp.ok()) {
-      return { ok: false, origin }
-    }
-    res = await page.request.post("/api/v1/auth/sign-in", { headers, data })
-  }
-  return { ok: res.ok(), origin }
-}
-
-async function elevateSessionToAal2(
-  page: Page,
-  origin: string
-): Promise<{ ok: true } | { ok: false; reason: string }> {
-  const headers = { Origin: origin }
-  const statusRes = await page.request.get("/api/v1/auth/mfa")
-  if (!statusRes.ok()) {
-    return {
-      ok: false,
-      reason: `Không lấy được trạng thái MFA (${statusRes.status()}).`,
-    }
-  }
-  const mfaStatus = (await statusRes.json()) as MfaStatusResponse
-  if (mfaStatus.aal === "aal2") {
-    return { ok: true }
-  }
-  if (mfaStatus.factors.some((factor) => factor.status === "verified")) {
-    return {
-      ok: false,
-      reason:
-        "Tài khoản đã có factor MFA đã xác minh từ trước — không có secret để tự tính TOTP.",
-    }
-  }
-
-  const enrollRes = await page.request.post("/api/v1/auth/mfa/enroll", {
-    headers,
-    data: {},
-  })
-  if (!enrollRes.ok()) {
-    return {
-      ok: false,
-      reason: `Không thể tạo factor TOTP (${enrollRes.status()}).`,
-    }
-  }
-  const enrolled = (await enrollRes.json()) as MfaEnrollResponse
-
-  const challengeRes = await page.request.post("/api/v1/auth/mfa/challenge", {
-    headers,
-    data: { factorId: enrolled.factorId },
-  })
-  if (!challengeRes.ok()) {
-    return {
-      ok: false,
-      reason: `Không thể tạo challenge MFA (${challengeRes.status()}).`,
-    }
-  }
-  const challenge = (await challengeRes.json()) as MfaChallengeResponse
-
-  const code = generateTotp(enrolled.secret)
-  const verifyRes = await page.request.post("/api/v1/auth/mfa/verify", {
-    headers,
-    data: {
-      factorId: enrolled.factorId,
-      challengeId: challenge.challengeId,
-      code,
-    },
-  })
-  if (!verifyRes.ok()) {
-    return {
-      ok: false,
-      reason: `Xác minh TOTP thất bại (${verifyRes.status()}).`,
-    }
-  }
-  return { ok: true }
-}
 
 async function dismissToasts(page: Page) {
   const closeButtons = page.locator(
@@ -159,7 +24,7 @@ async function dismissToasts(page: Page) {
   for (let i = 0; i < count; i++) {
     await closeButtons
       .first()
-      .click()
+      .click({ timeout: 1000 })
       .catch(() => {})
   }
 }
@@ -259,37 +124,17 @@ test.describe.serial("Moderation UI-28 /mod/ban-quyen stubbed flows (staff aal2)
       return
     }
 
-    // mod.spec.ts nâng aal2 cho seed-moderator; dùng riêng seed-admin để hai spec không tranh factor TOTP.
-    const candidates = ["seed-admin@example.test"]
-    let lastReason = "Không đăng nhập được tài khoản kiểm duyệt trên Supabase local."
-
-    for (const email of candidates) {
-      const context = await browser.newContext({
-        baseURL,
-        locale: "vi-VN",
-        timezoneId: "Asia/Ho_Chi_Minh",
-      })
-      const page = await context.newPage()
-      const signedIn = await signInLocal(page, baseURL, email)
-      if (!signedIn.ok) {
-        lastReason = `Không đăng nhập được ${email} trên Supabase local.`
-        await context.close()
-        continue
-      }
-
-      const elevated = await elevateSessionToAal2(page, signedIn.origin)
-      if (!elevated.ok) {
-        lastReason = elevated.reason
-        await context.close()
-        continue
-      }
-
-      staffCookies = await context.cookies()
-      await context.close()
+    const session = await getStaffCookies(
+      browser,
+      baseURL,
+      "seed-moderator@example.test"
+    )
+    if (!session.ok) {
+      skipReason = session.reason
       return
     }
 
-    skipReason = lastReason
+    staffCookies = session.cookies
   })
 
   test("UI-28 /mod/ban-quyen: validation, novel picker, confirm remove, dismiss, strict 3-key payload, MFA 403, 429 no auto-retry, a11y & 375px/1280px", async ({
