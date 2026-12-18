@@ -23,6 +23,7 @@ import { FormErrorSummary, FormField } from "@/components/common/form-field"
 import { IconButton } from "@/components/common/icon-button"
 import { InlineAlert } from "@/components/common/inline-alert"
 import { LoadingState } from "@/components/common/loading-state"
+import { ModerationNotice } from "@/components/common/moderation-notice"
 import { notify } from "@/components/common/notify"
 import { Spinner } from "@/components/common/spinner"
 import { TextInput } from "@/components/common/text-input"
@@ -1131,12 +1132,28 @@ export function NovelEditorWorkspace({
         </div>
       </div>
 
-      {/* Slot chừa sẵn cho P5-10 gắn ModerationNotice ("Vì sao không hiển thị?") */}
-      {moderationNoticeSlot ? (
-        <div data-slot="novel-editor-moderation-notice">
-          {moderationNoticeSlot}
-        </div>
-      ) : null}
+      {/* Slot gắn ModerationNotice ("Vì sao không hiển thị?") */}
+      {(() => {
+        const shouldShowNotice =
+          mode === "edit" &&
+          novel !== null &&
+          (novel.state !== "approved" ||
+            novel.isHidden ||
+            novel.pendingRevision !== null ||
+            novel.chapterCounts.published === 0)
+        const resolvedNotice =
+          moderationNoticeSlot ??
+          (shouldShowNotice ? (
+            <ModerationNotice
+              targetType="novel"
+              targetId={novel.id}
+              hideEditAction
+            />
+          ) : null)
+        return resolvedNotice ? (
+          <div data-slot="novel-editor-moderation-notice">{resolvedNotice}</div>
+        ) : null
+      })()}
 
       {isPublic ? (
         <Banner

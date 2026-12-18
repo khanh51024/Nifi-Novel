@@ -73,8 +73,17 @@ export function LegalDocumentPage({ docKey }: { docKey: LegalDocKey }) {
 
           {doc.showTakedownNote ? (
             <InlineAlert
-              variant="warning"
-              description={t("legal.common.takedownPendingNote")}
+              variant="info"
+              title={t("takedown.policyCta.title")}
+              description={t("takedown.policyCta.description")}
+              action={
+                <Button asChild size="sm" variant="default">
+                  <Link href="/ban-quyen/yeu-cau-go">
+                    <span>{t("takedown.policyCta.link")}</span>
+                    <ArrowRightIcon aria-hidden="true" className="size-3.5" />
+                  </Link>
+                </Button>
+              }
             />
           ) : null}
 

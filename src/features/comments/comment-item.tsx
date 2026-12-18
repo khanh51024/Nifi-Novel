@@ -14,6 +14,7 @@ import { cn } from "cn"
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import { InlineAlert } from "@/components/common/inline-alert"
+import { ModerationNotice } from "@/components/common/moderation-notice"
 import { notify } from "@/components/common/notify"
 import {
   formatDate,
@@ -171,6 +172,12 @@ export function CommentItem({
     comment.appealQueueId !== null &&
     !appealedLocally
   const isApproved = comment.moderationStatus === "approved"
+  const showModerationNotice =
+    !isOptimistic &&
+    comment.isMine &&
+    (comment.moderationStatus === "pending" ||
+      comment.moderationStatus === "rejected" ||
+      comment.moderationStatus === "flagged")
 
   const editCharCount = [...sanitizeCommentText(editBody)].length
   const editRemaining = Math.max(0, MAX_COMMENT_LENGTH - editCharCount)
@@ -433,6 +440,25 @@ export function CommentItem({
             ) : undefined
           }
         />
+      ) : null}
+
+      {showModerationNotice ? (
+        <div data-slot="comment-moderation-notice">
+          <ModerationNotice
+            targetType="comment"
+            targetId={comment.id}
+            size="xs"
+            onEdit={
+              canEdit
+                ? () => {
+                    setEditBody(comment.body ?? "")
+                    setEditError(null)
+                    setIsEditing(true)
+                  }
+                : undefined
+            }
+          />
+        </div>
       ) : null}
 
       {isEditing ? (
