@@ -20,6 +20,8 @@ concurrency:
 jobs:
   backup:
     name: pg_dump + thử khôi phục
+    # Chỉ chạy khi người dùng bật biến repo BACKUP_ENABLED=true (sau khi đã đặt secret) — tránh job đỏ mỗi ngày.
+    if: vars.BACKUP_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: backup

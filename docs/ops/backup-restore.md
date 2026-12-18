@@ -13,8 +13,9 @@
 2. Thêm secret của environment:
    - `SUPABASE_DB_URL`: Supabase Dashboard → Connect → Session pooler (IPv4), dạng `postgresql://postgres.<ref>:<mật-khẩu>@<host>:5432/postgres`.
    - `BACKUP_PASSPHRASE`: chuỗi ngẫu nhiên dài; lưu bản sao ở trình quản lý mật khẩu (mất là không giải mã được).
-3. Duyệt dùng `actions/upload-artifact@v4` (action chính thức của GitHub). Chạy tay một lần (Actions → Backup → Run workflow), kiểm job xanh.
-4. Điều kiện để bước thử khôi phục đạt: migration của nhánh main đã được đẩy lên DB cloud (schema cloud = schema repo).
+3. Settings → Secrets and variables → Actions → Variables: thêm `BACKUP_ENABLED` = `true` (thiếu biến này workflow bỏ qua).
+4. Duyệt dùng `actions/upload-artifact@v4` (action chính thức của GitHub). Chạy tay một lần (Actions → Backup → Run workflow), kiểm job xanh.
+5. Điều kiện để bước thử khôi phục đạt: migration của nhánh main đã được đẩy lên DB cloud (schema cloud = schema repo).
 
 ## Kiểm cục bộ
 ```bash
