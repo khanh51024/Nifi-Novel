@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "cn"
-import { FlagIcon, InboxIcon } from "lucide-react"
+import { FlagIcon, InboxIcon, ScaleIcon } from "lucide-react"
 
 import { t } from "@/components/i18n/t"
 
@@ -18,6 +18,12 @@ const MOD_NAV_ITEMS = [
     href: "/mod/bao-cao",
     labelKey: "mod.layout.navReports" as const,
     icon: FlagIcon,
+    exact: false,
+  },
+  {
+    href: "/mod/ban-quyen",
+    labelKey: "mod.layout.navTakedown" as const,
+    icon: ScaleIcon,
     exact: false,
   },
 ] as const

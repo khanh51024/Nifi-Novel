@@ -1,16 +1,32 @@
 "use client"
 
+import * as React from "react"
 import Link from "next/link"
-import { BookOpenIcon, ExternalLinkIcon, FlagIcon, StickerIcon, Trash2Icon, UserIcon } from "lucide-react"
+import {
+  BookOpenIcon,
+  ExternalLinkIcon,
+  EyeIcon,
+  FileTextIcon,
+  FlagIcon,
+  StickerIcon,
+  Trash2Icon,
+  UserIcon,
+} from "lucide-react"
 
 import { StatusBadge } from "@/components/common/status-badge"
-import { t } from "@/components/i18n/t"
+import { formatNumber, t } from "@/components/i18n/t"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  ModChapterPreviewDialog,
+  type ModChapterPreviewTarget,
+} from "@/features/moderation/mod-chapter-preview-dialog"
 import {
   getInitials,
   getTargetTypeLabel,
 } from "@/features/moderation/mod-format"
+import { ModRevisionDiff } from "@/features/moderation/mod-revision-diff"
 import type { ModTargetPreview } from "@/lib/contracts/moderation"
 
 export function ModTargetPreviewCard({
@@ -18,12 +34,25 @@ export function ModTargetPreviewCard({
 }: {
   target: ModTargetPreview
 }) {
+  const [previewChapter, setPreviewChapter] =
+    React.useState<ModChapterPreviewTarget | null>(null)
+
   const targetLabel = getTargetTypeLabel(target.targetType)
+  const submittedChapters = target.chapters ?? []
+  const hasSubmittedChapters = submittedChapters.length > 0
+  const hasRevision = Boolean(target.revision)
+  const hasCover = Boolean(target.coverPreviewUrl)
   const hasMediaOrText =
     Boolean(target.title) ||
     Boolean(target.excerpt) ||
     Boolean(target.gif) ||
-    Boolean(target.sticker)
+    Boolean(target.sticker) ||
+    hasCover ||
+    hasSubmittedChapters ||
+    hasRevision
+
+  const coverTitle =
+    target.title ?? target.novel?.title ?? t("mod.preview.untitled")
 
   return (
     <div className="space-y-3 rounded-lg border border-border/80 bg-muted/25 p-3.5">
@@ -100,6 +129,87 @@ export function ModTargetPreviewCard({
         </p>
       ) : null}
 
+      {hasCover && target.coverPreviewUrl ? (
+        <div className="space-y-1.5" data-testid="mod-preview-cover">
+          <p className="text-xs font-medium text-muted-foreground">
+            {t("mod.preview.coverHeading")}
+          </p>
+          {/* eslint-disable-next-line @next/next/no-img-element -- Short-lived signed URL from Storage cannot be routed through next/image. */}
+          <img
+            src={target.coverPreviewUrl}
+            alt={t("mod.preview.coverAlt", { title: coverTitle })}
+            loading="lazy"
+            decoding="async"
+            className="h-36 w-24 rounded-md border border-border object-cover"
+          />
+        </div>
+      ) : null}
+
+      {hasSubmittedChapters ? (
+        <div
+          className="space-y-2 rounded-lg border border-border/70 bg-background p-3"
+          data-testid="mod-preview-chapters"
+        >
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+            <FileTextIcon
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-muted-foreground"
+            />
+            <span>
+              {t("mod.preview.submittedChaptersHeading", {
+                count: formatNumber(submittedChapters.length),
+              })}
+            </span>
+          </p>
+          <ul className="max-h-60 divide-y divide-border/60 overflow-y-auto rounded-md border border-border/60">
+            {submittedChapters.map((chapter) => (
+              <li
+                key={chapter.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 text-xs"
+              >
+                <span className="min-w-0 flex-1 break-words text-foreground">
+                  <span className="font-semibold">
+                    {t("mod.preview.chapterContext", {
+                      number: formatNumber(chapter.number),
+                    })}
+                  </span>
+                  {chapter.title ? (
+                    <span className="text-muted-foreground">
+                      {` — ${chapter.title}`}
+                    </span>
+                  ) : null}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-8 shrink-0 text-xs"
+                  onClick={() =>
+                    setPreviewChapter({
+                      id: chapter.id,
+                      number: chapter.number,
+                      title: chapter.title,
+                      novelSlug: target.novel?.slug ?? null,
+                    })
+                  }
+                >
+                  <EyeIcon aria-hidden="true" className="size-3.5" />
+                  <span>{t("mod.preview.previewChapterButton")}</span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {hasRevision && target.revision ? (
+        <ModRevisionDiff
+          revision={target.revision}
+          targetType={target.targetType}
+          fallbackTitle={coverTitle}
+        />
+      ) : null}
+
       {target.gif ? (
         <div className="space-y-1">
           {/* eslint-disable-next-line @next/next/no-img-element -- GIPHY requires serving media*.giphy.com URLs unchanged. */}
@@ -171,6 +281,14 @@ export function ModTargetPreviewCard({
           </Link>
         ) : null}
       </div>
+
+      <ModChapterPreviewDialog
+        open={previewChapter !== null}
+        chapter={previewChapter}
+        onOpenChange={(open) => {
+          if (!open) setPreviewChapter(null)
+        }}
+      />
     </div>
   )
 }

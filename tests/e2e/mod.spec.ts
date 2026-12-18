@@ -7,10 +7,16 @@ import type {
   MfaStatusResponse,
 } from "../../src/lib/contracts/account"
 import {
+  communityFixtureId,
+  communityFixtureTime,
+  communityUserFixtures,
+} from "../../src/lib/contracts/fixtures/community"
+import {
   modReportFixtures,
   modUserProfileFixture,
   queueFixtures,
 } from "../../src/lib/contracts/fixtures/moderation"
+import { studioChapterDetailSchema } from "../../src/lib/contracts/studio"
 import type {
   ModReport,
   ModUserProfile,
@@ -975,6 +981,336 @@ test.describe.serial("Moderation UI stubbed flows (moderator aal2)", () => {
 
     await page.setViewportSize({ width: 375, height: 812 })
     await assertNoHorizontalOverflow(page)
+
+    runtime.assertClean()
+  })
+
+  test("UI-18 /mod novel & chapter previews: draft cover, submitted chapters + preview dialog, novel field diff, chapter paragraph diff, a11y & 375px/1280px", async ({
+    page,
+  }) => {
+    test.skip(Boolean(skipReason), skipReason ?? undefined)
+    await page.context().addCookies(moderatorCookies)
+    await stubExternalMedia(page)
+
+    const runtime = await trackRuntimeErrors(page)
+
+    await page.route("**/api/v1/announcements", async (route: Route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ items: [] }),
+      })
+    })
+
+    await page.route("**/fixtures/covers-draft/**", async (route: Route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "image/gif",
+        body: TINY_GIF_BYTES,
+      })
+    })
+
+    const author = communityUserFixtures[0]
+    const novelId = communityFixtureId(4201)
+    const chapterOneId = communityFixtureId(4211)
+    const chapterTwoId = communityFixtureId(4212)
+
+    const novelSubmitItem: QueueItem = {
+      id: communityFixtureId(4301),
+      targetType: "novel",
+      targetId: novelId,
+      source: "submit",
+      status: "pending",
+      priority: 6,
+      autoDecision: "review",
+      autoResult: { category: null, severity: 0.2, reason: "Kiểm tra ảnh bìa nháp và chương gửi kèm." },
+      contentHash: "a".repeat(64),
+      reportCount: 0,
+      reportWeight: 0,
+      appealOf: null,
+      appealMessage: null,
+      decisionReason: null,
+      createdAt: communityFixtureTime(160),
+      decidedAt: null,
+      target: {
+        targetType: "novel",
+        targetId: novelId,
+        title: "Chuyến tàu cuối thu",
+        excerpt: "Mô tả ngắn cho bản gửi duyệt đầu tiên.",
+        gif: null,
+        sticker: null,
+        author,
+        novel: { id: novelId, slug: "chuyen-tau-cuoi-thu", title: "Chuyến tàu cuối thu" },
+        chapter: null,
+        moderationStatus: "pending",
+        isDeleted: false,
+        coverPreviewUrl: "/fixtures/covers-draft/novel-submit.webp?token=1",
+        chapters: [
+          { id: chapterOneId, number: 1, title: "Khởi hành" },
+          { id: chapterTwoId, number: 2, title: "Bản dài cần cắt" },
+        ],
+        revision: null,
+      },
+    }
+
+    const novelRevisionItem: QueueItem = {
+      id: communityFixtureId(4302),
+      targetType: "novel",
+      targetId: novelId,
+      source: "revision",
+      status: "pending",
+      priority: 5,
+      autoDecision: null,
+      autoResult: null,
+      contentHash: "b".repeat(64),
+      reportCount: 0,
+      reportWeight: 0,
+      appealOf: null,
+      appealMessage: null,
+      decisionReason: null,
+      createdAt: communityFixtureTime(161),
+      decidedAt: null,
+      target: {
+        targetType: "novel",
+        targetId: novelId,
+        title: "Chuyến tàu cuối thu (Bản sửa)",
+        excerpt: null,
+        gif: null,
+        sticker: null,
+        author,
+        novel: { id: novelId, slug: "chuyen-tau-cuoi-thu", title: "Chuyến tàu cuối thu" },
+        chapter: null,
+        moderationStatus: "approved",
+        isDeleted: false,
+        coverPreviewUrl: null,
+        chapters: null,
+        revision: {
+          before: {
+            title: "Chuyến tàu cuối thu",
+            description: "Mô tả cũ trước khi chỉnh sửa.",
+            coverPreviewUrl: "/fixtures/covers-draft/before.webp?token=1",
+            content: null,
+          },
+          after: {
+            title: "Chuyến tàu cuối thu (Bản mới)",
+            description: "Mô tả mới kèm <b>văn bản thuần</b>.",
+            coverPreviewUrl: "/fixtures/covers-draft/after.webp?token=2",
+            content: null,
+          },
+        },
+      },
+    }
+
+    const chapterRevisionItem: QueueItem = {
+      id: communityFixtureId(4303),
+      targetType: "chapter",
+      targetId: chapterOneId,
+      source: "revision",
+      status: "pending",
+      priority: 4,
+      autoDecision: null,
+      autoResult: null,
+      contentHash: "c".repeat(64),
+      reportCount: 0,
+      reportWeight: 0,
+      appealOf: null,
+      appealMessage: null,
+      decisionReason: null,
+      createdAt: communityFixtureTime(162),
+      decidedAt: null,
+      target: {
+        targetType: "chapter",
+        targetId: chapterOneId,
+        title: "Khởi hành",
+        excerpt: null,
+        gif: null,
+        sticker: null,
+        author,
+        novel: { id: novelId, slug: "chuyen-tau-cuoi-thu", title: "Chuyến tàu cuối thu" },
+        chapter: { id: chapterOneId, number: 1 },
+        moderationStatus: "approved",
+        isDeleted: false,
+        coverPreviewUrl: null,
+        chapters: null,
+        revision: {
+          before: {
+            title: "Khởi hành",
+            description: null,
+            coverPreviewUrl: null,
+            content: [
+              "Đoạn một giữ nguyên không thay đổi.",
+              "Đoạn hai bị xóa hoàn toàn khỏi bản mới.",
+              "Đoạn ba giữ nguyên để tách khối.",
+              "Đoạn bốn sẽ được viết lại ngắn gọn hơn.",
+            ].join("\n\n"),
+          },
+          after: {
+            title: "Khởi hành lúc bình minh",
+            description: null,
+            coverPreviewUrl: null,
+            content: [
+              "Đoạn một giữ nguyên không thay đổi.",
+              "Đoạn ba giữ nguyên để tách khối.",
+              "Đoạn bốn đã viết lại ngắn gọn.",
+              'Đoạn năm mới thêm <script>window.__diffXss=1</script> dạng text thuần.',
+            ].join("\n\n"),
+          },
+        },
+      },
+    }
+
+    const previewItems = [novelSubmitItem, novelRevisionItem, chapterRevisionItem]
+
+    await page.route("**/api/v1/mod/queue**", async (route: Route) => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ items: previewItems, nextCursor: null }),
+        })
+        return
+      }
+      await route.continue()
+    })
+
+    const chapterOneDetail = studioChapterDetailSchema.parse({
+      id: chapterOneId,
+      number: 1,
+      title: "Khởi hành",
+      label: null,
+      volume: 1,
+      state: "pending",
+      content: 'Nội dung chương 1 chờ duyệt <script>window.__previewXss=1</script>.',
+      charCount: 68,
+      pendingRevision: null,
+      pendingRevisionContent: null,
+      lastDecision: null,
+      duplicateWarning: null,
+      updatedAt: communityFixtureTime(160),
+      publishedAt: null,
+    })
+
+    const longContent = "A".repeat(20_500)
+    const chapterTwoDetail = studioChapterDetailSchema.parse({
+      id: chapterTwoId,
+      number: 2,
+      title: "Bản dài cần cắt",
+      label: null,
+      volume: 1,
+      state: "pending",
+      content: longContent,
+      charCount: longContent.length,
+      pendingRevision: null,
+      pendingRevisionContent: null,
+      lastDecision: null,
+      duplicateWarning: null,
+      updatedAt: communityFixtureTime(160),
+      publishedAt: null,
+    })
+
+    await page.route("**/api/v1/chapters/*", async (route: Route) => {
+      const url = new URL(route.request().url())
+      const id = url.pathname.split("/").pop()
+      if (id === chapterOneId) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(chapterOneDetail),
+        })
+        return
+      }
+      if (id === chapterTwoId) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(chapterTwoDetail),
+        })
+        return
+      }
+      await route.fulfill({ status: 404 })
+    })
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto("/mod")
+
+    // 1. Novel submit card shows draft cover <img> and submitted chapters list
+    const submitCard = page.getByTestId(`mod-queue-item-${novelSubmitItem.id}`)
+    await expect(submitCard).toBeVisible()
+    const coverImg = submitCard.getByTestId("mod-preview-cover").locator("img")
+    await expect(coverImg).toBeVisible()
+    await expect(coverImg).toHaveAttribute(
+      "src",
+      "/fixtures/covers-draft/novel-submit.webp?token=1"
+    )
+    const chaptersBox = submitCard.getByTestId("mod-preview-chapters")
+    await expect(chaptersBox.getByText("Các chương gửi cùng (2)")).toBeVisible()
+
+    // Preview chapter 1 (plain text, no XSS execution)
+    await chaptersBox.getByRole("button", { name: "Xem trước" }).first().click()
+    const previewDialog = page.getByRole("dialog")
+    await expect(previewDialog).toBeVisible()
+    await expect(
+      previewDialog.getByText(
+        'Nội dung chương 1 chờ duyệt <script>window.__previewXss=1</script>.'
+      )
+    ).toBeVisible()
+    const previewXss = await page.evaluate(
+      () => (window as unknown as { __previewXss?: number }).__previewXss ?? 0
+    )
+    expect(previewXss).toBe(0)
+    await page.keyboard.press("Escape")
+    await expect(previewDialog).toHaveCount(0)
+
+    // Preview chapter 2 (> 20,000 chars truncated in DOM with notice)
+    await chaptersBox.getByRole("button", { name: "Xem trước" }).nth(1).click()
+    const longDialog = page.getByRole("dialog")
+    await expect(longDialog).toBeVisible()
+    await expect(
+      longDialog.getByText("Nội dung chương dài hơn 20.000 ký tự", {
+        exact: false,
+      })
+    ).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(longDialog).toHaveCount(0)
+
+    // 2. Novel revision card shows field diffs (title, description, cover)
+    const novelRevCard = page.getByTestId(`mod-queue-item-${novelRevisionItem.id}`)
+    await expect(novelRevCard.getByText("So sánh bản sửa (trước / sau)")).toBeVisible()
+    await expect(novelRevCard.getByText("Chuyến tàu cuối thu (Bản mới)")).toBeVisible()
+    await expect(
+      novelRevCard.getByText("Mô tả mới kèm <b>văn bản thuần</b>.")
+    ).toBeVisible()
+    await expect(
+      novelRevCard.getByTestId("revision-field-cover").locator("img")
+    ).toHaveCount(2)
+
+    // 3. Chapter revision card shows LCS paragraph diff (added/removed/modified, plain text)
+    const chapterRevCard = page.getByTestId(
+      `mod-queue-item-${chapterRevisionItem.id}`
+    )
+    const contentDiff = chapterRevCard.getByTestId("revision-content-diff")
+    await expect(contentDiff).toBeVisible()
+    await expect(contentDiff.getByText("+ Thêm")).toBeVisible()
+    await expect(contentDiff.getByText("- Xóa")).toBeVisible()
+    await expect(contentDiff.getByText("~ Sửa")).toBeVisible()
+    await expect(
+      contentDiff.getByText(
+        'Đoạn năm mới thêm <script>window.__diffXss=1</script> dạng text thuần.'
+      )
+    ).toBeVisible()
+    const diffXss = await page.evaluate(
+      () => (window as unknown as { __diffXss?: number }).__diffXss ?? 0
+    )
+    expect(diffXss).toBe(0)
+
+    // 4. Accessibility & layout at 1280px and 375px
+    await dismissToasts(page)
+    await assertNoHorizontalOverflow(page)
+    await assertAccessible(page, /Hàng chờ kiểm duyệt/, { settleLayout: true })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await assertNoHorizontalOverflow(page)
+    await assertAccessible(page, /Hàng chờ kiểm duyệt/, { settleLayout: true })
 
     runtime.assertClean()
   })

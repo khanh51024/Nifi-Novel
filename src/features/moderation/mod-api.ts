@@ -1,6 +1,7 @@
 "use client"
 
 import { t } from "@/components/i18n/t"
+import { novelPageSchema, type NovelCard } from "@/lib/contracts/catalog"
 import {
   modReportPageSchema,
   modUserProfileSchema,
@@ -12,6 +13,14 @@ import {
   type QueueStatus,
   type ReportStatus,
 } from "@/lib/contracts/moderation"
+import {
+  studioChapterDetailSchema,
+  type StudioChapterDetail,
+} from "@/lib/contracts/studio"
+import {
+  modTakedownPageSchema,
+  type ModTakedownPage,
+} from "@/lib/contracts/takedown"
 import type { TargetType } from "@/lib/contracts/community"
 import {
   banInputSchema,
@@ -27,6 +36,10 @@ import {
   type ReportDecisionInput,
   type WarnInput,
 } from "@/lib/schemas/moderation"
+import {
+  takedownDecisionInputSchema,
+  type TakedownDecisionInput,
+} from "@/lib/schemas/takedown"
 
 export interface ModProblem {
   status: number
@@ -407,5 +420,85 @@ export async function unbanModUser(userId: string): Promise<void> {
       fallbackError: t("mod.errors.userAction"),
     },
     () => undefined
+  )
+}
+
+export async function fetchModTakedowns(params: {
+  status?: ReportStatus
+  cursor?: string
+  limit?: number
+  signal?: AbortSignal
+}): Promise<ModTakedownPage> {
+  const search = new URLSearchParams({
+    limit: String(params.limit ?? 20),
+  })
+  if (params.status) search.set("status", params.status)
+  if (params.cursor) search.set("cursor", params.cursor)
+
+  return requestModApi(
+    `/api/v1/mod/takedown-requests?${search.toString()}`,
+    {
+      method: "GET",
+      signal: params.signal,
+      fallbackError: t("mod.errors.loadTakedowns"),
+    },
+    (raw) => modTakedownPageSchema.parse(raw)
+  )
+}
+
+export async function decideModTakedown(
+  takedownId: string,
+  input: TakedownDecisionInput
+): Promise<void> {
+  const payload = takedownDecisionInputSchema.parse(input)
+  await requestModApi(
+    `/api/v1/mod/takedown-requests/${encodeURIComponent(takedownId)}/decision`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      fallbackError: t("mod.errors.decideTakedown"),
+    },
+    () => undefined
+  )
+}
+
+export async function searchModNovels(params: {
+  q: string
+  limit?: number
+  signal?: AbortSignal
+}): Promise<NovelCard[]> {
+  const trimmed = params.q.trim()
+  if (trimmed.length === 0) return []
+
+  const search = new URLSearchParams({
+    q: trimmed,
+    limit: String(params.limit ?? 8),
+  })
+
+  const page = await requestModApi(
+    `/api/v1/novels?${search.toString()}`,
+    {
+      method: "GET",
+      signal: params.signal,
+      fallbackError: t("mod.errors.searchNovels"),
+    },
+    (raw) => novelPageSchema.parse(raw)
+  )
+  return page.items
+}
+
+export async function fetchModChapterPreview(
+  chapterId: string,
+  signal?: AbortSignal
+): Promise<StudioChapterDetail> {
+  return requestModApi(
+    `/api/v1/chapters/${encodeURIComponent(chapterId)}`,
+    {
+      method: "GET",
+      signal,
+      fallbackError: t("mod.errors.loadChapterPreview"),
+    },
+    (raw) => studioChapterDetailSchema.parse(raw)
   )
 }
