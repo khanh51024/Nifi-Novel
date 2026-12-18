@@ -33,10 +33,10 @@ select ok((select show_mature and reader = '{"fontSize":20}' from public.user_se
 select pg_temp.rpc_lives($$select api.request_author(pg_temp.id('reader'), 'I would like to contribute')$$, 'reader requests author role');
 select pg_temp.rpc_throws($$select api.request_author(pg_temp.id('reader'), 'Duplicate')$$, 'PT409', 'duplicate request is declined');
 select pg_temp.rpc_throws($$select api.decide_author_request(pg_temp.id('moderator'),
-  (select id from public.author_requests where user_id = pg_temp.id('reader')), true, 'Approved')$$,
+  (select id from public.author_requests where user_id = pg_temp.id('reader')), true, 'Approved', true)$$,
   'PT403', 'moderator cannot grant author role through request');
 select pg_temp.rpc_lives($$select api.decide_author_request(pg_temp.id('admin'),
-  (select id from public.author_requests where user_id = pg_temp.id('reader')), true, 'Approved')$$, 'admin approves author request');
+  (select id from public.author_requests where user_id = pg_temp.id('reader')), true, 'Approved', true)$$, 'admin approves author request');
 select ok(exists(select from public.user_roles where user_id = pg_temp.id('reader') and role = 'author'), 'author role is granted');
 
 select pg_temp.rpc_throws($$select api.ban_user(pg_temp.id('moderator'), pg_temp.id('admin'), now() + interval '1 day', 'Reason')$$,
@@ -63,18 +63,18 @@ select pg_temp.rpc_lives($$select api.warn_user(pg_temp.id('moderator'), pg_temp
 select is((select data->>'message' from public.notifications
            where user_id = pg_temp.id('reader') and data->>'event' = 'warning'), 'Sample warning', 'warning is delivered');
 
-select pg_temp.rpc_throws($$select api.create_announcement(pg_temp.id('moderator'), 'Notice', 'Body', 'info', now(), null)$$,
+select pg_temp.rpc_throws($$select api.create_announcement(pg_temp.id('moderator'), 'Notice', 'Body', 'info', now(), null, true)$$,
                           'PT403', 'moderator cannot publish system announcement');
-select pg_temp.rpc_lives($$select api.create_announcement(pg_temp.id('admin'), 'P103 Notice', 'Body', 'info', now(), null)$$,
+select pg_temp.rpc_lives($$select api.create_announcement(pg_temp.id('admin'), 'P103 Notice', 'Body', 'info', now(), null, true)$$,
                          'admin publishes an announcement');
 select pg_temp.rpc_lives($$select api.set_config(pg_temp.id('admin'), 'p103.setting', '42', false)$$, 'admin writes configuration');
 select is((select value from public.app_config where key = 'p103.setting'), '42'::jsonb, 'configuration is persisted');
-select pg_temp.rpc_lives($$select api.set_featured(pg_temp.id('admin'), pg_temp.id('transfer'), now() + interval '1 day')$$,
+select pg_temp.rpc_lives($$select api.set_featured(pg_temp.id('admin'), pg_temp.id('transfer'), now() + interval '1 day', true)$$,
                          'admin features novel');
 select ok((select featured_until > now() from public.novels where id = pg_temp.id('transfer')), 'novel is featured');
-select pg_temp.rpc_throws($$select api.set_role(pg_temp.id('admin'), pg_temp.id('reader'), 'reader', false)$$,
+select pg_temp.rpc_throws($$select api.set_role(pg_temp.id('admin'), pg_temp.id('reader'), 'reader', false, true)$$,
                           'PT400', 'default reader role cannot be removed');
-select pg_temp.rpc_lives($$select api.set_role(pg_temp.id('admin'), pg_temp.id('reader'), 'moderator', true)$$, 'admin grants role');
+select pg_temp.rpc_lives($$select api.set_role(pg_temp.id('admin'), pg_temp.id('reader'), 'moderator', true, true)$$, 'admin grants role');
 select ok(exists(select from public.user_roles where user_id = pg_temp.id('reader') and role = 'moderator'), 'moderator role is persisted');
 
 update public.profiles set is_system = false where is_system;
