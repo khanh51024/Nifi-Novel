@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P5 — Đăng truyện** · Cập nhật: 2026-12-18
 Việc kế tiếp: Codex P5-00 → P5-01 → P5-02 → P5-03 → P5-04 → P5-05 → P5-06 → P5-07; Antigravity P5-08 → P5-09 → P5-10 → P5-11 → P5-12 → P5-13.
-Đang chạy: Antigravity CLI (agy) P5-12 plan. Codex: hết task P5. Staging (bsqvzhyzduoobneuhosv) đã đủ 21 migration tới 20261218000004_p4_05_ratings (2026-12-18); chưa deploy Vercel.
+Đang chạy: Antigravity CLI (agy) P5-13 plan. Codex: hết task P5. Staging (bsqvzhyzduoobneuhosv) đã đủ 21 migration tới 20261218000004_p4_05_ratings (2026-12-18); chưa deploy Vercel.
 Câu hỏi chờ người dùng: đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (xem `docs/turnstile.md`) trước khi test thật P5-05.
 
 <!-- END-SUMMARY -->
@@ -67,7 +67,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P5-09 | G | done | main (merge ag/P5-09-studio-chapters) | UI-15/UI-16; luồng thật: nhập .txt nhỏ/lớn, gửi hàng loạt, rút lại để sửa, tạo mới, sắp xếp bàn phím; E2E studio 18 pass. Orchestrator sửa BE: list chương limit tối đa 200 (trước bị 100), splitChapters không cắt nội dung > 100.000 (F14 2a: báo lỗi, chặn tạo) |
 | P5-10 | G | done | 2026-12-18 | agy CLI, 1 vòng sửa · ModerationNotice (lazy content-status) + kháng nghị dùng chung, form gỡ bản quyền /ban-quyen/yeu-cau-go (Turnstile, 202/403/429); E2E 12/12 ×3 project, hồi quy chromium+mobile 119 đạt |
 | P5-11 | G | done | 2026-12-18 | agy CLI · /mod/ban-quyen (lọc, chọn truyện, gỡ/bác bỏ có ghi chú) + preview truyện/chương (bìa nháp, chương gửi cùng, diff LCS theo đoạn); orchestrator đổi spec takedown sang seed-admin để không tranh factor TOTP với mod.spec; E2E 3 project 179 đạt (lỗi webkit có sẵn của P5-09 đã sửa: khóa ô nhập trình soạn chương tới khi hydrate) |
-| P5-12 | G | todo | — | dep P5-06 · vỏ /admin, UI-20, UI-30 |
+| P5-12 | G | done | 2026-12-18 | agy CLI · vỏ /admin (kiểm admin+aal2 ở layout và page), UI-20 người dùng/yêu cầu tác giả, UI-30 thông báo + truyện nổi bật; helper E2E staff-session (khóa theo email + lưu secret TOTP ở .playwright-auth/) cho mod/mod-takedown/admin-users, chạy lại không cần db:reset; E2E 3 project 189 đạt. Backlog P6: webkit chập chờn studio-glossary:140 (console 401), ModUserActionDialog thêm prop nextPath |
 | P5-13 | G | todo | — | dep P5-07, P5-12 · UI-21, UI-22, ảnh nhãn dán |
 
 ## Nhật ký quyết định
