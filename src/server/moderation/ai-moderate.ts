@@ -129,9 +129,10 @@ async function classifyTarget(target: ModerationTarget) {
 
     if (target.text === null) {
       // create_comment returns needsModeration=false both for GIF-only content and for replays.
+      const snapshotKey = `${target.targetId}|${target.editedAt ?? ""}|${target.gif.id}`;
       const { data, error } = await getServiceClient().rpc("check_public_rate_limit", {
         p_bucket: "gif-moderation",
-        p_key_hash: createHash("sha256").update(target.targetId).digest("hex"),
+        p_key_hash: createHash("sha256").update(snapshotKey).digest("hex"),
         p_limit: 1,
         p_window: 86_400,
       });
