@@ -45,23 +45,24 @@ insert into public.translation_feedback (id, translation_id, user_id, paragraph_
   (pg_temp.id('idor-feedback'), pg_temp.id('idor-translation'), pg_temp.id('reader'), 0, 'Private feedback');
 
 -- Private Data API rows must exist for the owner and be filtered for another member.
+-- Resolve fixture IDs before query_as switches to the browser role.
 select is(pg_temp.query_as('authenticated', owner_name, 'aal1', statement), '1', label || ' is readable by its owner')
 from (values
-  ('favorite', 'reader', $$select count(*) from public.favorites where user_id = pg_temp.id('reader')$$),
-  ('bookmark', 'reader', $$select count(*) from public.bookmarks where id = pg_temp.id('idor-bookmark')$$),
-  ('history', 'reader', $$select count(*) from public.reading_progress where user_id = pg_temp.id('reader')$$),
-  ('notification', 'reader', $$select count(*) from public.notifications where user_id = pg_temp.id('reader')$$),
-  ('author request', 'reader', $$select count(*) from public.author_requests where id = pg_temp.id('idor-author-request')$$),
-  ('draft chapter', 'author', $$select count(*) from public.chapters where id = pg_temp.id('idor-draft-chapter')$$)
+  ('favorite', 'reader', format('select count(*) from public.favorites where user_id = %L', pg_temp.id('reader'))),
+  ('bookmark', 'reader', format('select count(*) from public.bookmarks where id = %L', pg_temp.id('idor-bookmark'))),
+  ('history', 'reader', format('select count(*) from public.reading_progress where user_id = %L', pg_temp.id('reader'))),
+  ('notification', 'reader', format('select count(*) from public.notifications where user_id = %L', pg_temp.id('reader'))),
+  ('author request', 'reader', format('select count(*) from public.author_requests where id = %L', pg_temp.id('idor-author-request'))),
+  ('draft chapter', 'author', format('select count(*) from public.chapters where id = %L', pg_temp.id('idor-draft-chapter')))
 ) as cases(label, owner_name, statement);
 select is(pg_temp.query_as('authenticated', 'other_author', 'aal1', statement), '0', label || ' is hidden from another member')
 from (values
-  ('favorite', $$select count(*) from public.favorites where user_id = pg_temp.id('reader')$$),
-  ('bookmark', $$select count(*) from public.bookmarks where id = pg_temp.id('idor-bookmark')$$),
-  ('history', $$select count(*) from public.reading_progress where user_id = pg_temp.id('reader')$$),
-  ('notification', $$select count(*) from public.notifications where user_id = pg_temp.id('reader')$$),
-  ('author request', $$select count(*) from public.author_requests where id = pg_temp.id('idor-author-request')$$),
-  ('draft chapter', $$select count(*) from public.chapters where id = pg_temp.id('idor-draft-chapter')$$)
+  ('favorite', format('select count(*) from public.favorites where user_id = %L', pg_temp.id('reader'))),
+  ('bookmark', format('select count(*) from public.bookmarks where id = %L', pg_temp.id('idor-bookmark'))),
+  ('history', format('select count(*) from public.reading_progress where user_id = %L', pg_temp.id('reader'))),
+  ('notification', format('select count(*) from public.notifications where user_id = %L', pg_temp.id('reader'))),
+  ('author request', format('select count(*) from public.author_requests where id = %L', pg_temp.id('idor-author-request'))),
+  ('draft chapter', format('select count(*) from public.chapters where id = %L', pg_temp.id('idor-draft-chapter')))
 ) as cases(label, statement);
 
 select pg_temp.rpc_throws(statement, sqlstate, label)
@@ -140,9 +141,11 @@ select is((select paragraph_index from public.reading_progress where user_id = p
 select ok((select read_at is null from public.notifications where user_id = pg_temp.id('reader')),
   'foreign notification remains unread');
 select is(pg_temp.query_as('authenticated', 'moderator', 'aal1',
-  $$select count(*) from public.moderation_queue where id = pg_temp.id('idor-appeal')$$), '0', 'aal1 staff cannot read an appeal');
+  format('select count(*) from public.moderation_queue where id = %L', pg_temp.id('idor-appeal'))),
+  '0', 'aal1 staff cannot read an appeal');
 select is(pg_temp.query_as('authenticated', 'moderator', 'aal2',
-  $$select count(*) from public.moderation_queue where id = pg_temp.id('idor-appeal')$$), '1', 'aal2 staff can read an appeal');
+  format('select count(*) from public.moderation_queue where id = %L', pg_temp.id('idor-appeal'))),
+  '1', 'aal2 staff can read an appeal');
 select pg_temp.rpc_lives($$select api.delete_comment(pg_temp.id('moderator'), pg_temp.id('idor-comment'), true)$$,
   'aal2 staff retains the comment deletion permission');
 select ok(not exists(select from public.comments where id = pg_temp.id('idor-comment')), 'authorized deletion removes the comment');
