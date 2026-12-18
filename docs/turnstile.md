@@ -45,6 +45,9 @@ TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 - Supabase Auth local: captcha đang tắt (khối `captcha` bị chú thích trong `supabase/config.jsonc`) nên form đăng nhập không cần khóa thật.
 - E2E (`playwright.config.ts`) tắt Turnstile; máy chủ chỉ bỏ qua siteverify khi `APP_ORIGIN` là localhost **và** `TURNSTILE_SECRET_KEY` trống.
   Ngoài localhost mà thiếu khóa → từ chối (fail closed).
+- Khóa thử Cloudflare: siteverify trả `hostname: "example.com"` + `metadata.result_with_testing_key`; máy chủ chỉ chấp nhận khi
+  `APP_ORIGIN` là localhost/127.0.0.1 (production luôn từ chối khóa thử). Đã thử thật 2026-12-18: secret `1x…AA` + token
+  `XXXX.DUMMY.TOKEN.XXXX` → 202; secret `2x…AA`/`3x…AA` hoặc token rỗng → 403.
 
 ## Staging / production
 

@@ -5,7 +5,10 @@ import { z } from "zod";
 import { appOriginSchema } from "@/env";
 import { ApiProblem } from "@/server/http/errors";
 
-const siteverifyResult = z.object({ success: z.literal(true), hostname: z.string().optional() });
+const siteverifyResult = z.object({
+  success: z.literal(true), hostname: z.string().optional(),
+  metadata: z.object({ result_with_testing_key: z.boolean().optional() }).optional(),
+});
 
 export async function verifyTurnstile(token: string, remoteIp?: string): Promise<boolean> {
   const origin = appOriginSchema.safeParse(process.env.APP_ORIGIN);
@@ -30,7 +33,11 @@ export async function verifyTurnstile(token: string, remoteIp?: string): Promise
     });
     if (!response.ok) return false;
     const result = siteverifyResult.safeParse(await response.json());
-    return result.success && (!hostname || result.data.hostname?.toLowerCase() === hostname);
+    if (!result.success) return false;
+    // Khóa thử của Cloudflare luôn trả hostname "example.com": chỉ chấp nhận khi app chạy ở loopback,
+    // nên khóa thử đặt nhầm ở production vẫn bị từ chối.
+    if (result.data.metadata?.result_with_testing_key === true) return hostname === "localhost" || hostname === "127.0.0.1";
+    return !hostname || result.data.hostname?.toLowerCase() === hostname;
   } catch {
     return false;
   }

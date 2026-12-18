@@ -39,6 +39,17 @@ describe("verifyTurnstile", () => {
     expect(await verifyTurnstile("test-token")).toBe(false);
   });
 
+  it("accepts Cloudflare testing-key results only on a loopback origin", async () => {
+    const testing = { success: true, hostname: "example.com", metadata: { result_with_testing_key: true } };
+    fetchMock.mockResolvedValueOnce(Response.json(testing));
+    expect(await verifyTurnstile("XXXX.DUMMY.TOKEN.XXXX")).toBe(false);
+    vi.stubEnv("APP_ORIGIN", "http://localhost:3100");
+    fetchMock.mockResolvedValueOnce(Response.json(testing));
+    expect(await verifyTurnstile("XXXX.DUMMY.TOKEN.XXXX")).toBe(true);
+    fetchMock.mockResolvedValueOnce(Response.json({ ...testing, success: false }));
+    expect(await verifyTurnstile("XXXX.DUMMY.TOKEN.XXXX")).toBe(false);
+  });
+
   it("refuses a timeout or an HTTP error", async () => {
     const deadline = new AbortController();
     const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(deadline.signal);
