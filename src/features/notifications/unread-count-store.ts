@@ -15,11 +15,17 @@ let inFlightRefresh: Promise<void> | null = null
 let inFlightController: AbortController | null = null
 let unloadListenerBound = false
 
+export function abortUnreadCountRefresh() {
+  inFlightController?.abort()
+  inFlightController = null
+  inFlightRefresh = null
+}
+
 function bindUnloadAbort() {
   if (unloadListenerBound || typeof window === "undefined") return
   unloadListenerBound = true
   const abortActive = () => {
-    inFlightController?.abort()
+    abortUnreadCountRefresh()
   }
   window.addEventListener("pagehide", abortActive)
   window.addEventListener("beforeunload", abortActive)
@@ -152,8 +158,8 @@ export const useUnreadCountStore = create<UnreadCountState>((set, get) => ({
       } finally {
         if (inFlightController === controller) {
           inFlightController = null
+          inFlightRefresh = null
         }
-        inFlightRefresh = null
       }
     })()
 
@@ -182,6 +188,7 @@ export const useUnreadCountStore = create<UnreadCountState>((set, get) => ({
   },
 
   reset: () => {
+    abortUnreadCountRefresh()
     clearCachedUnread()
     set({
       count: null,
