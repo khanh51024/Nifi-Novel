@@ -1,8 +1,8 @@
 # STATUS — Nifi Novel
 
-Giai đoạn hiện tại: **P4 — Cộng đồng và kiểm duyệt tối thiểu** · Cập nhật: 2026-12-17
+Giai đoạn hiện tại: **P4 — Cộng đồng và kiểm duyệt tối thiểu** · Cập nhật: 2026-12-18
 Việc kế tiếp: Codex P4-00 → P4-01 → P4-07 → P4-03 → P4-05; Antigravity P4-02 → P4-08 → P4-04 → P4-06.
-Đang chạy: Antigravity P4-06 (chờ dán prompt). Staging (bsqvzhyzduoobneuhosv) đã đủ 17 migration tới 20261215000001 (2026-12-17)
+Đang chạy: không — P4 xong, chờ người dùng đẩy staging. Staging (bsqvzhyzduoobneuhosv) đã đủ 17 migration tới 20261215000001 (2026-12-17)
 Câu hỏi chờ người dùng: không (ảnh nhãn dán: hiện tên thay ảnh tới P5-05).
 
 <!-- END-SUMMARY -->
@@ -54,7 +54,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P4-03 | X | done | main (merge codex/P4-03) | pgTAP 1865, unit 347, luồng /mod thật với TOTP aal2 đạt; orchestrator: fixture hash, unban body rỗng, vai trò trước aal2 |
 | P4-04 | G | done | main (merge ag/P4-04-mod-ui) | E2E_PROD 160 passed (còn axe Firefox P6); luồng thật TOTP: duyệt/từ chối (thiếu lý do bị chặn)/ẩn bình luận/xác nhận báo cáo/cảnh cáo, 375px không tràn; orchestrator: seed bản sửa thiếu content_hash |
 | P4-05 | X | done | main (merge codex/P4-05) | pgTAP 1926, unit 362, luồng thật đạt (401/400/lưu/sửa/danh sách/AI reject ẩn/xóa); vòng fix: kiểm tra bản cũ bodyHash+updatedAt cho rating |
-| P4-06 | G | todo | — | dep P4-00 (mock), P4-02, P4-05 · F17 UI đánh giá |
+| P4-06 | G | done | main (merge ag/P4-06-ratings-ui) | E2E_PROD 169 passed; còn axe Firefox + TTS tốc độ flaky (P6); vòng sửa: so tác giả theo uploader.id (orchestrator thêm id vào contract), stub ảnh nhãn dán local |
 
 ## Nhật ký quyết định
 - 2026-12-17: P4 lập kế hoạch (P4-00…P4-08). Duyệt: cài `frimousse`; thêm endpoint `POST /mod/reports/{id}/decision`; aal2 kiểm cả trong RPC (`p_staff_session`). GIPHY gọi từ trình duyệt bằng `NEXT_PUBLIC_GIPHY_KEY` (CSP đã có `*.giphy.com`); không có khóa → ẩn tab GIF. Gom kiểm duyệt theo lô để P6.
