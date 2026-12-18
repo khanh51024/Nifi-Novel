@@ -11,11 +11,16 @@ import { uuidSchema } from "../../src/lib/schemas/common"
 import { encodeNdjson } from "../../src/lib/utils/ndjson"
 import { CATALOG_E2E_DATA } from "./fixtures/catalog-data"
 import { SEED_LOCAL_PASSWORD } from "./fixtures/seed-accounts"
-import { resolveBaseOrigin, visibleReader } from "./helpers/reading-flow"
+import {
+  resolveBaseOrigin,
+  visibleReader,
+  waitForHydratedReader,
+} from "./helpers/reading-flow"
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
   trackRuntimeErrors,
+  waitForOverlaysSettled,
 } from "./helpers/runtime"
 
 function translateMemberEmail(projectName: string) {
@@ -242,6 +247,10 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
     let mode: "stream" | "cached" = "stream"
     const postedBodies: unknown[] = []
 
+    await page.route("**/api/v1/me/progress/*", async (route) => {
+      await route.fulfill({ status: 204, body: "" })
+    })
+
     await page.route(
       `**/api/v1/chapters/${featuredNovel.thirdChapter.id}/translations`,
       async (route) => {
@@ -344,7 +353,7 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
         `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.thirdChapter.number}`
       )
 
-      const reader = visibleReader(page)
+      const reader = await waitForHydratedReader(page)
       const translateBtn = reader.getByRole("button", {
         name: "Dịch sang tiếng Việt",
       })
@@ -418,10 +427,12 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
       // Reload and re-trigger with cached response.
       mode = "cached"
       await page.reload()
-      const reloadedReader = visibleReader(page)
-      await reloadedReader
-        .getByRole("button", { name: "Dịch sang tiếng Việt" })
-        .click()
+      const reloadedReader = await waitForHydratedReader(page)
+      const reloadedTranslateBtn = reloadedReader.getByRole("button", {
+        name: "Dịch sang tiếng Việt",
+      })
+      await expect(reloadedTranslateBtn).toBeVisible()
+      await reloadedTranslateBtn.click()
       await expect(
         reloadedReader.locator(
           '[data-paragraph-index="0"][data-reader-part="translation"]'
@@ -436,6 +447,7 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
       expect(postedBodies[0]).toEqual({ translationId: null, force: false })
       runtime.assertClean()
     } finally {
+      await page.goto("about:blank").catch(() => {})
       await page.request
         .post("/api/v1/auth/sign-out", { headers: { Origin: auth.origin } })
         .catch(() => {})
@@ -463,6 +475,14 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
     let scenario: Scenario = "partial"
     let postCallCount = 0
     let getPollCount = 0
+    let busyPollDeferred: { promise: Promise<void>; resolve: () => void } = {
+      promise: Promise.resolve(),
+      resolve: () => {},
+    }
+
+    await page.route("**/api/v1/me/progress/*", async (route) => {
+      await route.fulfill({ status: 204, body: "" })
+    })
 
     await page.route(`**/api/v1/chapters/${ch3Id}/translations`, async (route) => {
       postCallCount += 1
@@ -590,6 +610,8 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
 
     await page.route(`**/api/v1/translations/${txId}`, async (route) => {
       getPollCount += 1
+      // Hold busy poll until the test observes "Đang có người dịch chương này" so 1s polling cannot race past it.
+      await busyPollDeferred.promise
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -619,39 +641,55 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
       scenario = "partial"
       postCallCount = 0
       await page.goto(ch3Url)
-      const reader = visibleReader(page)
-      await reader.getByRole("button", { name: "Dịch sang tiếng Việt" }).click()
+      const reader = await waitForHydratedReader(page)
+      const startPartialBtn = reader.getByRole("button", {
+        name: "Dịch sang tiếng Việt",
+      })
+      await expect(startPartialBtn).toBeVisible()
+      await startPartialBtn.click()
       await expect(
         reader.locator('[data-paragraph-index="2"][data-reader-part="translation"]')
       ).toContainText("[VI] Phần 2 đoạn 2.")
-      expect(postCallCount).toBe(2)
+      await expect.poll(() => postCallCount).toBe(2)
 
       // 2. Busy → displays partial + "Đang có người dịch chương này" → polls GET and finishes.
       scenario = "busy"
       postCallCount = 0
       getPollCount = 0
+      let resolveBusyPoll!: () => void
+      const busyPollPromise = new Promise<void>((resolve) => {
+        resolveBusyPoll = resolve
+      })
+      busyPollDeferred = {
+        promise: busyPollPromise,
+        resolve: resolveBusyPoll,
+      }
       await page.reload()
-      await visibleReader(page)
-        .getByRole("button", { name: "Dịch sang tiếng Việt" })
-        .click()
+      const busyReader = await waitForHydratedReader(page)
+      const startBusyBtn = busyReader.getByRole("button", {
+        name: "Dịch sang tiếng Việt",
+      })
+      await expect(startBusyBtn).toBeVisible()
+      await startBusyBtn.click()
       await expect(
-        visibleReader(page).getByText("Đang có người dịch chương này", {
+        busyReader.getByText("Đang có người dịch chương này", {
           exact: true,
         })
       ).toBeVisible()
+      busyPollDeferred.resolve()
       await expect(
-        visibleReader(page).locator(
+        busyReader.locator(
           '[data-paragraph-index="2"][data-reader-part="translation"]'
         )
       ).toContainText("[VI] Đoạn 2 từ poll.")
-      expect(getPollCount).toBeGreaterThanOrEqual(1)
+      await expect.poll(() => getPollCount).toBeGreaterThanOrEqual(1)
       await expect(
-        visibleReader(page).getByText("Có thể cập nhật thuật ngữ", {
+        busyReader.getByText("Có thể cập nhật thuật ngữ", {
           exact: true,
         })
       ).toBeVisible()
       await expect(
-        visibleReader(page).getByText("Bản dịch của phiên bản cũ", {
+        busyReader.getByText("Bản dịch của phiên bản cũ", {
           exact: true,
         })
       ).toBeHidden()
@@ -660,37 +698,44 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
       scenario = "error_resume"
       postCallCount = 0
       await page.reload()
-      await visibleReader(page)
-        .getByRole("button", { name: "Dịch sang tiếng Việt" })
-        .click()
+      const errorReader = await waitForHydratedReader(page)
+      const startErrorBtn = errorReader.getByRole("button", {
+        name: "Dịch sang tiếng Việt",
+      })
+      await expect(startErrorBtn).toBeVisible()
+      await startErrorBtn.click()
       await expect(
-        visibleReader(page).getByText("Chưa dịch xong", { exact: true })
+        errorReader.getByText("Chưa dịch xong", { exact: true })
       ).toBeVisible()
       await expect(
-        visibleReader(page).locator(
+        errorReader.locator(
           '[data-paragraph-index="0"][data-reader-part="translation"]'
         )
       ).toContainText("[VI] Đoạn 0 giữ lại khi lỗi.")
-      await visibleReader(page).getByRole("button", { name: "Dịch tiếp" }).click()
+      await errorReader.getByRole("button", { name: "Dịch tiếp" }).click()
       await expect(
-        visibleReader(page).locator(
+        errorReader.locator(
           '[data-paragraph-index="2"][data-reader-part="translation"]'
         )
       ).toContainText("[VI] Đoạn 2 sau dịch tiếp.")
-      expect(postCallCount).toBe(2)
+      await expect.poll(() => postCallCount).toBe(2)
 
       // 4. QUOTA_EXCEEDED shows 00:00 giờ Việt Nam message.
       scenario = "quota"
       await page.reload()
-      await visibleReader(page)
-        .getByRole("button", { name: "Dịch sang tiếng Việt" })
-        .click()
+      const quotaReader = await waitForHydratedReader(page)
+      const startQuotaBtn = quotaReader.getByRole("button", {
+        name: "Dịch sang tiếng Việt",
+      })
+      await expect(startQuotaBtn).toBeVisible()
+      await startQuotaBtn.click()
       await expect(
-        visibleReader(page).getByText(/00:00 giờ Việt Nam/).first()
+        quotaReader.getByText(/00:00 giờ Việt Nam/).first()
       ).toBeVisible()
 
       // 5. Moderator without aal2 sees "Dịch lại", gets 403 -> §12.1 message while keeping old translation;
       // then confirmed force:true succeeds and replaces translation upon done.
+      await page.goto("about:blank")
       await page.request.post("/api/v1/auth/sign-out", {
         headers: { Origin: auth.origin },
       })
@@ -763,15 +808,20 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
       await page.goto(
         `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.firstChapter.number}`
       )
-      const modReader = visibleReader(page)
+      const modReader = await waitForHydratedReader(page)
       const retranslateBtn = modReader.getByRole("button", { name: "Dịch lại" })
       await expect(retranslateBtn).toBeVisible()
 
+      const confirmRetranslateDialog = page.getByRole("alertdialog", {
+        name: "Dịch lại chương này?",
+      })
       await retranslateBtn.click()
-      await page
-        .getByRole("alertdialog", { name: "Dịch lại chương này?" })
+      await waitForOverlaysSettled(page, confirmRetranslateDialog)
+      await confirmRetranslateDialog
         .getByRole("button", { name: "Xác nhận dịch lại" })
         .click()
+      await expect(confirmRetranslateDialog).toBeHidden()
+      await waitForOverlaysSettled(page)
       await expect(
         modReader.getByText(/Bạn không có quyền thực hiện thao tác này/).first()
       ).toBeVisible()
@@ -781,16 +831,19 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
 
       allowRetranslate = true
       await retranslateBtn.click()
-      await page
-        .getByRole("alertdialog", { name: "Dịch lại chương này?" })
+      await waitForOverlaysSettled(page, confirmRetranslateDialog)
+      await confirmRetranslateDialog
         .getByRole("button", { name: "Xác nhận dịch lại" })
         .click()
+      await expect(confirmRetranslateDialog).toBeHidden()
       await expect(
         modReader.locator('[data-paragraph-index="0"][data-reader-part="translation"]')
       ).toContainText("[VI-MỚI] Người giữ đèn ghi lại thời tiết ngày 1.")
 
       runtime.assertClean()
     } finally {
+      busyPollDeferred.resolve()
+      await page.goto("about:blank").catch(() => {})
       await page.request
         .post("/api/v1/auth/sign-out", { headers: { Origin: auth.origin } })
         .catch(() => {})
@@ -861,7 +914,7 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
 
     try {
       await page.reload()
-      const reader = visibleReader(page)
+      const reader = await waitForHydratedReader(page)
 
       // Tap paragraph 1 to select it, then click header feedback button.
       await reader
@@ -937,6 +990,7 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
       await expect(feedbackTrigger).toBeFocused()
       runtime.assertClean()
     } finally {
+      await page.goto("about:blank").catch(() => {})
       await page.request
         .post("/api/v1/auth/sign-out", { headers: { Origin: auth.origin } })
         .catch(() => {})
@@ -1116,6 +1170,7 @@ test.describe("In-reader AI translation (P3-04 Stage 2 real backend)", () => {
 
       runtime.assertClean()
     } finally {
+      await page.goto("about:blank").catch(() => {})
       await page.request
         .post("/api/v1/auth/sign-out", { headers: { Origin: auth.origin } })
         .catch(() => {})

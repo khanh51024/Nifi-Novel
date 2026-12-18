@@ -30,11 +30,16 @@ import {
 import { appealInputSchema } from "../../src/lib/schemas/moderation"
 import { CATALOG_E2E_DATA } from "./fixtures/catalog-data"
 import { SEED_LOCAL_PASSWORD } from "./fixtures/seed-accounts"
-import { resolveBaseOrigin, visibleReader } from "./helpers/reading-flow"
+import {
+  resolveBaseOrigin,
+  waitForHydratedReader,
+} from "./helpers/reading-flow"
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
+  dismissToasts,
   trackRuntimeErrors,
+  waitForOverlaysSettled,
 } from "./helpers/runtime"
 
 // Tiny 1x1 transparent GIF payload so stubbed media*.giphy.com URLs render cleanly without external network calls.
@@ -101,23 +106,6 @@ const STUB_EMOJIBASE_MESSAGES = {
     { key: "medium-dark", message: "da ngăm vừa" },
     { key: "dark", message: "da đậm" },
   ],
-}
-
-async function dismissToasts(page: Page) {
-  await page
-    .locator(
-      '[data-sonner-toast][data-removed="false"] button[data-close-button]'
-    )
-    .evaluateAll((buttons) => {
-      for (const button of buttons) {
-        if (button instanceof HTMLElement) {
-          button.click()
-        }
-      }
-    })
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, {
-    timeout: 5_000,
-  })
 }
 
 async function signInCommentsMember(
@@ -768,7 +756,6 @@ function createCommentStubState(options: {
 test.describe("Comments, media pickers & violation reports (P4-02)", () => {
   test("guest views novel/chapter comments, pagination, sort, spoiler, safe links, literal script, and report prompts", async ({
     page,
-    browserName,
   }, testInfo) => {
     test.setTimeout(60_000)
 
@@ -851,19 +838,26 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
     await expect(spoilerBtn).toBeHidden()
 
     // Switch sort to Nổi bật.
-    const topSortReq = page.waitForRequest(
-      (req) =>
-        req.url().includes("/api/v1/comments") && req.url().includes("sort=top")
+    const topSortRes = page.waitForResponse(
+      (res) =>
+        res.request().method() === "GET" &&
+        res.url().includes("/api/v1/comments") &&
+        res.url().includes("sort=top")
     )
     await commentsSection.getByRole("button", { name: "Nổi bật" }).click()
-    await topSortReq
+    await topSortRes
 
     // Guest Report button on NovelActions opens guest sign-in prompt.
-    await page.getByRole("button", { name: "Báo cáo", exact: true }).click()
+    const novelReportBtn = page.getByRole("button", { name: "Báo cáo", exact: true })
+    await novelReportBtn.evaluate((el) =>
+      el.scrollIntoView({ behavior: "auto", block: "center" })
+    )
+    await expect(novelReportBtn).toBeVisible()
+    await novelReportBtn.click()
     const guestReportDialog = page.getByRole("dialog", {
       name: "Đăng nhập để gửi báo cáo",
     })
-    await expect(guestReportDialog).toBeVisible()
+    await waitForOverlaysSettled(page, guestReportDialog)
     await expect(
       guestReportDialog.getByRole("link", { name: "Đăng nhập để tiếp tục" })
     ).toHaveAttribute(
@@ -872,19 +866,15 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
     )
     await page.keyboard.press("Escape")
     await expect(guestReportDialog).toBeHidden()
+    await waitForOverlaysSettled(page)
 
     await assertNoHorizontalOverflow(page)
-    // Firefox renderer intermittently crashes in axe.analyze() on novel/chapter pages (tracked in P6; see catalog.spec.ts/novel.spec.ts).
-    if (browserName !== "firefox") {
-      await assertAccessible(page, undefined, { settleLayout: true })
-    }
+    await assertAccessible(page, undefined, { settleLayout: true })
 
     if (testInfo.project.name !== "mobile") {
       await page.setViewportSize({ width: 375, height: 812 })
       await assertNoHorizontalOverflow(page)
-      if (browserName !== "firefox") {
-        await assertAccessible(page)
-      }
+      await assertAccessible(page)
       await page.setViewportSize({ width: 1280, height: 720 })
     }
 
@@ -894,8 +884,15 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
     )
     const chapterComments = page.locator("#comments-section")
     // Bottom bar comment button scrolls to #comments-section without showing "sắp có" toast.
-    const readerRoot = visibleReader(page)
+    const readerRoot = await waitForHydratedReader(page)
+    const chapterCommentsRes = page.waitForResponse(
+      (res) =>
+        res.request().method() === "GET" &&
+        res.url().includes("/api/v1/comments") &&
+        res.url().includes(`chapterId=${featuredNovel.firstChapter.id}`)
+    )
     await page.getByRole("button", { name: "Đi tới khu bình luận" }).click()
+    await chapterCommentsRes
     await expect(
       page.getByText(/giai đoạn tiếp theo/i)
     ).toHaveCount(0)
@@ -904,31 +901,41 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
     ).toBeVisible()
     await expect(chapterComments.locator("article").first()).toBeVisible()
 
-    // Scroll back near top so ReaderToolbar auto-reveals (`y <= 64`), then open chapter report prompt.
+    // Scroll back to top immediately and wait for smooth-scroll & ReaderToolbar reveal transition (`opacity: 1`).
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "auto" }))
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
     const chapterReportBtn = readerRoot.getByRole("button", {
       name: "Báo cáo chương",
+    })
+    const topToolbar = chapterReportBtn.locator(
+      'xpath=ancestor::*[@role="region"][1]'
+    )
+    await expect(topToolbar).toHaveCSS("opacity", "1")
+    await expect(topToolbar).toHaveCSS("pointer-events", "auto")
+    await topToolbar.evaluate(async (el) => {
+      await Promise.all(
+        el
+          .getAnimations({ subtree: true })
+          .map((animation) => animation.finished.catch(() => undefined))
+      )
     })
     await expect(chapterReportBtn).toBeVisible()
     await chapterReportBtn.click()
     const chapterReportDialog = page.getByRole("dialog", {
       name: "Đăng nhập để gửi báo cáo",
     })
-    await expect(chapterReportDialog).toBeVisible()
+    await waitForOverlaysSettled(page, chapterReportDialog)
     await page.keyboard.press("Escape")
     // Wait for the close animation to finish: axe would measure the fading dialog's contrast.
     await expect(chapterReportDialog).toBeHidden()
+    await waitForOverlaysSettled(page)
 
     await assertNoHorizontalOverflow(page)
-    if (browserName !== "firefox") {
-      await assertAccessible(page)
-    }
+    await assertAccessible(page)
     if (testInfo.project.name !== "mobile") {
       await page.setViewportSize({ width: 375, height: 812 })
       await assertNoHorizontalOverflow(page)
-      if (browserName !== "firefox") {
-        await assertAccessible(page)
-      }
+      await assertAccessible(page)
       await page.setViewportSize({ width: 1280, height: 720 })
     }
     runtime.assertClean()
@@ -936,7 +943,6 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
 
   test("member handles optimistic create, 422 reason, 403 mutedUntil, emoji retry, GIPHY & fallback to stickers, replies, reactions, edit, delete, appeal, reports, and hash scroll", async ({
     page,
-    browserName,
   }, testInfo) => {
     test.setTimeout(60_000)
 
@@ -1326,16 +1332,12 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
 
       await dismissToasts(page)
       await assertNoHorizontalOverflow(page)
-      if (browserName !== "firefox") {
-        await assertAccessible(page)
-      }
+      await assertAccessible(page)
 
       if (testInfo.project.name !== "mobile") {
         await page.setViewportSize({ width: 375, height: 812 })
         await assertNoHorizontalOverflow(page)
-        if (browserName !== "firefox") {
-          await assertAccessible(page)
-        }
+        await assertAccessible(page)
         await page.setViewportSize({ width: 1280, height: 720 })
       }
 
@@ -1343,25 +1345,26 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
       await page.goto(
         `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.firstChapter.number}`
       )
-      const chapterReader = visibleReader(page)
+      const chapterReader = await waitForHydratedReader(page)
       await chapterReader.getByRole("button", { name: "Báo cáo chương" }).click()
       const chapterReportDialog = page.getByRole("dialog", {
         name: "Báo cáo vi phạm",
       })
+      await waitForOverlaysSettled(page, chapterReportDialog)
       await chapterReportDialog.getByLabel("Vi phạm bản quyền").click()
       await chapterReportDialog
         .getByRole("button", { name: "Gửi báo cáo" })
         .click()
       await expect(chapterReportDialog).toBeHidden()
+      await waitForOverlaysSettled(page)
 
       await dismissToasts(page)
       await assertNoHorizontalOverflow(page)
-      if (browserName !== "firefox") {
-        await assertAccessible(page)
-      }
+      await assertAccessible(page)
 
       runtime.assertClean()
     } finally {
+      await page.goto("about:blank").catch(() => {})
       await page.request
         .post("/api/v1/auth/sign-out", { headers: { Origin: auth.origin } })
         .catch(() => {})
@@ -1529,6 +1532,7 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
       await assertAccessible(page)
       runtime.assertClean()
     } finally {
+      await page.goto("about:blank").catch(() => {})
       await page.request
         .post("/api/v1/auth/sign-out", { headers: { Origin: origin } })
         .catch(() => {})

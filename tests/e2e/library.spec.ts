@@ -8,6 +8,7 @@ import { resolveBaseOrigin } from "./helpers/reading-flow"
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
+  dismissToasts,
   trackRuntimeErrors,
 } from "./helpers/runtime"
 
@@ -38,6 +39,7 @@ async function signInMember(page: Page, email: string, origin: string) {
 }
 
 async function signOutMember(page: Page, origin: string) {
+  await page.goto("about:blank").catch(() => {})
   await page.request.post("/api/v1/auth/sign-out", {
     headers: { Origin: origin },
   })
@@ -337,9 +339,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
           name: "Bạn chưa có lịch sử đọc nào.",
         })
       ).toBeVisible()
-      await expect(
-        page.locator("[data-sonner-toast]").filter({ has: clearToast })
-      ).toHaveCSS("opacity", "1")
+      await dismissToasts(page)
       await assertAccessible(page)
     } finally {
       await page.request.delete("/api/v1/me/history/all", {
@@ -571,12 +571,13 @@ test.describe("Member library & personal settings (P2-06)", () => {
       ).toBeVisible()
 
       await expect(savedToast.first()).toBeVisible()
+      // Dismiss Sonner toast before axe so WebKit never inspects a mid-fade toast opacity.
+      await dismissToasts(page)
 
       await assertNoHorizontalOverflow(page)
       await assertAccessible(page)
 
       // The automatic save and reset each show the same success toast.
-      await expect(savedToast).toHaveCount(0, { timeout: 10_000 })
       const [resetResponse] = await Promise.all([
         waitForReaderSave(
           DEFAULT_READER_SETTINGS.theme,
@@ -700,6 +701,7 @@ test.describe("Member library & personal settings (P2-06)", () => {
       runtime.assertClean()
       flowPassed = true
     } finally {
+      await page.goto("about:blank").catch(() => {})
       try {
         const cleanup = await request.newContext({
           baseURL,
