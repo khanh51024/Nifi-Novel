@@ -3,7 +3,7 @@
 Giai đoạn hiện tại: **P6 — Hoàn thiện** · Cập nhật: 2026-12-19
 Việc kế tiếp: hàng Codex P6-07 → P6-01a → P6-02a → P6-04a; hàng Antigravity P6-09 → P6-01b → P6-08 → P6-03a → P6-04c; Claude P6-10, P6-05a (gồm P6-01c).
 Backlog P6 đã gộp vào task (xem bảng). Còn lại: gỡ `next-themes` (P6-05a, hỏi trước); Lighthouse CI/Speed Insights cần package (hỏi người dùng).
-Đang chạy: —
+Đang chạy: P6-07 (Codex), P6-09 (Antigravity — lượt plan).
 Câu hỏi chờ người dùng: dry-run staging migration P5 (đúng: 20261219000001, 02, 04, 05, 06, 07 — không có 03); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`).
 
 <!-- END-SUMMARY -->
@@ -70,8 +70,8 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P5-11 | G | done | 2026-12-18 | agy CLI · /mod/ban-quyen (lọc, chọn truyện, gỡ/bác bỏ có ghi chú) + preview truyện/chương (bìa nháp, chương gửi cùng, diff LCS theo đoạn); orchestrator đổi spec takedown sang seed-admin để không tranh factor TOTP với mod.spec; E2E 3 project 179 đạt (lỗi webkit có sẵn của P5-09 đã sửa: khóa ô nhập trình soạn chương tới khi hydrate) |
 | P5-12 | G | done | 2026-12-18 | agy CLI · vỏ /admin (kiểm admin+aal2 ở layout và page), UI-20 người dùng/yêu cầu tác giả, UI-30 thông báo + truyện nổi bật; helper E2E staff-session (khóa theo email + lưu secret TOTP ở .playwright-auth/) cho mod/mod-takedown/admin-users, chạy lại không cần db:reset; E2E 3 project 189 đạt. Backlog P6: webkit chập chờn studio-glossary:140 (console 401), ModUserActionDialog thêm prop nextPath |
 | P5-13 | G | done | 2026-12-18 | agy CLI · /admin/cau-hinh (AI & hạn mức theo schema, tính năng, thể loại, nhãn dán PNG/WebP, từ cấm), /admin/thong-ke (SVG + bảng số), ảnh nhãn dán thật trong bình luận (fallback tên); orchestrator: hợp đồng admin chung (genre id, sticker isActive, matchType, limitBytes), sửa selector + giới hạn lỗi console theo cặp URL/mã trong admin-config.spec; E2E 3 project 201 đạt |
-| P6-07 | X | todo | codex/P6-07-backend-cleanup | slug cũ 301 thật (proxy, cache+fail-open), cờ feature.maintenance/giphy (503 MAINTENANCE), ảnh nhãn dán seed |
-| P6-09 | G | todo | ag/P6-09-e2e-stability | webkit/mobile chập chờn 3 worker, Firefox axe crash, TTS tốc độ |
+| P6-07 | X | doing | codex/P6-07-backend-cleanup | slug cũ 301 thật (proxy, cache+fail-open), cờ feature.maintenance/giphy (503 MAINTENANCE), ảnh nhãn dán seed |
+| P6-09 | G | doing | ag/P6-09-e2e-stability | webkit/mobile chập chờn 3 worker, Firefox axe crash, TTS tốc độ |
 | P6-01a | X | todo | codex/P6-01a-security-tests | dep P6-07 (hàng) · CSRF mọi route ghi, XSS lưu trữ, prompt injection, IDOR + catalog pgTAP |
 | P6-01b | G | todo | ag/P6-01b-security-e2e | dep P6-09 · E2E XSS/javascript: + header |
 | P6-02a | X | todo | codex/P6-02a-csp-enforce | dep P6-07 · CSP chính thức: nonce riêng tư, SRI+hash công khai, style-src, emoji |
