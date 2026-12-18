@@ -11,7 +11,7 @@ Trả lời tôi bằng tiếng Việt. Giai đoạn: <Pn>.
 
 Nắm bối cảnh (không đọc lại toàn bộ thiết kế):
 - docs/agent-plans/STATUS.md (bảng task, nhật ký quyết định, việc dọn sau), mục <Pn> trong docs/agent-plans/01-roadmap.md,
-  mục "Bài học từ P1" trong docs/agent-plans/prompts/claude-orchestrator.md.
+  mục "Bài học từ P1" và "Bài học từ P2–P4" trong docs/agent-plans/prompts/claude-orchestrator.md.
 - Thiết kế: chỉ tra bằng skill design-lookup (docs/design/README.md → grep chương).
 - Hợp đồng đã có: src/lib/contracts/*, src/lib/schemas/*, supabase/migrations/* (đã có 58 hàm api.*; đọc chữ ký hàm bằng grep, không mở cả file).
 
@@ -54,7 +54,7 @@ Bắt đầu từ bước 1.
   (trường thừa → VALIDATION_FAILED), điều hướng toàn trang sau khi đổi phiên, không `dangerouslySetInnerHTML`, không bịa số liệu.
 - E2E của Antigravity thường dùng API mock → orchestrator phải chạy luồng thật (P1-08 lộ lỗi seed UUID nhờ bước này).
   Cách chạy: dev server port riêng với biến môi trường lấy từ `pnpm exec supabase status -o env` (không in khóa, không ghi file),
-  `APP_ORIGIN=http://localhost:<port>`, gọi API bằng curl có header `Origin`. Dừng server bằng TaskStop (không kill bằng PowerShell).
+  `APP_ORIGIN=http://localhost:<port>`, gọi API bằng curl có header `Origin`. Dừng server: xem "Bài học từ P2–P4" (taskkill theo PID đã xác nhận).
 
 **Bẫy kỹ thuật đã gặp**
 - `z.uuid()` (Zod 4) từ chối UUID không đúng RFC (ví dụ `md5(...)::uuid`) → dữ liệu mẫu phải dùng UUID v4 hợp lệ.
@@ -62,6 +62,38 @@ Bắt đầu từ bước 1.
 - `next build` tải font CJK từ Google, đôi khi timeout → chạy lại.
 - Hook guard chặn theo chuỗi: lệnh chứa chữ "db push", "push --force"… bị chặn kể cả trong văn bản → dùng Edit/Write.
 - Sửa file qua heredoc Python làm hỏng `\r`, `\b`, `\P` → dùng Edit/Write cho nội dung có dấu `\`.
+
+## Bài học từ P2–P4 (bổ sung 2026-12-18)
+
+**Chạy E2E / luồng thật**
+- E2E toàn bộ: `E2E_PROD=1 pnpm exec playwright test` sau `pnpm db:reset`, với env Supabase local export từ
+  `eval "$(pnpm exec supabase status -o env | grep -E '^(API_URL|PUBLISHABLE_KEY|SECRET_KEY)=')"` → `NEXT_PUBLIC_SUPABASE_URL`,
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (`.env.local` của người dùng có thể không trỏ local; không đọc file đó).
+  `playwright.config.ts` đã ghim APP_ORIGIN, NEXT_PUBLIC_SITE_URL, AI_MOCK=1, GIPHY giả, Turnstile tắt. Chạy nền (~6 phút), không chạy song song với Codex dùng Docker.
+- Lỗi có sẵn (backlog P6, chỉ ghi nhận): Firefox axe "Page crashed" (reader/reading-flow/translate/tts), TTS "Tốc độ đọc (1,5×)" chập chờn.
+  Nghi lỗi mới → chạy lại spec đó trên `../nifinovel-codex` (main trước merge) để so baseline.
+- Luồng thật production local: `pnpm build` rồi `next start -p 3100` với env như trên + `APP_ORIGIN=http://localhost:3100 AI_MOCK=1`.
+  TaskStop không giết tiến trình node con → tìm PID qua `netstat -ano | grep :3100`, xác nhận command line chứa "next", rồi `taskkill //PID <pid> //T //F`.
+- Mật khẩu seed local: `NifiSeed-local-2026!` (seed-{reader,author,moderator,admin}@example.test). Sau `db:reset` UUID truyện/chương và hậu tố username đổi.
+- /mod cần aal2: script node gọi /api/v1/auth/mfa/enroll → challenge → verify với TOTP tính bằng node:crypto (không in secret).
+  Chạy lại thì xóa factor local: `delete from auth.mfa_factors where user_id=(select id from auth.users where email='seed-moderator@example.test')`
+  (docker exec psql cần `MSYS_NO_PATHCONV=1`).
+- Kiểm duyệt AI giả: nội dung chứa `[[mock-reject]]` → bị từ chối qua hàng chờ (AI_MOCK).
+
+**Quy ước API/FE đã chốt**
+- `errors.ts`: PT404 → HTTP 404 với code FORBIDDEN; PT409 → HTTP 409 code VALIDATION_FAILED → FE xử lý theo HTTP status, không theo code.
+- /mod: kiểm vai trò trước rồi mới aal2 (reader nhận FORBIDDEN, KD aal1 nhận MFA_REQUIRED); trang kiểm quyền ở layout VÀ từng page.
+- Hạn mức GET công khai: bucket `catalog` (30/phút/IP), `search` (60), `community` (30: bình luận, trả lời, nhãn dán, danh sách đánh giá).
+  Khu cộng đồng trên trang truyện/chương phải lazy-load theo khung nhìn, không refetchOnWindowFocus, không auto-retry 429.
+- Kết quả AI ghi bằng `api.record_auto_moderation_target` phải kèm snapshot (bodyHash + editedAt/updatedAt) để bỏ kết quả cũ.
+- So chủ truyện theo `uploader.id` (không theo username trong dữ liệu đã cache).
+- Seed cho hàng chờ phải giống dữ liệu API thật (vd. `chapter_revisions.content_hash`), nếu không /mod trả 500.
+- WebKit báo fetch bị hủy khi chuyển trang là lỗi trang "access control checks" → đã lọc trong `tests/e2e/helpers/runtime.ts`.
+
+**Staging**
+- Hook guard chặn mọi lệnh Supabase remote của agent. Người dùng tự chạy (tiền tố `!`): dry-run `--remote --dry-run` trước;
+  chạy thật cần `--remote --yes` (CLI agent mode không hỏi được). Kiểm tra danh sách migration trong dry-run trước khi bảo người dùng chạy thật.
+- Project `bsqvzhyzduoobneuhosv` hiện CLI gắn nhãn "production"; chưa deploy Vercel.
 
 **Việc dọn sau (từ P1)**: gỡ `next-themes` (không dùng); P6-02: hash CSP cho script theme inline, `style-src`, render động route nonce;
 cấu hình Supabase Auth staging (mẫu email token_hash, Turnstile, Google); đặt `NEXT_PUBLIC_SITE_URL` trên Vercel.
