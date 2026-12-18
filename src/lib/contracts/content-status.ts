@@ -5,7 +5,7 @@ import { contentStatusParamsSchema } from "../schemas/content-status";
 type ContentAction = "submit" | "withdraw" | "edit" | "appeal" | "unhide" | "none";
 
 function notice<Actions extends readonly ContentAction[]>(code: string, ...actions: Actions) {
-  return { messageKey: `moderation.contentStatus.${code}`, actions };
+  return { messageKey: `contentStatus.${code}`, actions };
 }
 
 export const CONTENT_REASON_NOTICES = {

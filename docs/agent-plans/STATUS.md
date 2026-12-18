@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P5 — Đăng truyện** · Cập nhật: 2026-12-18
 Việc kế tiếp: Codex P5-00 → P5-01 → P5-02 → P5-03 → P5-04 → P5-05 → P5-06 → P5-07; Antigravity P5-08 → P5-09 → P5-10 → P5-11 → P5-12 → P5-13.
-Đang chạy: không — P5 đã duyệt kế hoạch; kế tiếp Codex P5-00. Staging (bsqvzhyzduoobneuhosv) đã đủ 21 migration tới 20261218000004_p4_05_ratings (2026-12-18); chưa deploy Vercel.
+Đang chạy: Codex P5-01; Antigravity P5-08 (chờ người dùng dán prompt). Staging (bsqvzhyzduoobneuhosv) đã đủ 21 migration tới 20261218000004_p4_05_ratings (2026-12-18); chưa deploy Vercel.
 Câu hỏi chờ người dùng: đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (xem `docs/turnstile.md`) trước khi test thật P5-05.
 
 <!-- END-SUMMARY -->
@@ -55,7 +55,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P4-04 | G | done | main (merge ag/P4-04-mod-ui) | E2E_PROD 160 passed (còn axe Firefox P6); luồng thật TOTP: duyệt/từ chối (thiếu lý do bị chặn)/ẩn bình luận/xác nhận báo cáo/cảnh cáo, 375px không tràn; orchestrator: seed bản sửa thiếu content_hash |
 | P4-05 | X | done | main (merge codex/P4-05) | pgTAP 1926, unit 362, luồng thật đạt (401/400/lưu/sửa/danh sách/AI reject ẩn/xóa); vòng fix: kiểm tra bản cũ bodyHash+updatedAt cho rating |
 | P4-06 | G | done | main (merge ag/P4-06-ratings-ui) | E2E_PROD 169 passed; còn axe Firefox + TTS tốc độ flaky (P6); vòng sửa: so tác giả theo uploader.id (orchestrator thêm id vào contract), stub ảnh nhãn dán local |
-| P5-00 | X | todo | — | contract studio/chương/content-status/takedown/admin + `splitChapters` |
+| P5-00 | X | done | main (merge codex/P5-00) | 377 test; orchestrator: `turnstileToken` cho phép rỗng (bỏ qua siteverify chỉ ở localhost), `messageKey` → `contentStatus.<CODE>`; trạng thái dùng enum `moderation_status` (có draft) |
 | P5-01 | X | todo | — | dep P5-00 · cần `sharp` · truyện + bìa + studio list/stats/withdraw |
 | P5-02 | X | todo | — | dep P5-01 · chương, import, order, SimHash |
 | P5-03 | X | todo | — | dep P5-01 · AI Gateway nhận ảnh, kiểm duyệt ảnh bìa + GIF bình luận (ảnh AI được phép) |

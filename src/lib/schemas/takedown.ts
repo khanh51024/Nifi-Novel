@@ -12,7 +12,8 @@ export const takedownInputSchema = z.strictObject({
   novelId: uuidSchema.nullable(),
   description: p5TextSchema(20, 5000),
   truthConfirmed: z.literal(true),
-  turnstileToken: z.string().min(1).max(2048),
+  // Rỗng chỉ hợp lệ khi máy chủ bỏ qua siteverify (localhost + chưa đặt TURNSTILE_SECRET_KEY); nơi khác bị từ chối ở server.
+  turnstileToken: z.string().max(2048),
 });
 
 export const modTakedownQuerySchema = p5PaginationSchema.extend({ status: reportStatusSchema.optional() });
