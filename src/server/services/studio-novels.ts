@@ -5,7 +5,8 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { novelSlugSchema, rankingTypeSchema } from "@/lib/contracts/catalog";
 import {
-  novelCreatedSchema, studioNovelSchema, studioStatsSchema, withdrawResultSchema, type NovelUpdateResult,
+  novelCreatedSchema, studioNovelDetailSchema, studioNovelSchema, studioStatsSchema, withdrawResultSchema,
+  type NovelUpdateResult,
 } from "@/lib/contracts/studio";
 import { uuidSchema } from "@/lib/schemas/common";
 import type {
@@ -21,11 +22,16 @@ import { CoverTooLarge, signCoverPreviews, storeDraftCover } from "./covers";
 import { decodeGlossaryCursor, pageByCreation, parseDatabaseResult } from "./glossary";
 
 const novelReferenceSchema = novelCreatedSchema.extend({ isPublished: z.boolean(), pendingReview: z.boolean() });
-const studioNovelRowSchema = studioNovelSchema.omit({ coverUrl: true, coverPreviewUrl: true }).extend({
-  createdAt: studioNovelSchema.shape.updatedAt,
+const coverPathsSchema = z.object({
   coverPath: z.string().nullable(),
   coverPreviewPath: z.string().nullable(),
 });
+const studioNovelRowSchema = studioNovelSchema.omit({ coverUrl: true, coverPreviewUrl: true }).extend({
+  ...coverPathsSchema.shape,
+  createdAt: studioNovelSchema.shape.updatedAt,
+});
+const studioNovelDetailRowSchema = studioNovelDetailSchema.omit({ coverUrl: true, coverPreviewUrl: true })
+  .extend(coverPathsSchema.shape);
 const updateRowSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("direct") }),
   z.object({ mode: z.literal("revision"), revisionId: uuidSchema }),
@@ -182,6 +188,15 @@ export async function withdrawStudioSubmission(input: WithdrawInput, actor: Acto
   return parseDatabaseResult(withdrawResultSchema, { withdrawn: data });
 }
 
+async function withCoverUrls<T extends z.infer<typeof coverPathsSchema>>(novels: T[]) {
+  const previews = await signCoverPreviews(novels.flatMap(({ coverPreviewPath }) => coverPreviewPath ? [coverPreviewPath] : []));
+  return novels.map(({ coverPath, coverPreviewPath, ...novel }) => ({
+    ...novel,
+    coverUrl: coverPath === null ? null : createPublicClient().storage.from("covers").getPublicUrl(coverPath).data.publicUrl,
+    coverPreviewUrl: coverPreviewPath === null ? null : previews.get(coverPreviewPath) ?? null,
+  }));
+}
+
 export async function listStudioNovels(query: StudioNovelListQuery, actor: Actor) {
   const after = decodeGlossaryCursor(query.cursor);
   const data = await rpc("list_studio_novels", {
@@ -191,15 +206,17 @@ export async function listStudioNovels(query: StudioNovelListQuery, actor: Actor
     p_limit: query.limit,
   }, actor);
   const { items, nextCursor } = pageByCreation(parseDatabaseResult(z.array(studioNovelRowSchema), data), query.limit);
-  const previews = await signCoverPreviews(items.flatMap(({ coverPreviewPath }) => coverPreviewPath ? [coverPreviewPath] : []));
   return {
-    items: items.map(({ coverPath, coverPreviewPath, ...novel }) => studioNovelSchema.parse({
-      ...novel,
-      coverUrl: coverPath === null ? null : createPublicClient().storage.from("covers").getPublicUrl(coverPath).data.publicUrl,
-      coverPreviewUrl: coverPreviewPath === null ? null : previews.get(coverPreviewPath) ?? null,
-    })),
+    items: (await withCoverUrls(items)).map((novel) => studioNovelSchema.parse(novel)),
     nextCursor,
   };
+}
+
+export async function getStudioNovel(id: string, actor: Actor) {
+  const data = await rpc("get_studio_novel", { p_novel: id }, actor);
+  const novel = parseDatabaseResult(studioNovelDetailRowSchema, data);
+  const [detail] = await withCoverUrls([novel]);
+  return studioNovelDetailSchema.parse(detail);
 }
 
 export async function getStudioStats(id: string, query: StudioStatsQuery, actor: Actor) {

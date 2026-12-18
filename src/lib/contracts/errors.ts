@@ -8,6 +8,7 @@ export const errorCodes = [
   "TRANSLATION_IN_PROGRESS",
   "AI_UNAVAILABLE",
   "INTERNAL",
+  "PENDING_REVIEW",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

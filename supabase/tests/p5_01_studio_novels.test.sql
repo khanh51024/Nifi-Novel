@@ -85,6 +85,20 @@ select pg_temp.rpc_is($$select api.list_studio_novels(pg_temp.id('author'), 'app
   #>> '{0,chapterCounts,draft}'$$, '1', 'counts only undeleted chapters');
 select pg_temp.rpc_is($$select api.list_studio_novels(pg_temp.id('author'), 'approved', null, null, 20)
   #>> '{0,coverPreviewPath}'$$, pg_temp.id('studio-public') || '/fedcba9876543210.webp', 'studio sees the queued cover');
+select pg_temp.rpc_is($$select api.get_studio_novel(pg_temp.id('author'), pg_temp.id('studio-public'))->>'title'$$,
+  'Published title', 'owner sees the applied title while the revision is pending');
+select pg_temp.rpc_is($$select api.get_studio_novel(pg_temp.id('admin'), pg_temp.id('studio-public'))->>'sourceLang'$$,
+  'en', 'admin sees the applied source language');
+select pg_temp.rpc_is($$select api.get_studio_novel(pg_temp.id('author'), pg_temp.id('studio-public'))->>'coverPreviewPath'$$,
+  pg_temp.id('studio-public') || '/fedcba9876543210.webp', 'detail includes the queued cover preview');
+select pg_temp.rpc_throws($$select api.get_studio_novel(pg_temp.id('reader'), pg_temp.id('studio-public'))$$,
+  'PT404', 'detail hides the novel from readers even when it is approved');
+select pg_temp.rpc_throws($$select api.get_studio_novel(pg_temp.id('studio_other'), pg_temp.id('studio-public'))$$,
+  'PT404', 'detail hides the novel from other authors');
+select pg_temp.rpc_throws($$select api.get_studio_novel(pg_temp.id('admin'), pg_temp.id('studio-missing'))$$,
+  'PT404', 'detail reports a missing novel even for an admin');
+select pg_temp.rpc_throws($$select api.get_studio_novel(pg_temp.id('studio_banned'), pg_temp.id('studio-public'))$$,
+  'PT403', 'detail rejects banned accounts');
 select pg_temp.rpc_is($$select jsonb_array_length(api.list_studio_novels(pg_temp.id('admin'), null, null, null, 20))$$,
   '0', 'admin studio never lists other authors’ novels');
 select pg_temp.rpc_is($$select jsonb_array_length(api.list_studio_novels(pg_temp.id('author'), null, null, null, 20))$$,
@@ -164,12 +178,15 @@ select pg_temp.rpc_lives($$select api.delete_novel(pg_temp.id('author'), pg_temp
   'owner can delete a published novel');
 select ok((select author_hidden and deleted_at is not null from public.novels where id = pg_temp.id('studio-public')),
   'the row survives soft deletion');
+select pg_temp.rpc_throws($$select api.get_studio_novel(pg_temp.id('author'), pg_temp.id('studio-public'))$$,
+  'PT404', 'detail hides a soft-deleted novel from its owner');
 
 select ok(not has_function_privilege(r.name, f.signature, 'execute'), r.name || ' cannot execute ' || f.signature)
 from (values ('anon'), ('authenticated')) r(name)
 cross join (values ('api.resolve_studio_novel(uuid, uuid, text)'),
   ('api.withdraw_studio_submission(uuid, public.target_type, uuid)'),
   ('api.list_studio_novels(uuid, public.moderation_status, timestamptz, uuid, integer)'),
+  ('api.get_studio_novel(uuid, uuid)'),
   ('api.get_studio_novel_stats(uuid, uuid, date, date)')) f(signature);
 select ok(not exists (select 1 from storage.buckets where id = 'covers-draft' and public), 'draft covers remain private');
 select ok(not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects'

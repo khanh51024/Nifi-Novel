@@ -8,10 +8,12 @@ import { POST as cover } from "@/app/api/v1/novels/[slug]/cover/route";
 import { PUT as hide } from "@/app/api/v1/novels/[slug]/hidden/route";
 import { POST as submit } from "@/app/api/v1/novels/[slug]/submit/route";
 import { GET as list } from "@/app/api/v1/studio/novels/route";
+import { GET as detail } from "@/app/api/v1/studio/novels/[id]/route";
 import { GET as stats } from "@/app/api/v1/studio/novels/[id]/stats/route";
 import { POST as withdraw } from "@/app/api/v1/studio/withdraw/route";
-import { COVER_MAX_BYTES } from "@/lib/contracts/studio";
-import { studioNovelFixtures, studioStatsFixture } from "@/lib/contracts/fixtures/studio";
+import { errorCodes } from "@/lib/contracts/errors";
+import { COVER_MAX_BYTES, studioNovelDetailSchema } from "@/lib/contracts/studio";
+import { studioNovelDetailFixtures, studioNovelFixtures, studioStatsFixture } from "@/lib/contracts/fixtures/studio";
 import { CATALOG_CACHE_TAGS } from "@/server/services/catalog";
 
 const { rpc, from, claims, roleRows, upload, sign, signBatch, revalidateTag, revalidatePath } = vi.hoisted(() => ({
@@ -55,7 +57,7 @@ function request(method: string, path: string, body?: object, requestOrigin = or
 }
 
 const route = (slug = draft.slug) => ({ params: Promise.resolve({ slug }) });
-const statsRoute = { params: Promise.resolve({ id: approved.id }) };
+const studioNovelRoute = { params: Promise.resolve({ id: approved.id }) };
 
 function reference(novel = draft) {
   rpc.mockResolvedValueOnce({ data: {
@@ -138,7 +140,9 @@ describe("studio novel mutations", () => {
     rpc.mockResolvedValueOnce({ error: { code: "PT409", details: "PENDING_REVIEW" } });
     const result = await update(request("PATCH", "novels/" + pending.slug, { title: "Title" }), route(pending.slug));
     expect(result.status).toBe(409);
-    expect(await result.json()).toMatchObject({ code: "PENDING_REVIEW" });
+    const problem = await result.json();
+    expect(problem).toMatchObject({ code: "PENDING_REVIEW", type: "/errors/pending-review" });
+    expect(errorCodes).toContain(problem.code);
 
     rpc.mockClear();
     expect((await update(request("PATCH", "novels/" + draft.slug, { cover_path: currentCover }), route())).status).toBe(400);
@@ -235,6 +239,36 @@ describe("cover upload", () => {
 });
 
 describe("studio reads", () => {
+  it("requires authentication before reading novel detail", async () => {
+    claims.mockResolvedValueOnce({ data: null });
+    const response = await detail(request("GET", "studio/novels/" + approved.id), studioNovelRoute);
+    expect(response.status).toBe(401);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 for a reader when the detail RPC hides the novel", async () => {
+    asReader();
+    rpc.mockResolvedValueOnce({ error: { code: "PT404" } });
+    const response = await detail(request("GET", "studio/novels/" + approved.id), studioNovelRoute);
+    expect(response.status).toBe(404);
+    expect(rpc).toHaveBeenCalledWith("get_studio_novel", { p_actor: actorId, p_novel: approved.id });
+    expect(signBatch).not.toHaveBeenCalled();
+  });
+
+  it("returns the studio detail contract with public and signed cover URLs", async () => {
+    const novel = studioNovelDetailFixtures[2];
+    rpc.mockResolvedValueOnce({ data: { ...novel, coverPath: currentCover, coverPreviewPath: nextCover } });
+    signBatch.mockResolvedValueOnce({ data: [{ path: nextCover, signedUrl: previewUrl }] });
+    const response = await detail(request("GET", "studio/novels/" + approved.id), studioNovelRoute);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    const body = await response.json();
+    expect(studioNovelDetailSchema.parse(body)).toEqual(body);
+    expect(body).toEqual({ ...novel, coverUrl: "/covers/" + currentCover, coverPreviewUrl: previewUrl });
+    expect(signBatch).toHaveBeenCalledWith([nextCover], 600);
+  });
+
   it("signs only visible previews, returns distinct public covers and advances the keyset cursor", async () => {
     rpc.mockResolvedValueOnce({ data: [
       { ...approved, createdAt: approved.updatedAt, coverPath: currentCover, coverPreviewPath: nextCover },
@@ -261,12 +295,12 @@ describe("studio reads", () => {
   it("reports owner stats and rejects invalid ranges and non-owned novels", async () => {
     const path = "studio/novels/" + approved.id + "/stats";
     rpc.mockResolvedValueOnce({ data: studioStatsFixture });
-    const get = () => stats(request("GET", path + "?from=2026-11-01&to=2026-11-30"), statsRoute);
+    const get = () => stats(request("GET", path + "?from=2026-11-01&to=2026-11-30"), studioNovelRoute);
     expect(await (await get()).json()).toEqual(studioStatsFixture);
     expect(rpc).toHaveBeenLastCalledWith("get_studio_novel_stats", {
       p_actor: actorId, p_novel: approved.id, p_from: "2026-11-01", p_to: "2026-11-30",
     });
-    expect((await stats(request("GET", path + "?from=2026-11-30&to=2026-11-01"), statsRoute)).status).toBe(400);
+    expect((await stats(request("GET", path + "?from=2026-11-30&to=2026-11-01"), studioNovelRoute)).status).toBe(400);
     rpc.mockResolvedValueOnce({ error: { code: "PT404" } });
     expect((await get()).status).toBe(404);
   });

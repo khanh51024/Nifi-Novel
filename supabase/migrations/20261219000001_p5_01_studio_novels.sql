@@ -348,27 +348,9 @@ begin
   perform api.withdraw_studio_submission(p_actor, p_target_type, p_target);
 end $$;
 
-create function api.list_studio_novels(p_actor uuid, p_state public.moderation_status,
-  p_after_at timestamptz, p_after_id uuid, p_limit int) returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare v_items jsonb;
-begin
-  perform private.set_actor(p_actor);
-  perform private.assert_active(p_actor);
-  perform private.studio_assert_novel_actor(p_actor, p_actor);
-  if p_limit is null or p_limit not between 1 and 50
-     or (p_after_at is null) <> (p_after_id is null) then
-    perform private.raise('PT400', 'Thông tin phân trang không hợp lệ');
-  end if;
-
-  with page as (
-    select n.* from public.novels n
-    where n.uploader_id = p_actor and n.deleted_at is null
-      and (p_state is null or n.moderation_status = p_state)
-      and (p_after_at is null or (n.created_at, n.id) < (p_after_at, p_after_id))
-    order by n.created_at desc, n.id desc limit p_limit + 1
-  )
-  select coalesce(jsonb_agg(jsonb_build_object(
+create function private.studio_novel_item(p_novel public.novels) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object(
     'id', n.id, 'slug', n.slug, 'title', n.title, 'status', n.status, 'state', n.moderation_status,
     'isMature', n.is_mature, 'isHidden', n.author_hidden, 'createdAt', n.created_at, 'updatedAt', n.updated_at,
     'coverPath', case when n.moderation_status = 'approved' then n.cover_path end,
@@ -392,9 +374,8 @@ begin
         )
         and (q.revision_id is null or r.id is null)
     ) end
-  ) order by n.created_at desc, n.id desc), '[]'::jsonb)
-  into v_items
-  from page n
+  )
+  from (select (p_novel).*) n
   left join public.novel_stats s on s.novel_id = n.id
   left join public.novel_revisions r on r.novel_id = n.id and r.status = 'pending'
   left join lateral (
@@ -411,8 +392,51 @@ begin
       'rejected', count(*) filter (where c.moderation_status = 'rejected')
     ) as counts
     from public.chapters c where c.novel_id = n.id and c.deleted_at is null
-  ) ch;
+  ) ch
+$$;
+
+create function api.list_studio_novels(p_actor uuid, p_state public.moderation_status,
+  p_after_at timestamptz, p_after_id uuid, p_limit int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_items jsonb;
+begin
+  perform private.set_actor(p_actor);
+  perform private.assert_active(p_actor);
+  perform private.studio_assert_novel_actor(p_actor, p_actor);
+  if p_limit is null or p_limit not between 1 and 50
+     or (p_after_at is null) <> (p_after_id is null) then
+    perform private.raise('PT400', 'Thông tin phân trang không hợp lệ');
+  end if;
+
+  select coalesce(jsonb_agg(private.studio_novel_item(page.novel) order by page.created_at desc, page.id desc), '[]'::jsonb)
+  into v_items
+  from (
+    select n as novel, n.created_at, n.id from public.novels n
+    where n.uploader_id = p_actor and n.deleted_at is null
+      and (p_state is null or n.moderation_status = p_state)
+      and (p_after_at is null or (n.created_at, n.id) < (p_after_at, p_after_id))
+    order by n.created_at desc, n.id desc limit p_limit + 1
+  ) page;
   return v_items;
+end $$;
+
+create function api.get_studio_novel(p_actor uuid, p_novel uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare n public.novels;
+begin
+  perform private.set_actor(p_actor);
+  perform private.assert_active(p_actor);
+  select * into n from public.novels
+  where id = p_novel and deleted_at is null
+    and (private.has_role(p_actor, 'admin') or (uploader_id = p_actor and private.has_role(p_actor, 'author')));
+  if not found then perform private.raise('PT404', 'Không tìm thấy truyện'); end if;
+
+  perform private.enforce_rate_limit('studio_novel_detail:' || p_actor, 120, 60);
+  return private.studio_novel_item(n) || jsonb_build_object(
+    'titleOriginal', n.title_original, 'altTitles', n.alt_titles, 'authorName', n.author_name,
+    'sourceLang', n.source_lang, 'originLang', n.origin_lang, 'description', n.description,
+    'rightsConfirmedAt', n.rights_confirmed_at
+  );
 end $$;
 
 create function api.get_studio_novel_stats(p_actor uuid, p_novel uuid, p_from date, p_to date)
@@ -441,14 +465,17 @@ end $$;
 
 revoke all on function private.studio_novel_genres(jsonb), private.studio_apply_revision_language(),
   private.studio_sync_glossary_language(), private.studio_assert_novel_actor(uuid, uuid),
-  private.studio_lock_novel(uuid, uuid), private.studio_novel_pending_edit(public.novels)
+  private.studio_lock_novel(uuid, uuid), private.studio_novel_pending_edit(public.novels),
+  private.studio_novel_item(public.novels)
   from public, anon, authenticated, service_role;
 
 revoke all on function api.resolve_studio_novel(uuid, uuid, text),
   api.withdraw_studio_submission(uuid, public.target_type, uuid),
   api.list_studio_novels(uuid, public.moderation_status, timestamptz, uuid, int),
+  api.get_studio_novel(uuid, uuid),
   api.get_studio_novel_stats(uuid, uuid, date, date) from public, anon, authenticated;
 grant execute on function api.resolve_studio_novel(uuid, uuid, text),
   api.withdraw_studio_submission(uuid, public.target_type, uuid),
   api.list_studio_novels(uuid, public.moderation_status, timestamptz, uuid, int),
+  api.get_studio_novel(uuid, uuid),
   api.get_studio_novel_stats(uuid, uuid, date, date) to service_role;
