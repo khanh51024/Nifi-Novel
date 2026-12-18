@@ -10,6 +10,9 @@ const { createServerSupabaseClient, getServiceClient } = vi.hoisted(() => ({
   getServiceClient: vi.fn(),
 }));
 
+vi.mock("@/server/services/feature-flags", () => ({
+  getPublicFeatureFlags: async () => ({ maintenance: false, giphy: true }),
+}));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient }));
 vi.mock("@/server/db/service-client", () => ({ getServiceClient }));
 vi.mock("next/server", async (importOriginal) => ({

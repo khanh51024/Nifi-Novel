@@ -18,6 +18,9 @@ import { ApiProblem } from "@/server/http/errors";
 const { getClaims, rpc, settingsRead } = vi.hoisted(() => ({
   getClaims: vi.fn(), rpc: vi.fn(), settingsRead: vi.fn(),
 }));
+vi.mock("@/server/services/feature-flags", () => ({
+  getPublicFeatureFlags: async () => ({ maintenance: false, giphy: true }),
+}));
 vi.mock("next/server", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/server")>(), connection: async () => {},
 }));

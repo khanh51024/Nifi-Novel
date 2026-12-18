@@ -18,6 +18,7 @@ import { invalidateAiConfig } from "@/server/ai";
 import { ApiProblem } from "@/server/http/errors";
 import { CATALOG_CACHE_TAGS } from "./catalog";
 import { getStickerPublicUrl } from "./community";
+import { PUBLIC_CONFIG_CACHE_TAG } from "./feature-flags";
 import { parseDatabaseResult } from "./glossary";
 
 export function adminRpc(actor: Actor, name: string, args: Record<string, unknown> = {}) {
@@ -46,6 +47,7 @@ export async function setAdminConfig(actor: Actor, input: ConfigUpdateInput) {
     p_key: input.key, p_value: input.value, p_is_public: input.isPublic,
   }));
   if (input.key.startsWith("ai.")) invalidateAiConfig();
+  if (input.key.startsWith("feature.")) revalidateTag(PUBLIC_CONFIG_CACHE_TAG, { expire: 0 });
   return entry;
 }
 

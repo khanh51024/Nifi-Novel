@@ -11,6 +11,9 @@ import { chapterFingerprint } from "@/server/moderation/simhash";
 const { claims, roles, rpc, revalidateTag } = vi.hoisted(() => ({
   claims: vi.fn(), roles: vi.fn(), rpc: vi.fn(), revalidateTag: vi.fn(),
 }));
+vi.mock("@/server/services/feature-flags", () => ({
+  getPublicFeatureFlags: async () => ({ maintenance: false, giphy: true }),
+}));
 vi.mock("next/server", async (original) => ({
   ...await original<typeof import("next/server")>(), connection: async () => {},
 }));

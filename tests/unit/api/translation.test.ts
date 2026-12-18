@@ -9,6 +9,9 @@ import { ApiProblem } from "@/server/http/errors";
 const { rpc, requireActor, getActor, revalidateTag } = vi.hoisted(() => ({
   rpc: vi.fn(), requireActor: vi.fn(), getActor: vi.fn(), revalidateTag: vi.fn(),
 }));
+vi.mock("@/server/services/feature-flags", () => ({
+  getPublicFeatureFlags: async () => ({ maintenance: false, giphy: true }),
+}));
 vi.mock("next/server", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/server")>(), connection: async () => {}, after: vi.fn(),
 }));

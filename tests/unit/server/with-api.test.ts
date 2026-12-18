@@ -1,9 +1,11 @@
 import { NextRequest } from "next/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { GET } from "@/app/api/v1/health/route";
 import { withApi } from "@/server/http/with-api";
 
+const { getPublicFeatureFlags } = vi.hoisted(() => ({ getPublicFeatureFlags: vi.fn() }));
+vi.mock("@/server/services/feature-flags", () => ({ getPublicFeatureFlags }));
 vi.mock("next/server", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/server")>(),
   connection: async () => {},
@@ -11,6 +13,9 @@ vi.mock("next/server", async (importOriginal) => ({
 
 const url = "https://nifi.example/api/v1/health";
 
+beforeEach(() => {
+  getPublicFeatureFlags.mockReset().mockResolvedValue({ maintenance: false, giphy: true });
+});
 afterEach(() => vi.unstubAllEnvs());
 
 describe("withApi", () => {
@@ -34,6 +39,34 @@ describe("withApi", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it.each(["POST", "PUT", "PATCH", "DELETE"])("returns RFC 9457 during maintenance for %s", async (method) => {
+    vi.stubEnv("APP_ORIGIN", "https://nifi.example");
+    getPublicFeatureFlags.mockResolvedValue({ maintenance: true, giphy: true });
+    const handler = vi.fn();
+    const request = new NextRequest("https://nifi.example/api/v1/admin-extra", {
+      method, headers: { origin: "https://nifi.example" },
+    });
+    const response = await withApi(handler)(request, {});
+    expect(response.status).toBe(503);
+    expect(response.headers.get("content-type")).toBe("application/problem+json");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(await response.json()).toMatchObject({ type: "/errors/maintenance", code: "MAINTENANCE", status: 503 });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["PUT", "/api/v1/admin/config"], ["POST", "/api/v1/auth/mfa/verify"], ["GET", "/api/v1/comments"],
+  ])("allows %s %s during maintenance", async (method, path) => {
+    vi.stubEnv("APP_ORIGIN", "https://nifi.example");
+    getPublicFeatureFlags.mockResolvedValue({ maintenance: true, giphy: true });
+    const request = new NextRequest(`https://nifi.example${path}`, {
+      method, headers: { origin: "https://nifi.example" },
+    });
+    const response = await withApi(() => Response.json({ ok: true }))(request, {});
+    expect(response.status).toBe(200);
+    expect(getPublicFeatureFlags).not.toHaveBeenCalled();
   });
 
   it.each([null, "null", "https://other.example", "https://nifi.example:444", "http://nifi.example"])(

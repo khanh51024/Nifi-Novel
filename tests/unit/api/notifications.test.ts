@@ -11,6 +11,9 @@ import { notificationPrefsSchema } from "@/lib/contracts/notifications";
 const { getClaims, rpc, settingsRead, announcementRead, cacheLife, cacheTag } = vi.hoisted(() => ({
   getClaims: vi.fn(), rpc: vi.fn(), settingsRead: vi.fn(), announcementRead: vi.fn(), cacheLife: vi.fn(), cacheTag: vi.fn(),
 }));
+vi.mock("@/server/services/feature-flags", () => ({
+  getPublicFeatureFlags: async () => ({ maintenance: false, giphy: true }),
+}));
 vi.mock("next/server", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/server")>(), connection: async () => {},
 }));

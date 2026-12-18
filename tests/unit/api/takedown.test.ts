@@ -9,6 +9,9 @@ import { authorRequestFixtures, modTakedownFixtures } from "@/lib/contracts/fixt
 const { rpc, getClaims, roles, fetchMock } = vi.hoisted(() => ({
   rpc: vi.fn(), getClaims: vi.fn(), roles: vi.fn(), fetchMock: vi.fn(),
 }));
+vi.mock("@/server/services/feature-flags", () => ({
+  getPublicFeatureFlags: async () => ({ maintenance: false, giphy: true }),
+}));
 vi.mock("next/server", async (original) => ({ ...await original<typeof import("next/server")>(), connection: async () => {} }));
 vi.mock("@/server/db/service-client", () => ({ getServiceClient: () => ({ rpc }) }));
 vi.mock("@/lib/supabase/server", () => ({

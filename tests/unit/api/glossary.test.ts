@@ -7,6 +7,9 @@ import { POST as decide } from "@/app/api/v1/terms/[id]/decision/route";
 import { DELETE } from "@/app/api/v1/terms/[id]/route";
 
 const { rpc, getClaims } = vi.hoisted(() => ({ rpc: vi.fn(), getClaims: vi.fn() }));
+vi.mock("@/server/services/feature-flags", () => ({
+  getPublicFeatureFlags: async () => ({ maintenance: false, giphy: true }),
+}));
 vi.mock("next/server", async (original) => ({
   ...await original<typeof import("next/server")>(), connection: async () => {},
 }));

@@ -15,6 +15,9 @@ import { communityFixtureId } from "@/lib/contracts/fixtures/community";
 import { modReportFixtures, modUserProfileFixture, queueFixtures } from "@/lib/contracts/fixtures/moderation";
 
 const { rpc, getClaims, roles } = vi.hoisted(() => ({ rpc: vi.fn(), getClaims: vi.fn(), roles: vi.fn() }));
+vi.mock("@/server/services/feature-flags", () => ({
+  getPublicFeatureFlags: async () => ({ maintenance: false, giphy: true }),
+}));
 vi.mock("next/server", async (original) => ({ ...await original<typeof import("next/server")>(), connection: async () => {} }));
 vi.mock("@/server/db/service-client", () => ({ getServiceClient: () => ({ rpc }) }));
 vi.mock("@/server/db/public-client", () => ({ createPublicClient: () => ({

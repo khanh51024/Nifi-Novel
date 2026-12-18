@@ -16,6 +16,9 @@ const { after, rpc, storageFrom, download, selectNovelMaturity } = vi.hoisted(()
   download: vi.fn(),
   selectNovelMaturity: vi.fn(),
 }));
+vi.mock("@/server/services/feature-flags", () => ({
+  getPublicFeatureFlags: async () => ({ maintenance: false, giphy: true }),
+}));
 vi.mock("next/server", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/server")>(), after, connection: async () => {},
 }));

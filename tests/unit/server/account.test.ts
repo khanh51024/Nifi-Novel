@@ -16,6 +16,9 @@ import { GET as confirm } from "@/app/auth/confirm/route";
 import { GET as oauth } from "@/app/auth/oauth/[provider]/route";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
+vi.mock("@/server/services/feature-flags", () => ({
+  getPublicFeatureFlags: async () => ({ maintenance: false, giphy: true }),
+}));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: vi.fn() }));
 vi.mock("next/server", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/server")>(),
