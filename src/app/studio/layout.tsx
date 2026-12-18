@@ -3,7 +3,10 @@ import type { Metadata } from "next"
 
 import { t } from "@/components/i18n/t"
 import { StudioSignInRedirect } from "@/features/studio/glossary/studio-guard"
-import { StudioNav, StudioNavFallback } from "@/features/studio/glossary/studio-nav"
+import {
+  StudioShellNav,
+  StudioShellNavFallback,
+} from "@/features/studio/novels/studio-shell-nav"
 import { getActor } from "@/server/auth/get-actor"
 
 export const metadata: Metadata = {
@@ -41,8 +44,8 @@ export default function StudioLayout({
             {t("studio.layout.subheading")}
           </p>
         </div>
-        <Suspense fallback={<StudioNavFallback />}>
-          <StudioNav />
+        <Suspense fallback={<StudioShellNavFallback />}>
+          <StudioShellNav />
         </Suspense>
       </header>
 
