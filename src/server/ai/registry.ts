@@ -22,9 +22,20 @@ export function getMockMode(env: ProviderEnv = process.env): MockMode | undefine
   }
 }
 
-export type AiCandidate = { adapter: AiProviderAdapter; model: string };
+// Capabilities are explicit. New app_config model IDs are text-only until reviewed here.
+const geminiVisionModels = new Set([
+  "gemini-2.5-flash-lite",
+  "gemini-2.5-flash",
+  "gemini-2.5-pro",
+  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash-lite",
+]);
 
-export function selectCandidates(feature: AiFeature, config: AiConfig, env: ProviderEnv = process.env): AiCandidate[] {
+export type AiCandidate = { adapter: AiProviderAdapter; model: string; vision?: boolean };
+
+export function selectCandidates(
+  feature: AiFeature, config: AiConfig, env: ProviderEnv = process.env, requireVision = false,
+): AiCandidate[] {
   const candidates: AiCandidate[] = [];
   for (const provider of new Set(config.providers[feature])) {
     if (provider === "grok") {
@@ -37,14 +48,17 @@ export function selectCandidates(feature: AiFeature, config: AiConfig, env: Prov
     const key = (provider === "gemini" ? env.GOOGLE_GENERATIVE_AI_API_KEY : env.OPENROUTER_API_KEY)?.trim();
     if (!key) continue;
     const models = [...new Set(config.models[provider][feature])]
-      .filter((model) => isAllowedModel(provider, model)).slice(0, maxModelsPerProvider);
+      .filter((model) => isAllowedModel(provider, model))
+      .map((model) => ({ model, vision: provider === "gemini" && geminiVisionModels.has(model) }))
+      .filter(({ vision }) => !requireVision || vision)
+      .slice(0, maxModelsPerProvider);
     if (!models.length) continue;
     const adapter = provider === "gemini" ? createGeminiAdapter(key) : createOpenRouterAdapter(key);
-    for (const model of models) candidates.push({ adapter, model });
+    for (const model of models) candidates.push({ adapter, ...model });
   }
   return candidates;
 }
 
 export function createMockCandidate(mode: MockMode): AiCandidate {
-  return { adapter: createMockAdapter(mode), model: "mock" };
+  return { adapter: createMockAdapter(mode), model: "mock", vision: true };
 }

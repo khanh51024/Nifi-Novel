@@ -23,18 +23,30 @@ export class AiError extends Error {
   }
 }
 
-export type AiMessage = { role: "user" | "assistant"; content: string };
+export type AiImagePart = { type: "image"; data: Uint8Array; mediaType: string };
+export type AiMessagePart = { type: "text"; text: string } | AiImagePart;
+export type AiContent = string | readonly AiMessagePart[];
+export type AiMessage<Content extends AiContent = AiContent> = { role: "user" | "assistant"; content: Content };
 
-export type AiInput = {
+export type AiInput<Content extends AiContent = AiContent> = {
   system: string;
-  messages: readonly AiMessage[];
+  messages: readonly AiMessage<Content>[];
   maxOutputTokens?: number;
   temperature?: number;
   timeoutMs?: number;
 };
 
-export type AiRequest = AiInput & { model: string; maxOutputTokens: number; timeoutMs: number };
-export type AiObjectRequest = AiRequest & { mockOutput?: unknown };
+export type AiRequest<Content extends AiContent = string> = AiInput<Content> & {
+  model: string; maxOutputTokens: number; timeoutMs: number;
+};
+export type AiObjectRequest = AiRequest<AiContent> & { mockOutput?: unknown };
+
+export const tokensPerImage = 1_024;
+
+export function imageParts(messages: readonly AiMessage[]): AiImagePart[] {
+  return messages.flatMap(({ content }) => typeof content === "string"
+    ? [] : content.filter((part) => part.type === "image"));
+}
 
 export interface AiProviderAdapter {
   readonly id: AiProvider;
