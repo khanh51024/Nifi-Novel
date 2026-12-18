@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Locator, type Page, test } from "@playwright/test"
 
 import {
   commentPageSchema,
@@ -86,6 +86,29 @@ async function dismissToasts(page: Page) {
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, {
     timeout: 5_000,
   })
+}
+
+async function waitForDialogStable(page: Page, dialog: Locator) {
+  await expect(dialog).toBeVisible()
+  await dialog.evaluate(async (el) => {
+    await Promise.all(
+      el
+        .getAnimations({ subtree: true })
+        .map((animation) => animation.finished.catch(() => undefined))
+    )
+  })
+  await page
+    .locator('[data-slot="sheet-overlay"], [data-slot="dialog-overlay"]')
+    .evaluateAll(async (overlays) => {
+      await Promise.all(
+        overlays.flatMap((overlay) =>
+          overlay
+            .getAnimations({ subtree: true })
+            .map((animation) => animation.finished.catch(() => undefined))
+        )
+      )
+    })
+  await expect(dialog).toHaveCSS("opacity", "1")
 }
 
 test.describe("F20 ModerationNotice & Content Status (P5-10)", () => {
@@ -433,6 +456,8 @@ test.describe("F20 ModerationNotice & Content Status (P5-10)", () => {
       ).toBeVisible()
 
       await dismissToasts(page)
+      await expect(page.locator('[data-slot="dialog-overlay"]')).toHaveCount(0)
+      await waitForDialogStable(page, chapterPopover)
       await assertAccessible(page, /Quản lý chương/)
 
       await page.keyboard.press("Escape")
@@ -486,6 +511,7 @@ test.describe("F20 ModerationNotice & Content Status (P5-10)", () => {
       await expect(
         mobileSheet.getByText("Chương bị từ chối hoặc bị gỡ.")
       ).toBeVisible()
+      await waitForDialogStable(page, mobileSheet)
       await assertNoHorizontalOverflow(page)
       await assertAccessible(page, /Quản lý chương/)
 

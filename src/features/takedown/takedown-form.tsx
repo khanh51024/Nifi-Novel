@@ -84,6 +84,14 @@ function useSiteOrigin(): string {
   )
 }
 
+function useIsHydrated(): boolean {
+  return React.useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  )
+}
+
 function validateTakedownField(
   field: TakedownFieldName,
   values: TakedownFormValues,
@@ -151,9 +159,11 @@ function validateTakedownField(
 
 export function TakedownForm() {
   const siteOrigin = useSiteOrigin()
+  const isHydrated = useIsHydrated()
   const confirmationHeadingRef = React.useRef<HTMLHeadingElement>(null)
 
   const [values, setValues] = React.useState<TakedownFormValues>(INITIAL_VALUES)
+  const valuesRef = React.useRef<TakedownFormValues>(INITIAL_VALUES)
   const [touched, setTouched] = React.useState<
     Partial<Record<TakedownFieldName, boolean>>
   >({})
@@ -200,8 +210,9 @@ export function TakedownForm() {
     field: K,
     nextValue: TakedownFormValues[K]
   ) => {
-    const nextValues = { ...values, [field]: nextValue }
-    setValues(nextValues)
+    const nextValues = { ...valuesRef.current, [field]: nextValue }
+    valuesRef.current = nextValues
+    setValues((prev) => ({ ...prev, [field]: nextValue }))
     setSubmitAlert(null)
 
     if (touched[field] || errors[field]) {
@@ -225,7 +236,12 @@ export function TakedownForm() {
 
   const handleBlur = (field: TakedownFieldName) => {
     setTouched((prev) => ({ ...prev, [field]: true }))
-    const err = validateTakedownField(field, values, turnstileToken, siteOrigin)
+    const err = validateTakedownField(
+      field,
+      valuesRef.current,
+      turnstileToken,
+      siteOrigin
+    )
     setErrors((prev) => {
       const next = { ...prev }
       if (err) {
@@ -252,11 +268,13 @@ export function TakedownForm() {
       ...(isTurnstileEnabled ? (["turnstile"] as const) : []),
     ]
 
+    const currentValues = valuesRef.current
+
     const nextErrors: TakedownFormErrors = {}
     for (const field of fieldsToCheck) {
       const err = validateTakedownField(
         field,
-        values,
+        currentValues,
         turnstileToken,
         siteOrigin
       )
@@ -281,11 +299,11 @@ export function TakedownForm() {
     }
 
     const candidate = {
-      name: values.name.trim(),
-      email: values.email.trim(),
-      url: values.url.trim(),
+      name: currentValues.name.trim(),
+      email: currentValues.email.trim(),
+      url: currentValues.url.trim(),
       novelId: null,
-      description: values.description.trim(),
+      description: currentValues.description.trim(),
       truthConfirmed: true as const,
       turnstileToken: isTurnstileEnabled ? (turnstileToken ?? "") : "",
     }
@@ -302,6 +320,7 @@ export function TakedownForm() {
     setIsSubmitting(true)
     try {
       await submitTakedownRequest(parsed.data)
+      valuesRef.current = INITIAL_VALUES
       setValues(INITIAL_VALUES)
       setErrors({})
       setTouched({})
@@ -413,7 +432,12 @@ export function TakedownForm() {
   return (
     <Card>
       <CardContent className="p-5 sm:p-7">
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5" noValidate>
+        <form
+          data-hydrated={isHydrated ? "true" : undefined}
+          onSubmit={(e) => void handleSubmit(e)}
+          className="space-y-5"
+          noValidate
+        >
           <InlineAlert
             variant="info"
             description={t("takedown.priorityNote")}
@@ -592,6 +616,9 @@ export function TakedownForm() {
               type="submit"
               variant="primary"
               disabled={isSubmitting}
+              onMouseDown={(event) => {
+                event.preventDefault()
+              }}
               className="min-w-48"
             >
               {isSubmitting ? (

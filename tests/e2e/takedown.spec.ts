@@ -70,6 +70,7 @@ test.describe("UI-27 Copyright Takedown Request (/ban-quyen/yeu-cau-go)", () => 
         level: 1,
       })
     ).toBeVisible()
+    await expect(page.locator('form[data-hydrated="true"]')).toBeVisible()
 
     // Public route must NOT attach noindex
     const robotsLocator = page.locator('meta[name="robots"]')
@@ -236,6 +237,7 @@ test.describe("UI-27 Copyright Takedown Request (/ban-quyen/yeu-cau-go)", () => 
 
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto("/ban-quyen/yeu-cau-go")
+    await expect(page.locator('form[data-hydrated="true"]')).toBeVisible()
 
     await page.getByLabel(/Họ và tên/).fill("Lê Thị Hoa")
     await page.getByLabel(/Email liên hệ/).fill("hoa.banquyen@example.invalid")
@@ -261,6 +263,12 @@ test.describe("UI-27 Copyright Takedown Request (/ban-quyen/yeu-cau-go)", () => 
         .first()
     ).toBeVisible()
     await dismissToasts(page)
+    await expect(
+      page
+        .locator("main")
+        .getByText(/Xác minh bảo mật chưa hợp lệ hoặc đã hết hạn/)
+        .first()
+    ).toBeVisible()
 
     // Attempt 2 -> 429 Rate limited
     await submitButton.click()

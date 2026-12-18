@@ -522,7 +522,7 @@ function InteractiveModerationNotice({
       nodes.push(
         <span
           key={`appealed-${reason.queueId}`}
-          className="inline-flex items-center gap-1 text-xs font-medium text-foreground/80"
+          className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground"
         >
           <CheckCircle2Icon aria-hidden="true" className="size-3.5 shrink-0" />
           <span>{t("contentStatus.appealedLabel")}</span>
@@ -628,7 +628,7 @@ function InteractiveModerationNotice({
 
                 {moderatorReason ? (
                   <p className="mt-1.5 whitespace-pre-wrap break-words rounded-md border border-border/70 bg-background px-2.5 py-1.5 text-xs leading-relaxed text-foreground">
-                    <span className="font-medium text-foreground/80">
+                    <span className="font-medium text-muted-foreground">
                       {t("contentStatus.moderatorReasonLabel")}{" "}
                     </span>
                     <span>{moderatorReason}</span>
@@ -652,8 +652,12 @@ function InteractiveModerationNotice({
       type="button"
       variant="ghost"
       size={size}
-      aria-expanded={open}
-      aria-haspopup="dialog"
+      // On WebKit, mousedown on an unfocusable-by-click button bubbles focus to
+      // <main tabIndex={-1}>, which can scroll the viewport before mouseup and
+      // prevent the click event from reaching the trigger.
+      onMouseDown={(event) => {
+        event.preventDefault()
+      }}
       className={cn(
         "min-h-8 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground",
         className
@@ -696,13 +700,13 @@ function InteractiveModerationNotice({
               const trigger = triggerRef.current
               if (trigger && trigger.isConnected) {
                 event.preventDefault()
-                trigger.focus()
+                trigger.focus({ preventScroll: true })
               }
             }}
           >
             <SheetHeader className="pb-2">
               <SheetTitle>{t("contentStatus.title")}</SheetTitle>
-              <SheetDescription className="text-foreground/80">
+              <SheetDescription>
                 {t("contentStatus.description")}
               </SheetDescription>
             </SheetHeader>
@@ -730,7 +734,7 @@ function InteractiveModerationNotice({
               const trigger = triggerRef.current
               if (trigger && trigger.isConnected) {
                 event.preventDefault()
-                trigger.focus()
+                trigger.focus({ preventScroll: true })
               }
             }}
           >
@@ -738,7 +742,7 @@ function InteractiveModerationNotice({
               <PopoverTitle className="text-sm font-semibold text-foreground">
                 {t("contentStatus.title")}
               </PopoverTitle>
-              <PopoverDescription className="text-xs text-foreground/80">
+              <PopoverDescription className="text-xs">
                 {t("contentStatus.description")}
               </PopoverDescription>
             </PopoverHeader>
