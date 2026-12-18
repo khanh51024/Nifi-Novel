@@ -4,6 +4,9 @@ import { POST } from "@/app/api/v1/me/history/sync/route";
 import { historySyncFixture } from "@/lib/contracts/fixtures/library";
 
 const { getClaims, rpc } = vi.hoisted(() => ({ getClaims: vi.fn(), rpc: vi.fn() }));
+vi.mock("@/server/services/feature-flags", () => ({
+  getPublicFeatureFlags: async () => ({ maintenance: false, giphy: true }),
+}));
 vi.mock("next/server", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/server")>(), connection: async () => {},
 }));

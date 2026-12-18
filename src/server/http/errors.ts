@@ -12,6 +12,7 @@ const problems = {
   QUOTA_EXCEEDED: [429, "Bạn đã dùng hết hạn mức hôm nay."],
   TRANSLATION_IN_PROGRESS: [409, "Chương đang được dịch, kết quả sẽ hiện ngay khi xong."],
   AI_UNAVAILABLE: [503, "Dịch vụ dịch đang bận. Vui lòng thử lại sau ít phút."],
+  MAINTENANCE: [503, "Hệ thống đang bảo trì. Vui lòng thử lại sau."],
   INTERNAL: [500, "Đã có lỗi xảy ra. Vui lòng thử lại."],
   MFA_REQUIRED: [403, "Bạn cần xác thực hai lớp để thực hiện thao tác này.", "FORBIDDEN"],
   ACCOUNT_BANNED: [403, "Tài khoản đang bị khóa.", "FORBIDDEN"],
@@ -19,12 +20,13 @@ const problems = {
   CONFLICT: [409, "Dữ liệu bị trùng hoặc đã thay đổi.", "VALIDATION_FAILED"],
 } as const satisfies Record<string, readonly [number, string, ErrorCode?]>;
 
-type ProblemKind = keyof typeof problems;
+type ProblemKind = Exclude<keyof typeof problems, "MAINTENANCE">;
+type ProblemOptions = { detail?: string; retryAfter?: number; fields?: string[] };
 
 export class ApiProblem extends Error {
   constructor(
     readonly kind: ProblemKind,
-    readonly options: { detail?: string; retryAfter?: number } = {},
+    readonly options: ProblemOptions = {},
   ) {
     super(problems[kind][1]);
     this.name = "ApiProblem";
@@ -49,8 +51,11 @@ export function toApiProblem(error: unknown): ApiProblem {
     case "PT409":
       return new ApiProblem("CONFLICT");
     case "23514":
-    case "PT400":
       return new ApiProblem("VALIDATION_FAILED");
+    case "PT400":
+      return new ApiProblem("VALIDATION_FAILED", "details" in error && error.details === "gif"
+        ? { detail: "Tính năng gửi GIF đang tắt.", fields: ["gif"] }
+        : {});
     case "42501":
     case "PT403":
       return new ApiProblem("FORBIDDEN");
@@ -73,15 +78,24 @@ export function toApiProblem(error: unknown): ApiProblem {
 }
 
 export function problemResponse(problem: ApiProblem, requestId: string): Response {
-  const [status, title, code] = problems[problem.kind];
-  const type = `/errors/${problem.kind.toLowerCase().replaceAll("_", "-")}`;
-  const body: ApiError = {
+  return respondWithProblem(problem.kind, requestId, problem.options);
+}
+
+export function maintenanceProblemResponse(requestId: string): Response {
+  return respondWithProblem("MAINTENANCE", requestId);
+}
+
+function respondWithProblem(kind: keyof typeof problems, requestId: string, options: ProblemOptions = {}): Response {
+  const [status, title, code] = problems[kind];
+  const type = `/errors/${kind.toLowerCase().replaceAll("_", "-")}`;
+  const body: Omit<ApiError, "code"> & { code: ErrorCode | "MAINTENANCE"; fields?: string[] } = {
     type,
     title,
     status,
-    code: code ?? problem.kind as ErrorCode,
-    detail: problem.options.detail ?? title,
+    code: code ?? kind as ErrorCode | "MAINTENANCE",
+    detail: options.detail ?? title,
     requestId,
+    ...(options.fields && { fields: options.fields }),
   };
 
   const headers = new Headers({
@@ -89,8 +103,8 @@ export function problemResponse(problem: ApiProblem, requestId: string): Respons
     "Cache-Control": "private, no-store",
     "X-Request-Id": requestId,
   });
-  if (problem.options.retryAfter !== undefined) {
-    headers.set("Retry-After", String(problem.options.retryAfter));
+  if (options.retryAfter !== undefined) {
+    headers.set("Retry-After", String(options.retryAfter));
   }
   return Response.json(body, { status, headers });
 }

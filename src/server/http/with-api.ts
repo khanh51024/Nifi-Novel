@@ -2,7 +2,8 @@ import "server-only";
 
 import { connection, type NextRequest } from "next/server";
 import { requireActor, type Actor, type ActorRequirements } from "@/server/auth/get-actor";
-import { problemResponse, toApiProblem } from "./errors";
+import { getPublicFeatureFlags } from "@/server/services/feature-flags";
+import { maintenanceProblemResponse, problemResponse, toApiProblem } from "./errors";
 import { assertSameOrigin, isWriteMethod } from "./origin";
 
 type ApiOptions = { auth?: true | ActorRequirements };
@@ -24,7 +25,14 @@ export function withApi<Route = unknown>(
     const isWrite = isWriteMethod(request.method);
 
     try {
-      if (isWrite) assertSameOrigin(request);
+      if (isWrite) {
+        assertSameOrigin(request);
+        const { pathname } = request.nextUrl;
+        if (/^\/api\/v1(?:\/|$)/.test(pathname) && !/^\/api\/v1\/(?:admin|auth)(?:\/|$)/.test(pathname)
+          && (await getPublicFeatureFlags()).maintenance) {
+          return maintenanceProblemResponse(requestId);
+        }
+      }
       const actor = options.auth ? await requireActor(options.auth === true ? {} : options.auth) : null;
       const response = await handler(request, { requestId, actor, route });
       const headers = new Headers(response.headers);

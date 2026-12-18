@@ -8,6 +8,9 @@ import { GET as list } from "@/app/api/v1/studio/novels/[id]/translation-feedbac
 const { rpc, filterKeywords, revalidateTag, getClaims } = vi.hoisted(() => ({
   rpc: vi.fn(), filterKeywords: vi.fn(), revalidateTag: vi.fn(), getClaims: vi.fn(),
 }));
+vi.mock("@/server/services/feature-flags", () => ({
+  getPublicFeatureFlags: async () => ({ maintenance: false, giphy: true }),
+}));
 vi.mock("next/server", async (original) => ({
   ...await original<typeof import("next/server")>(), connection: async () => {},
 }));

@@ -15,6 +15,9 @@ vi.mock("next/server", async (original) => ({
   ...await original<typeof import("next/server")>(), connection: async () => {}, after,
 }));
 vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
+vi.mock("@/server/services/feature-flags", () => ({
+  getPublicFeatureFlags: async () => ({ maintenance: false, giphy: true }),
+}));
 vi.mock("@/server/db/service-client", () => ({ getServiceClient: () => ({ rpc }) }));
 vi.mock("@/server/moderation/ai-moderate", () => ({ moderateText }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -133,6 +136,16 @@ describe("comment API writes", () => {
     expect(moderateText).not.toHaveBeenCalled();
     await after.mock.calls[0][0]();
     expect(moderateText).toHaveBeenCalledExactlyOnceWith({ targetType: "comment", targetId: id, text: null, editedAt, gif, novelId });
+  });
+
+  it("reports the gif field when the comment RPC rejects GIF during a flag change", async () => {
+    rpc.mockResolvedValueOnce({ error: { code: "PT400", details: "gif" } });
+    const response = await POST(request("/comments", "POST", { ...create, gif: gifFixture }, {
+      "Idempotency-Key": key,
+    }), {});
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "VALIDATION_FAILED", fields: ["gif"] });
+    expect(after).not.toHaveBeenCalled();
   });
 
   it("does not requeue a replay with text", async () => {

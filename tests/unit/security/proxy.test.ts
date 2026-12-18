@@ -29,14 +29,17 @@ beforeEach(() => {
   getClaims.mockResolvedValue({ data: { claims: { sub: "user-id", aal: "aal2" } }, error: null });
 });
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 describe("security headers and route matching", () => {
-  it.each(["/", "/truyen/mau", "/moderation", "/api/v1/health", "/_next/static/app.js"])(
-    "serves static security headers without running the proxy on %s",
+  it.each(["/", "/truyen/mau", "/truyen/mau/chuong-1", "/moderation", "/api/v1/health", "/_next/static/app.js"])(
+    "serves static security headers on %s",
     async (path) => {
       const url = origin + path;
-      expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(false);
+      expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(path.startsWith("/truyen/"));
 
       const { headers } = await unstable_getResponseFromNextConfig({ nextConfig, url });
       expect(nextConfig.poweredByHeader).toBe(false);
@@ -63,6 +66,54 @@ describe("security headers and route matching", () => {
     const { headers } = await unstable_getResponseFromNextConfig({ nextConfig, url });
     expect(headers.has(reportOnly)).toBe(false);
     expect(headers.get("X-Frame-Options")).toBe("DENY");
+  });
+});
+
+describe("public novel slug redirects", () => {
+  it("returns and caches a 301 while preserving the chapter and query", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(Response.json([{ novels: { slug: "slug-moi" } }]));
+    vi.stubGlobal("fetch", fetch);
+    const response = await proxy(new NextRequest(origin + "/truyen/slug-cu/chuong-2?tab=binh-luan", { method: "HEAD" }));
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe(origin + "/truyen/slug-moi/chuong-2?tab=binh-luan");
+    expect((await proxy(new NextRequest(origin + "/truyen/slug-cu"))).headers.get("location")).toBe(origin + "/truyen/slug-moi");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls.map(([url]) => [url.pathname, url.searchParams.get("slug") ?? url.searchParams.get("old_slug")]))
+      .toEqual([["/rest/v1/novels", "eq.slug-cu"], ["/rest/v1/novel_slug_history", "eq.slug-cu"]]);
+    expect(fetch.mock.calls[0][1].headers).toEqual({ apikey: "mock-publishable-key" });
+    expect(response.headers.has("cache-control")).toBe(false);
+    expect(getClaims).not.toHaveBeenCalled();
+  });
+
+  it("caches misses for five minutes and skips history for a current slug", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(10_000);
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(Response.json([{ slug: "slug-khong-co" }]));
+    vi.stubGlobal("fetch", fetch);
+    const request = new NextRequest(origin + "/truyen/slug-khong-co");
+    const first = await proxy(request);
+    expect(first.headers.get("x-middleware-next")).toBe("1");
+    expect(first.headers.has("x-middleware-request-x-nonce")).toBe(false);
+    expect(first.headers.has("cache-control")).toBe(false);
+    await proxy(request);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    now.mockReturnValue(310_000);
+    await proxy(request);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("falls through on timeout and retries on the next request", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const fetch = vi.fn().mockImplementationOnce((_url: URL, { signal }: RequestInit) =>
+      new Promise((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason), { once: true })),
+    ).mockResolvedValueOnce(Response.json([{ slug: "slug-timeout" }]));
+    vi.stubGlobal("fetch", fetch);
+    const request = new NextRequest(origin + "/truyen/slug-timeout");
+    expect((await proxy(request)).headers.get("x-middleware-next")).toBe("1");
+    expect(timeout).toHaveBeenCalledWith(300);
+    await proxy(request);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 });
 

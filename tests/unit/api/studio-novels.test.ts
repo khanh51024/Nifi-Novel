@@ -21,6 +21,9 @@ const { rpc, from, claims, roleRows, upload, sign, signBatch, revalidateTag, rev
   signBatch: vi.fn(), revalidateTag: vi.fn(), revalidatePath: vi.fn(),
 }));
 
+vi.mock("@/server/services/feature-flags", () => ({
+  getPublicFeatureFlags: async () => ({ maintenance: false, giphy: true }),
+}));
 vi.mock("next/server", async (original) => ({
   ...await original<typeof import("next/server")>(), connection: async () => {},
 }));

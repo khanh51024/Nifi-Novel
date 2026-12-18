@@ -97,6 +97,7 @@ it("validates config writes and projects only vetted config values", async () =>
   expect(mocks.rpc).toHaveBeenLastCalledWith("set_config", {
     ...staff, p_key: config.key, p_value: config.value, p_is_public: config.isPublic,
   });
+  expect(mocks.revalidateTag).toHaveBeenCalledWith("config:public", { expire: 0 });
 });
 
 it("manages genres and expires the public catalog tag only after a successful write", async () => {

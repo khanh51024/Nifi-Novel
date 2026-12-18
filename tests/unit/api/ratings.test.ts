@@ -7,6 +7,9 @@ import { myRatingFixture, ratingFixtures } from "@/lib/contracts/fixtures/rating
 const { rpc, getClaims, after, moderateText, revalidateTag } = vi.hoisted(() => ({
   rpc: vi.fn(), getClaims: vi.fn(), after: vi.fn(), moderateText: vi.fn(), revalidateTag: vi.fn(),
 }));
+vi.mock("@/server/services/feature-flags", () => ({
+  getPublicFeatureFlags: async () => ({ maintenance: false, giphy: true }),
+}));
 vi.mock("next/server", async (original) => ({
   ...await original<typeof import("next/server")>(), connection: async () => {}, after,
 }));
