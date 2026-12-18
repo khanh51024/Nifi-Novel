@@ -112,16 +112,16 @@ describe("catalog public reads", () => {
 
   it("maps novel details and first/latest chapters with translated TOC titles", async () => {
     reply([{ ...novelRow, description: "Mô tả", author_name: "A", published_at: date,
-      uploader: { username: "uploader", display_name: "Người đăng" } }],
+      uploader: { id: "5b1c2d3e-4f50-4a61-8b72-9c83d4e5f601", username: "uploader", display_name: "Người đăng" } }],
     [chapterRow], [{ ...chapterRow, number: 5, chapter_translations: [] }]);
     const result = await getNovel("truyen-mau");
     expect(new URL(requestAt(0).url).searchParams.get("select"))
-      .toContain("uploader:profiles!novels_uploader_id_fkey(username,display_name)");
+      .toContain("uploader:profiles!novels_uploader_id_fkey(id,username,display_name)");
     expect(result.kind).toBe("ok");
     if (result.kind !== "ok") throw new Error("Expected a published novel");
     expect(novelDetailSchema.parse(result.novel)).toMatchObject({
       genres: [{ slug: "tien-hiep", name: "Tiên hiệp" }], authorName: "A", viewCount: 52,
-      uploader: { username: "uploader", displayName: "Người đăng" },
+      uploader: { id: "5b1c2d3e-4f50-4a61-8b72-9c83d4e5f601", username: "uploader", displayName: "Người đăng" },
       firstChapter: { number: 2, title: "Một chương" }, latestChapter: { number: 5, title: "A chapter" },
     });
   });

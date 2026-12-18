@@ -59,7 +59,7 @@ type DetailRow = NovelRow & {
   author_name: string | null;
   description: string | null;
   published_at: string | null;
-  uploader: { username: string; display_name: string } | null;
+  uploader: { id: string; username: string; display_name: string } | null;
 };
 type ChapterRow = {
   id: string;
@@ -252,7 +252,7 @@ async function getPublicNovel(slug: string): Promise<NovelResult> {
 
 async function readNovel(client: CatalogClient, slug: string, includeMature: boolean): Promise<NovelResult> {
   const columns = `${cardColumns},description,author_name,published_at,
-    uploader:profiles!novels_uploader_id_fkey(username,display_name)`;
+    uploader:profiles!novels_uploader_id_fkey(id,username,display_name)`;
   const row = await read(publicNovels(client, columns, includeMature)
     .eq("slug", slug).maybeSingle().overrideTypes<DetailRow | null, { merge: false }>());
 
@@ -280,7 +280,7 @@ async function readNovel(client: CatalogClient, slug: string, includeMature: boo
       genres: genreLabels(row),
       description: row.description,
       authorName: row.author_name,
-      uploader: row.uploader && { username: row.uploader.username, displayName: row.uploader.display_name },
+      uploader: row.uploader && { id: row.uploader.id, username: row.uploader.username, displayName: row.uploader.display_name },
       ratingCount: row.novel_stats.rating_count,
       viewCount: row.novel_stats.view_count,
       publishedAt: row.published_at,

@@ -76,7 +76,7 @@ export const novelDetailFixtures: NovelDetail[] = novelCardFixtures.map((novel, 
     ? "Một nhân viên nhà ga nhận được tín hiệu từ chuyến tàu đã biến mất nhiều năm trước."
     : `${novel.title} mở đầu bằng một cuộc gặp làm đổi hướng câu chuyện.`,
   authorName: authorNames[index],
-  uploader: { username: "nguoidang", displayName: "Người đăng mẫu" },
+  uploader: { id: "5b1c2d3e-4f50-4a61-8b72-9c83d4e5f601", username: "nguoidang", displayName: "Người đăng mẫu" },
   ratingCount: novel.ratingAvg === null ? 0 : 10 * (index + 1),
   viewCount: (index + 1) * 120,
   publishedAt,
