@@ -7,6 +7,7 @@ import {
   BookOpenIcon,
   BookTextIcon,
   FilePenLineIcon,
+  ListOrderedIcon,
   MessageSquareWarningIcon,
 } from "lucide-react"
 
@@ -42,6 +43,12 @@ export function StudioShellNav() {
             label: t("studio.novels.navNovelInfo"),
             icon: FilePenLineIcon,
             exact: true,
+          },
+          {
+            href: `${basePath}/chuong`,
+            label: t("studio.chapters.navLabel"),
+            icon: ListOrderedIcon,
+            exact: false,
           },
           {
             href: `${basePath}/thuat-ngu`,
