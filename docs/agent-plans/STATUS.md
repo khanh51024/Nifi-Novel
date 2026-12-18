@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P5 — Đăng truyện** · Cập nhật: 2026-12-18
 Việc kế tiếp: Codex P5-00 → P5-01 → P5-02 → P5-03 → P5-04 → P5-05 → P5-06 → P5-07; Antigravity P5-08 → P5-09 → P5-10 → P5-11 → P5-12 → P5-13.
-Đang chạy: Codex P5-02; Antigravity P5-09 (chờ dán prompt). Staging (bsqvzhyzduoobneuhosv) đã đủ 21 migration tới 20261218000004_p4_05_ratings (2026-12-18); chưa deploy Vercel.
+Đang chạy: Codex P5-03; Antigravity P5-09 (chờ dán prompt). Staging (bsqvzhyzduoobneuhosv) đã đủ 21 migration tới 20261218000004_p4_05_ratings (2026-12-18); chưa deploy Vercel.
 Câu hỏi chờ người dùng: đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (xem `docs/turnstile.md`) trước khi test thật P5-05.
 
 <!-- END-SUMMARY -->
@@ -57,8 +57,8 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P4-06 | G | done | main (merge ag/P4-06-ratings-ui) | E2E_PROD 169 passed; còn axe Firefox + TTS tốc độ flaky (P6); vòng sửa: so tác giả theo uploader.id (orchestrator thêm id vào contract), stub ảnh nhãn dán local |
 | P5-00 | X | done | main (merge codex/P5-00) | 377 test; orchestrator: `turnstileToken` cho phép rỗng (bỏ qua siteverify chỉ ở localhost), `messageKey` → `contentStatus.<CODE>`; trạng thái dùng enum `moderation_status` (có draft) |
 | P5-01 | X | done | main (merge codex/P5-01, 1 vòng fix) | migration 20261219000001; pgTAP 2033 PASS, 397 unit, build, luồng thật seed-author (bìa→gửi→rút→gửi lại→ẩn→xóa; chặn reader/anon/.txt giả PNG); thêm GET /studio/novels/{id} + mã PENDING_REVIEW |
-| P5-02 | X | running | — | dep P5-01 · chương, import, order, SimHash |
-| P5-03 | X | todo | — | dep P5-01 · AI Gateway nhận ảnh, kiểm duyệt ảnh bìa + GIF bình luận (ảnh AI được phép) |
+| P5-02 | X | done | main (merge codex/P5-02) | migration 20261219000002; pgTAP 2154 PASS, 413 unit, build; luồng thật: tạo/nhập .txt (BOM, non-UTF8 400)/sửa/sắp xếp/gửi/rút/xóa, cảnh báo trùng exact giữa 2 người đăng. Nit: tiêu đề mặc định "Chương N" không đổi khi sắp xếp; 409 truyện chưa gửi có thông điệp chung |
+| P5-03 | X | running | — | dep P5-01 · AI Gateway nhận ảnh, kiểm duyệt ảnh bìa + GIF bình luận (ảnh AI được phép) |
 | P5-04 | X | todo | — | dep P5-02, P5-03 · AI kiểm duyệt truyện/chương after(), chép bìa, content-status, preview /mod |
 | P5-05 | X | todo | — | dep P5-04 · takedown + Turnstile siteverify, /mod/takedown, yêu cầu tác giả |
 | P5-06 | X | todo | — | dep P5-05 · /admin users/roles/trust/author-requests/announcements/featured |
