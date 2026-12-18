@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P5 — Đăng truyện** · Cập nhật: 2026-12-18
 Việc kế tiếp: Codex P5-00 → P5-01 → P5-02 → P5-03 → P5-04 → P5-05 → P5-06 → P5-07; Antigravity P5-08 → P5-09 → P5-10 → P5-11 → P5-12 → P5-13.
-Đang chạy: Codex P5-04; Antigravity P5-10 (chờ dán prompt); Antigravity P5-09 (chờ dán prompt). Staging (bsqvzhyzduoobneuhosv) đã đủ 21 migration tới 20261218000004_p4_05_ratings (2026-12-18); chưa deploy Vercel.
+Đang chạy: Codex P5-05; Antigravity P5-10 (chờ dán Implementation Plan). Staging (bsqvzhyzduoobneuhosv) đã đủ 21 migration tới 20261218000004_p4_05_ratings (2026-12-18); chưa deploy Vercel.
 Câu hỏi chờ người dùng: đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (xem `docs/turnstile.md`) trước khi test thật P5-05.
 
 <!-- END-SUMMARY -->
@@ -59,8 +59,8 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P5-01 | X | done | main (merge codex/P5-01, 1 vòng fix) | migration 20261219000001; pgTAP 2033 PASS, 397 unit, build, luồng thật seed-author (bìa→gửi→rút→gửi lại→ẩn→xóa; chặn reader/anon/.txt giả PNG); thêm GET /studio/novels/{id} + mã PENDING_REVIEW |
 | P5-02 | X | done | main (merge codex/P5-02) | migration 20261219000002; pgTAP 2154 PASS, 413 unit, build; luồng thật: tạo/nhập .txt (BOM, non-UTF8 400)/sửa/sắp xếp/gửi/rút/xóa, cảnh báo trùng exact giữa 2 người đăng. Nit: tiêu đề mặc định "Chương N" không đổi khi sắp xếp; 409 truyện chưa gửi có thông điệp chung |
 | P5-03 | X | done | main (merge codex/P5-03, 1 vòng fix) | AI Gateway nhận ảnh (chỉ Gemini vision), normalize sharp, GIPHY host-locked 5s/2MB, prompt thẻ ngẫu nhiên + OCR qua từ cấm, fail closed; 446 unit, build, E2E comments; fix: khóa chống lặp GIF theo id+editedAt+gif; moderateCover nối ở P5-04 |
-| P5-04 | X | running | — | dep P5-02, P5-03 · AI kiểm duyệt truyện/chương after(), chép bìa, content-status, preview /mod |
-| P5-05 | X | todo | — | dep P5-04 · takedown + Turnstile siteverify, /mod/takedown, yêu cầu tác giả |
+| P5-04 | X | done | main (merge codex/P5-04) | claim snapshot ≤10 chương/lượt, record_auto_moderation kiểm contentHash+baseHash, nặng nhất thắng văn bản+bìa, fail closed; duyệt → chép covers-draft→covers + revalidate; explain_content_status 4 loại; preview /mod ký URL bìa; pgTAP 2217, unit 461, build; luồng thật AI_MOCK: tự duyệt (trust 2) bìa công khai, mock-reject/bìa đỏ → rejected + canAppeal, bản sửa vi phạm giữ bản cũ. Nit: chép bìa lỗi → bìa null, không thử lại |
+| P5-05 | X | running | — | dep P5-04 · takedown + Turnstile siteverify, /mod/takedown, yêu cầu tác giả |
 | P5-06 | X | todo | — | dep P5-05 · /admin users/roles/trust/author-requests/announcements/featured |
 | P5-07 | X | todo | — | dep P5-06 · /admin config/genres/stickers(ảnh)/banned-terms/stats |
 | P5-08 | G | done | main (merge ag/P5-08-studio-novels) | UI-13/UI-14/yêu cầu tác giả; E2E full 185 pass (Firefox axe crash = backlog P6), UI thật với API P5-01 đạt; orchestrator: acceptLabel cho FileDrop, sửa phụ đề studio; yêu cầu tác giả cần P5-05 |
