@@ -20,11 +20,35 @@ import {
   trackRuntimeErrors,
 } from "./helpers/runtime"
 
-const LIVE_NOVEL_SLUG_BY_PROJECT: Record<string, string> = {
-  chromium: CATALOG_E2E_DATA.lanternNovel.slug,
-  firefox: CATALOG_E2E_DATA.vietnameseNovel.slug,
-  webkit: CATALOG_E2E_DATA.novelLifecycle.redirectTargetSlug,
-  mobile: CATALOG_E2E_DATA.featuredNovel.slug,
+const LIVE_NOVEL_POOL = [
+  CATALOG_E2E_DATA.lanternNovel.slug,
+  CATALOG_E2E_DATA.vietnameseNovel.slug,
+  CATALOG_E2E_DATA.novelLifecycle.redirectTargetSlug,
+  CATALOG_E2E_DATA.featuredNovel.slug,
+] as const
+
+const PROJECT_NOVEL_OFFSET: Record<string, number> = {
+  chromium: 0,
+  firefox: 1,
+  webkit: 2,
+  mobile: 3,
+}
+
+function selectLiveNovelSlug(projectName: string, repeatEachIndex: number): string {
+  const offset = PROJECT_NOVEL_OFFSET[projectName] ?? 0
+  return LIVE_NOVEL_POOL[(offset + repeatEachIndex) % LIVE_NOVEL_POOL.length]
+}
+
+async function stubMissingLocalStickers(page: Page) {
+  // Local Supabase Storage does not seed .webp files for stickers (see comments.spec.ts:1407);
+  // without this, p110-lantern's seeded sticker comment triggers HTTP 400 from local Storage in WebKit.
+  await page.route("**/storage/v1/object/public/stickers/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "image/webp",
+      body: Buffer.from("invalid-webp-for-fallback-test"),
+    })
+  })
 }
 
 async function dismissToasts(page: Page) {
@@ -107,9 +131,12 @@ test.describe("Ratings UI (P4-06)", () => {
     browserName,
   }, testInfo) => {
     const runtime = await trackRuntimeErrors(page)
+    await stubMissingLocalStickers(page)
     const { lanternNovel } = CATALOG_E2E_DATA
-    const liveSlug =
-      LIVE_NOVEL_SLUG_BY_PROJECT[testInfo.project.name] ?? lanternNovel.slug
+    const liveSlug = selectLiveNovelSlug(
+      testInfo.project.name,
+      testInfo.repeatEachIndex
+    )
 
     if (testInfo.project.name !== "mobile") {
       await page.setViewportSize({ width: 1280, height: 720 })
@@ -296,6 +323,7 @@ test.describe("Ratings UI (P4-06)", () => {
     baseURL,
   }, testInfo) => {
     const runtime = await trackRuntimeErrors(page)
+    await stubMissingLocalStickers(page)
     const { origin } = resolveBaseOrigin(baseURL)
     const { lanternNovel } = CATALOG_E2E_DATA
 

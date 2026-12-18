@@ -4,7 +4,6 @@ import {
   RatingsSection,
 } from "@/features/ratings/ratings-section"
 import { getActor } from "@/server/auth/get-actor"
-import { getCurrentAccount } from "@/server/services/account"
 
 export function RatingsSectionSkeleton({ className }: { className?: string }) {
   return (
@@ -27,7 +26,7 @@ export function RatingsSectionSkeleton({ className }: { className?: string }) {
 
 export interface RatingsSectionLoaderProps {
   novelSlug: string
-  novelUploaderUsername: string | null
+  novelUploaderId: string | null
   ratingAvg: number | null
   ratingCount: number
   returnTo: string
@@ -39,22 +38,16 @@ export interface RatingsSectionLoaderProps {
  */
 export async function RatingsSectionLoader({
   novelSlug,
-  novelUploaderUsername,
+  novelUploaderId,
   ratingAvg,
   ratingCount,
   returnTo,
 }: RatingsSectionLoaderProps) {
   const actor = await getActor()
-  let isNovelAuthor = false
-
-  if (actor && novelUploaderUsername) {
-    try {
-      const account = await getCurrentAccount(actor)
-      isNovelAuthor = account.profile.username === novelUploaderUsername
-    } catch {
-      isNovelAuthor = false
-    }
-  }
+  const isNovelAuthor =
+    actor !== null &&
+    novelUploaderId !== null &&
+    actor.userId === novelUploaderId
 
   return (
     <RatingsSection

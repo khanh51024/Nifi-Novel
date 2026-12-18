@@ -1,6 +1,5 @@
 import { ReaderPersonalBridge } from "@/features/reader/reader-personal-bridge"
 import { getActor } from "@/server/auth/get-actor"
-import { getCurrentAccount } from "@/server/services/account"
 import { getNovel } from "@/server/services/catalog"
 import {
   getBookmarks,
@@ -43,17 +42,12 @@ export async function ReaderPersonalSync({
     getBookmarks(actor, { novelId }),
     getNovelProgress(actor, novelId),
     checkAuthorOwnership
-      ? Promise.all([
-          getCurrentAccount(actor),
-          getNovel(novelSlug, { includeMature: true }),
-        ])
-          .then(([account, novelResult]) => {
+      ? getNovel(novelSlug, { includeMature: true })
+          .then((novelResult) => {
             if (novelResult.kind !== "ok" || !novelResult.novel.uploader) {
               return false
             }
-            return (
-              novelResult.novel.uploader.username === account.profile.username
-            )
+            return novelResult.novel.uploader.id === actor.userId
           })
           .catch(() => false)
       : Promise.resolve(false),

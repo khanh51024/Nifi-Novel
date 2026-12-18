@@ -219,7 +219,7 @@ function NovelPublicView({
       <Suspense fallback={<RatingsSectionSkeleton />}>
         <RatingsSectionLoader
           novelSlug={novel.slug}
-          novelUploaderUsername={novel.uploader?.username ?? null}
+          novelUploaderId={novel.uploader?.id ?? null}
           ratingAvg={novel.ratingAvg}
           ratingCount={novel.ratingCount}
           returnTo={`/truyen/${novel.slug}`}
