@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from "@playwright/test"
+import { expect, type Page, test } from "@playwright/test"
 
 import {
   commentPageSchema,
@@ -31,7 +31,9 @@ import { resolveBaseOrigin } from "./helpers/reading-flow"
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
+  dismissToasts,
   trackRuntimeErrors,
+  waitForOverlaysSettled,
 } from "./helpers/runtime"
 
 const TINY_SVG_DATA_URI = `data:image/svg+xml,${encodeURIComponent(
@@ -69,46 +71,6 @@ async function signInMemberUser(
     }
   }
   return { ok: res.ok(), origin }
-}
-
-async function dismissToasts(page: Page) {
-  await page
-    .locator(
-      '[data-sonner-toast][data-removed="false"] button[data-close-button]'
-    )
-    .evaluateAll((buttons) => {
-      for (const button of buttons) {
-        if (button instanceof HTMLElement) {
-          button.click()
-        }
-      }
-    })
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, {
-    timeout: 5_000,
-  })
-}
-
-async function waitForDialogStable(page: Page, dialog: Locator) {
-  await expect(dialog).toBeVisible()
-  await dialog.evaluate(async (el) => {
-    await Promise.all(
-      el
-        .getAnimations({ subtree: true })
-        .map((animation) => animation.finished.catch(() => undefined))
-    )
-  })
-  await page
-    .locator('[data-slot="sheet-overlay"], [data-slot="dialog-overlay"]')
-    .evaluateAll(async (overlays) => {
-      await Promise.all(
-        overlays.flatMap((overlay) =>
-          overlay
-            .getAnimations({ subtree: true })
-            .map((animation) => animation.finished.catch(() => undefined))
-        )
-      )
-    })
-  await expect(dialog).toHaveCSS("opacity", "1")
 }
 
 test.describe("F20 ModerationNotice & Content Status (P5-10)", () => {
@@ -398,8 +360,10 @@ test.describe("F20 ModerationNotice & Content Status (P5-10)", () => {
       expect(statusRequests).toEqual([`novel/${draftNovel.id}`])
 
       // Escape closes Popover and returns focus to trigger button
+      await waitForOverlaysSettled(page, novelPopover)
       await page.keyboard.press("Escape")
       await expect(novelPopover).toBeHidden()
+      await waitForOverlaysSettled(page)
       await expect(novelTrigger).toBeFocused()
 
       // 2. UI-15 Studio Chapters: rejected chapter plain text + one-time appeal + NOT_AVAILABLE + 429
@@ -457,11 +421,12 @@ test.describe("F20 ModerationNotice & Content Status (P5-10)", () => {
 
       await dismissToasts(page)
       await expect(page.locator('[data-slot="dialog-overlay"]')).toHaveCount(0)
-      await waitForDialogStable(page, chapterPopover)
+      await waitForOverlaysSettled(page, chapterPopover)
       await assertAccessible(page, /Quản lý chương/)
 
       await page.keyboard.press("Escape")
       await expect(chapterPopover).toBeHidden()
+      await waitForOverlaysSettled(page)
       await expect(rejectedTrigger).toBeFocused()
 
       // 2b. NOT_AVAILABLE
@@ -511,16 +476,18 @@ test.describe("F20 ModerationNotice & Content Status (P5-10)", () => {
       await expect(
         mobileSheet.getByText("Chương bị từ chối hoặc bị gỡ.")
       ).toBeVisible()
-      await waitForDialogStable(page, mobileSheet)
+      await waitForOverlaysSettled(page, mobileSheet)
       await assertNoHorizontalOverflow(page)
       await assertAccessible(page, /Quản lý chương/)
 
       await page.keyboard.press("Escape")
       await expect(mobileSheet).toBeHidden()
+      await waitForOverlaysSettled(page)
       await expect(mobileTrigger).toBeFocused()
 
       runtime.assertClean()
     } finally {
+      await page.goto("about:blank").catch(() => {})
       await page.request
         .post("/api/v1/auth/sign-out", { headers: { Origin: auth.origin } })
         .catch(() => {})
@@ -547,6 +514,8 @@ test.describe("F20 ModerationNotice & Content Status (P5-10)", () => {
     const otherApprovedCommentId = communityFixtureId(4102)
     const myRejectedRatingId = communityFixtureId(4201)
     const statusRequests: string[] = []
+    let commentsFetched = false
+    let ratingsFetched = false
 
     await page.route("**/api/v1/stickers", async (route) => {
       await route.fulfill({
@@ -561,6 +530,7 @@ test.describe("F20 ModerationNotice & Content Status (P5-10)", () => {
         await route.continue()
         return
       }
+      commentsFetched = true
       const payload: CommentPage = commentPageSchema.parse({
         items: [
           {
@@ -646,6 +616,7 @@ test.describe("F20 ModerationNotice & Content Status (P5-10)", () => {
           await route.continue()
           return
         }
+        ratingsFetched = true
         const myRating = ratingSchema.parse({
           id: myRejectedRatingId,
           novelId: featuredNovel.id,
@@ -741,11 +712,13 @@ test.describe("F20 ModerationNotice & Content Status (P5-10)", () => {
       await page.setViewportSize({ width: 1280, height: 800 })
       await page.goto(`/truyen/${featuredNovel.slug}#ratings-section`)
 
+      await expect.poll(() => ratingsFetched).toBe(true)
       const myRatingCard = page.getByTestId("my-rating-card")
       await expect(myRatingCard).toBeVisible()
 
       const commentsSection = page.locator("#comments-section")
       await commentsSection.scrollIntoViewIfNeeded()
+      await expect.poll(() => commentsFetched).toBe(true)
 
       const myComment = commentsSection.locator(`#comment-${myRejectedCommentId}`)
       const otherComment = commentsSection.locator(
@@ -766,6 +739,9 @@ test.describe("F20 ModerationNotice & Content Status (P5-10)", () => {
       const commentNoticeBtn = myComment.getByRole("button", {
         name: "Vì sao không hiển thị?",
       })
+      await commentNoticeBtn.evaluate((el) =>
+        el.scrollIntoView({ behavior: "auto", block: "center" })
+      )
       await commentNoticeBtn.click()
       const dialog = page.getByRole("dialog", { name: "Trạng thái hiển thị" })
       await expect(dialog).toBeVisible()
@@ -775,23 +751,28 @@ test.describe("F20 ModerationNotice & Content Status (P5-10)", () => {
       await expect(
         dialog.getByText("Ngôn từ công kích cá nhân.")
       ).toBeVisible()
+      await waitForOverlaysSettled(page, dialog)
       expect(statusRequests).toEqual([`comment/${myRejectedCommentId}`])
 
       await page.keyboard.press("Escape")
       await expect(dialog).toBeHidden()
+      await waitForOverlaysSettled(page)
       await expect(commentNoticeBtn).toBeFocused()
 
       // 2. Open notice on own rejected rating
-      await myRatingCard.scrollIntoViewIfNeeded()
       const ratingNoticeBtn = myRatingCard.getByRole("button", {
         name: "Vì sao không hiển thị?",
       })
+      await ratingNoticeBtn.evaluate((el) =>
+        el.scrollIntoView({ behavior: "auto", block: "center" })
+      )
       await ratingNoticeBtn.click()
       await expect(dialog).toBeVisible()
       await expect(
         dialog.getByText("Đánh giá bị từ chối hoặc bị gỡ.")
       ).toBeVisible()
       await expect(dialog.getByText("Nhận xét chứa quảng cáo.")).toBeVisible()
+      await waitForOverlaysSettled(page, dialog)
       expect(statusRequests).toEqual([
         `comment/${myRejectedCommentId}`,
         `rating/${myRejectedRatingId}`,
@@ -799,6 +780,7 @@ test.describe("F20 ModerationNotice & Content Status (P5-10)", () => {
 
       await page.keyboard.press("Escape")
       await expect(dialog).toBeHidden()
+      await waitForOverlaysSettled(page)
       await expect(ratingNoticeBtn).toBeFocused()
 
       await assertNoHorizontalOverflow(page)
@@ -808,6 +790,7 @@ test.describe("F20 ModerationNotice & Content Status (P5-10)", () => {
       await assertNoHorizontalOverflow(page)
       runtime.assertClean()
     } finally {
+      await page.goto("about:blank").catch(() => {})
       await page.request
         .post("/api/v1/auth/sign-out", { headers: { Origin: auth.origin } })
         .catch(() => {})

@@ -10,6 +10,7 @@ import { resolveBaseOrigin } from "./helpers/reading-flow"
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
+  dismissToasts,
   trackRuntimeErrors,
 } from "./helpers/runtime"
 
@@ -21,23 +22,6 @@ const PROJECT_CHAPTER_AND_PREFIX: Record<
   firefox: { chapterNumber: 16, prefix: "P307F" },
   webkit: { chapterNumber: 17, prefix: "P307W" },
   mobile: { chapterNumber: 18, prefix: "P307M" },
-}
-
-async function dismissToasts(page: Page) {
-  await page
-    .locator(
-      '[data-sonner-toast][data-removed="false"] button[data-close-button]'
-    )
-    .evaluateAll((buttons) => {
-      for (const button of buttons) {
-        if (button instanceof HTMLElement) {
-          button.click()
-        }
-      }
-    })
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, {
-    timeout: 5_000,
-  })
 }
 
 async function signInSeedUser(
@@ -172,6 +156,8 @@ test.describe("Studio glossary UI-17 & translation feedback UI-27 (P3-07)", () =
       ).toBeVisible()
 
       // 3. Moderator without aal2 sees 2FA reminder banner; API still decides and returns 403 (§12.1).
+      // Unmount authenticated header (NotificationBell) before revoking the session cookie so no late /unread-count 401 fires.
+      await page.goto("about:blank")
       await page.request.post("/api/v1/auth/sign-out", {
         headers: { Origin: origin },
       })
@@ -224,6 +210,7 @@ test.describe("Studio glossary UI-17 & translation feedback UI-27 (P3-07)", () =
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
 
       // 5. Vietnamese-source novel owned by seed-author shows dedicated empty message.
+      await page.goto("about:blank")
       await page.request.post("/api/v1/auth/sign-out", {
         headers: { Origin: origin },
       })
@@ -245,6 +232,7 @@ test.describe("Studio glossary UI-17 & translation feedback UI-27 (P3-07)", () =
       await assertNoHorizontalOverflow(page)
       runtime.assertClean()
     } finally {
+      await page.goto("about:blank").catch(() => {})
       await page.request
         .post("/api/v1/auth/sign-out", { headers: { Origin: origin } })
         .catch(() => {})
@@ -625,6 +613,7 @@ test.describe("Studio glossary UI-17 & translation feedback UI-27 (P3-07)", () =
 
       runtime.assertClean()
     } finally {
+      await page.goto("about:blank").catch(() => {})
       await memberReq.dispose().catch(() => {})
       await page.request
         .post("/api/v1/auth/sign-out", { headers: { Origin: authorAuth.origin } })

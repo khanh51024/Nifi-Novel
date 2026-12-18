@@ -89,6 +89,28 @@ const useIsomorphicLayoutEffect =
 
 const emptySubscribe = () => () => {}
 
+function createHydrationStore() {
+  let ready = false
+  const listeners = new Set<() => void>()
+  return {
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    getSnapshot: () => ready,
+    getServerSnapshot: () => false,
+    setReady: (next: boolean) => {
+      if (ready === next) return
+      ready = next
+      for (const listener of listeners) {
+        listener()
+      }
+    },
+  }
+}
+
 function checkWebSpeechSupported(): boolean {
   return (
     typeof window !== "undefined" &&
@@ -202,6 +224,12 @@ export function ReaderShell({
   const [bookmarkOpen, setBookmarkOpen] = React.useState(false)
   const [feedbackOpen, setFeedbackOpen] = React.useState(false)
   const [feedbackParagraphIndex, setFeedbackParagraphIndex] = React.useState(0)
+  const [hydrationStore] = React.useState(createHydrationStore)
+  const isHydrated = React.useSyncExternalStore(
+    hydrationStore.subscribe,
+    hydrationStore.getSnapshot,
+    hydrationStore.getServerSnapshot
+  )
   const ttsSupported = React.useSyncExternalStore(
     emptySubscribe,
     checkWebSpeechSupported,
@@ -500,6 +528,14 @@ export function ReaderShell({
     settingsOpen,
   ])
 
+  // Signal hydration only after shortcut listeners are active; resets when Next.js <Activity> hides the route.
+  React.useEffect(() => {
+    hydrationStore.setReady(true)
+    return () => {
+      hydrationStore.setReady(false)
+    }
+  }, [hydrationStore])
+
   const effectiveDisplayLang =
     novel.sourceLang === "vi" || !effectiveHasTranslation
       ? "original"
@@ -647,6 +683,7 @@ export function ReaderShell({
       <div
         ref={rootRef}
         data-reader-root="true"
+        data-hydrated={isHydrated ? "true" : "false"}
         data-source-lang={novel.sourceLang}
         data-has-translation={effectiveHasTranslation ? "true" : "false"}
         data-translating={isActivelyTranslating ? "true" : "false"}

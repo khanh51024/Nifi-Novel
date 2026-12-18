@@ -7,9 +7,13 @@ import { BellIcon } from "lucide-react"
 
 import { formatNumber, t } from "@/components/i18n/t"
 import { Button } from "@/components/ui/button"
-import { useUnreadCountStore } from "@/features/notifications/unread-count-store"
+import {
+  abortUnreadCountRefresh,
+  useUnreadCountStore,
+} from "@/features/notifications/unread-count-store"
 
 const MAX_DISPLAY_BADGE = 99
+let mountedBellCount = 0
 
 export function formatUnreadBadgeLabel(count: number | null): string | null {
   if (count === null || count <= 0) return null
@@ -39,6 +43,16 @@ export function NotificationBell({ className }: NotificationBellProps) {
   const pathname = usePathname()
   const count = useUnreadCountStore((state) => state.count)
   const refresh = useUnreadCountStore((state) => state.refresh)
+
+  React.useEffect(() => {
+    mountedBellCount += 1
+    return () => {
+      mountedBellCount = Math.max(0, mountedBellCount - 1)
+      if (mountedBellCount === 0) {
+        abortUnreadCountRefresh()
+      }
+    }
+  }, [])
 
   React.useEffect(() => {
     void refresh()

@@ -1,4 +1,4 @@
-import { type APIRequestContext, type Page, request } from "@playwright/test"
+import { type APIRequestContext, expect, type Page, request } from "@playwright/test"
 
 import {
   READING_FLOW_ACCOUNTS,
@@ -23,6 +23,14 @@ export function pickReadingFlowAccount(projectName: string): {
 
 export function visibleReader(page: Page) {
   return page.locator('[data-reader-root="true"]:visible')
+}
+
+export async function waitForHydratedReader(page: Page) {
+  const reader = page.locator(
+    '[data-reader-root="true"][data-hydrated="true"]:visible'
+  )
+  await expect(reader).toBeVisible()
+  return reader
 }
 
 export function resolveBaseOrigin(baseURL: string | undefined): {

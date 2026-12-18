@@ -1,20 +1,20 @@
-import { expect, type Page, test } from "@playwright/test"
+import { expect, test } from "@playwright/test"
 
 import { GUEST_HISTORY_KEY } from "../../src/lib/history/guest-history"
 import { progressInputSchema } from "../../src/lib/schemas/library"
 import { READER_SETTINGS_STORAGE_KEY } from "../../src/features/reader/reader-settings-store"
 import { CATALOG_E2E_DATA } from "./fixtures/catalog-data"
 import { readerProgressEmail, SEED_LOCAL_PASSWORD } from "./fixtures/seed-accounts"
-import { resolveBaseOrigin } from "./helpers/reading-flow"
+import {
+  resolveBaseOrigin,
+  waitForHydratedReader,
+} from "./helpers/reading-flow"
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
   trackRuntimeErrors,
+  waitForOverlaysSettled,
 } from "./helpers/runtime"
-
-function visibleReader(page: Page) {
-  return page.locator('[data-reader-root="true"]:visible')
-}
 
 test.describe("Chapter reader UI (P2-05)", () => {
   test("reads translated/untranslated/partial/vi chapters, switches via buttons and keyboard, and saves guest history", async ({
@@ -29,7 +29,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
     )
 
     // Chapter 1: AI translation done.
-    const reader1 = visibleReader(page)
+    const reader1 = await waitForHydratedReader(page)
     await expect(
       reader1.getByRole("heading", {
         level: 1,
@@ -63,7 +63,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
         url.pathname ===
         `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.secondChapter.number}`
     )
-    const reader2 = visibleReader(page)
+    const reader2 = await waitForHydratedReader(page)
     await expect(
       reader2.getByRole("heading", {
         level: 1,
@@ -82,7 +82,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
         url.pathname ===
         `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.thirdChapter.number}`
     )
-    const reader3 = visibleReader(page)
+    const reader3 = await waitForHydratedReader(page)
     await expect(reader3.getByText("Chưa có bản dịch tiếng Việt")).toBeVisible()
     await expect(
       reader3.getByRole("link", { name: "Đăng nhập để dịch" })
@@ -101,6 +101,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
         url.pathname ===
         `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.secondChapter.number}`
     )
+    await waitForHydratedReader(page)
 
     // Guest reading history persisted in localStorage.
     await expect
@@ -133,7 +134,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
     await page.goto(
       `/truyen/${vietnameseNovel.slug}/chuong-${vietnameseNovel.firstChapter.number}`
     )
-    const readerVi = visibleReader(page)
+    const readerVi = await waitForHydratedReader(page)
     await expect(
       readerVi.locator('[data-paragraph-index="0"][lang="vi"]')
     ).toContainText(vietnameseNovel.firstChapter.paragraph0)
@@ -162,7 +163,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
       `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.firstChapter.number}`
     )
 
-    const readerRoot = visibleReader(page)
+    const readerRoot = await waitForHydratedReader(page)
     await readerRoot.getByRole("button", { name: "Tùy chỉnh hiển thị" }).click()
     const settingsDialog = page.getByRole("dialog", {
       name: "Tùy chỉnh hiển thị",
@@ -244,7 +245,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
     })
 
     await page.reload()
-    const reloadedRoot = visibleReader(page)
+    const reloadedRoot = await waitForHydratedReader(page)
     await expect(reloadedRoot).toHaveAttribute("data-reader-theme", "sepia")
     await expect
       .poll(() =>
@@ -336,7 +337,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
     await expect(page).toHaveURL((url) => url.pathname === redirectedPath, {
       timeout: 10_000,
     })
-    const redirectedReader = visibleReader(page)
+    const redirectedReader = await waitForHydratedReader(page)
     await expect(
       redirectedReader.getByRole("heading", {
         level: 1,
@@ -355,7 +356,7 @@ test.describe("Chapter reader UI (P2-05)", () => {
     const bookmarkDialog = page.getByRole("dialog", {
       name: "Đăng nhập để lưu dấu trang",
     })
-    await expect(bookmarkDialog).toBeVisible()
+    await waitForOverlaysSettled(page, bookmarkDialog)
     await expect(
       bookmarkDialog.getByRole("link", { name: "Đăng nhập để tiếp tục" })
     ).toHaveAttribute(
@@ -365,6 +366,8 @@ test.describe("Chapter reader UI (P2-05)", () => {
       )}`
     )
     await page.keyboard.press("Escape")
+    await expect(bookmarkDialog).toBeHidden()
+    await waitForOverlaysSettled(page)
 
     runtime.assertClean()
   })
@@ -484,15 +487,15 @@ test.describe("Chapter reader UI (P2-05)", () => {
     expect(beaconParsed.chapterId).toBe(featuredNovel.firstChapter.id)
 
     // Member bookmark creation via B shortcut + note.
-    const readerRoot = visibleReader(page)
-    await readerRoot
+    const memberReader = await waitForHydratedReader(page)
+    await memberReader
       .locator('[data-paragraph-index="0"][data-reader-part="translation"]')
       .click()
     await page.keyboard.press("b")
     const bookmarkDialog = page.getByRole("dialog", {
       name: "Thêm dấu trang",
     })
-    await expect(bookmarkDialog).toBeVisible()
+    await waitForOverlaysSettled(page, bookmarkDialog)
     await bookmarkDialog
       .getByLabel(/Ghi chú/)
       .fill("Đánh dấu đoạn mở đầu")
@@ -504,7 +507,8 @@ test.describe("Chapter reader UI (P2-05)", () => {
     expect(String(sentBookmark.excerpt ?? "").length).toBeLessThanOrEqual(80)
     expect(sentBookmark.note).toBe("Đánh dấu đoạn mở đầu")
 
-    // Clean up session cookie so other tests stay guest.
+    // Leave the authenticated page before revoking the session cookie so mounted header bells cannot race into 401.
+    await page.goto("about:blank")
     await page.request.post("/api/v1/auth/sign-out", {
       headers: { Origin: origin },
     })

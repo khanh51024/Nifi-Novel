@@ -4,11 +4,16 @@ import { DEFAULT_VOICE_SETTINGS } from "../../src/lib/contracts/library"
 import { VOICE_SETTINGS_STORAGE_KEY } from "../../src/features/tts/voice-settings-store"
 import { CATALOG_E2E_DATA } from "./fixtures/catalog-data"
 import { SEED_LOCAL_PASSWORD } from "./fixtures/seed-accounts"
-import { resolveBaseOrigin, visibleReader } from "./helpers/reading-flow"
+import {
+  resolveBaseOrigin,
+  waitForHydratedReader,
+} from "./helpers/reading-flow"
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
+  dismissToasts,
   trackRuntimeErrors,
+  waitForOverlaysSettled,
 } from "./helpers/runtime"
 
 interface MockVoiceSpec {
@@ -278,7 +283,7 @@ test.describe("TTS Web Speech Player & Voice Settings (P3-05)", () => {
       `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.firstChapter.number}`
     )
 
-    const reader = visibleReader(page)
+    const reader = await waitForHydratedReader(page)
     const listenButton = reader.getByRole("button", {
       name: "Nghe đọc",
       exact: true,
@@ -381,15 +386,24 @@ test.describe("TTS Web Speech Player & Voice Settings (P3-05)", () => {
       .getByRole("button", { name: /Tùy chỉnh giọng đọc/ })
       .click()
     const sheet = page.getByRole("dialog", { name: "Trình phát giọng đọc" })
-    await expect(sheet).toBeVisible()
+    await waitForOverlaysSettled(page, sheet)
 
-    await sheet.getByRole("combobox", { name: /Giọng đọc/ }).click()
+    const voiceCombobox = sheet.getByRole("combobox", { name: /Giọng đọc/ })
+    await voiceCombobox.click()
+    const voiceListbox = page.getByRole("listbox")
+    await expect(voiceListbox).toBeVisible()
     await page.getByRole("option", { name: /Linh \(Tiếng Việt\)/ }).click()
+    await expect(voiceListbox).toBeHidden()
+    await expect(voiceCombobox).toContainText("Linh (Tiếng Việt)")
+    await expect(voiceCombobox).toBeFocused()
 
     const rateSlider = sheet.getByRole("slider", { name: /Tốc độ đọc/ })
+    await expect(rateSlider).toHaveAttribute("aria-valuenow", "1")
     await rateSlider.focus()
-    for (let i = 0; i < 5; i += 1) {
-      await page.keyboard.press("ArrowRight")
+    await expect(rateSlider).toBeFocused()
+    for (const expectedRate of ["1.1", "1.2", "1.3", "1.4", "1.5"]) {
+      await rateSlider.press("ArrowRight")
+      await expect(rateSlider).toHaveAttribute("aria-valuenow", expectedRate)
     }
     await expect(sheet.getByText(/Tốc độ đọc \(1,5×\)/)).toBeVisible()
 
@@ -398,6 +412,7 @@ test.describe("TTS Web Speech Player & Voice Settings (P3-05)", () => {
     await assertAccessible(page)
     await page.keyboard.press("Escape")
     await expect(sheet).toBeHidden()
+    await waitForOverlaysSettled(page)
 
     // Verify guest localStorage persistence across reload.
     await expect
@@ -410,7 +425,7 @@ test.describe("TTS Web Speech Player & Voice Settings (P3-05)", () => {
       .toContain("mock-vi-local-alt")
 
     await page.reload()
-    const reloadedReader = visibleReader(page)
+    const reloadedReader = await waitForHydratedReader(page)
     await reloadedReader
       .getByRole("button", { name: "Nghe đọc", exact: true })
       .click()
@@ -456,7 +471,8 @@ test.describe("TTS Web Speech Player & Voice Settings (P3-05)", () => {
     await page.goto(
       `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.firstChapter.number}`
     )
-    await visibleReader(page)
+    const emptyReader = await waitForHydratedReader(page)
+    await emptyReader
       .getByRole("button", { name: "Nghe đọc", exact: true })
       .click()
     const emptyPlayer = page.getByRole("region", {
@@ -480,7 +496,7 @@ test.describe("TTS Web Speech Player & Voice Settings (P3-05)", () => {
       `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.firstChapter.number}`
     )
 
-    const reader1 = visibleReader(page2)
+    const reader1 = await waitForHydratedReader(page2)
     await reader1.getByRole("button", { name: "Nghe đọc", exact: true }).click()
     const player1 = page2.getByRole("region", { name: "Trình phát giọng đọc" })
     await expect(player1).toBeVisible()
@@ -627,6 +643,7 @@ test.describe("TTS Web Speech Player & Voice Settings (P3-05)", () => {
       await expect(
         page.getByText("Đã lưu cài đặt giọng đọc.", { exact: true }).first()
       ).toBeVisible()
+      await dismissToasts(page)
 
       // Test voice preview button speaks Vietnamese test sample.
       await page.getByRole("button", { name: "Nghe thử" }).first().click()
@@ -660,6 +677,7 @@ test.describe("TTS Web Speech Player & Voice Settings (P3-05)", () => {
 
       runtime.assertClean()
     } finally {
+      await page.goto("about:blank").catch(() => {})
       await page.request
         .put("/api/v1/me/settings", {
           headers: { Origin: origin },
