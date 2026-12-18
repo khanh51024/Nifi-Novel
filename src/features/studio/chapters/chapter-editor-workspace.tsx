@@ -19,6 +19,7 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import { ErrorState } from "@/components/common/error-state"
 import { FormErrorSummary, FormField } from "@/components/common/form-field"
 import { InlineAlert } from "@/components/common/inline-alert"
+import { ModerationNotice } from "@/components/common/moderation-notice"
 import { notify } from "@/components/common/notify"
 import { Spinner } from "@/components/common/spinner"
 import { TextInput } from "@/components/common/text-input"
@@ -780,6 +781,20 @@ export function ChapterEditorWorkspace({
               <ChapterDuplicateBadge warning={chapter.duplicateWarning} />
             ) : null}
           </div>
+
+          {mode === "edit" &&
+          chapter &&
+          (chapter.state !== "approved" ||
+            chapter.pendingRevision !== null) ? (
+            <div data-slot="chapter-editor-moderation-notice">
+              <ModerationNotice
+                targetType="chapter"
+                targetId={chapter.id}
+                novelId={novelId ?? undefined}
+                hideEditAction
+              />
+            </div>
+          ) : null}
 
           {autoSavedAt && isDirty && !isReadOnly ? (
             <p className="text-xs text-muted-foreground">

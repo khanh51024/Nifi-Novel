@@ -22,6 +22,7 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import { EmptyState } from "@/components/common/empty-state"
 import { ErrorState } from "@/components/common/error-state"
 import { InlineAlert } from "@/components/common/inline-alert"
+import { ModerationNotice } from "@/components/common/moderation-notice"
 import { notify } from "@/components/common/notify"
 import { Spinner } from "@/components/common/spinner"
 import { formatNumber, t } from "@/components/i18n/t"
@@ -84,6 +85,10 @@ function isChapterSubmittable(chapter: StudioChapter): boolean {
 
 function isChapterWithdrawable(chapter: StudioChapter): boolean {
   return chapter.state === "pending" || chapter.pendingRevision !== null
+}
+
+function shouldShowChapterModerationNotice(chapter: StudioChapter): boolean {
+  return chapter.state !== "approved" || chapter.pendingRevision !== null
 }
 
 interface ChapterGroup {
@@ -915,6 +920,19 @@ export function ChapterManagerWorkspace({
                                       )}
                                     </p>
                                   ) : null}
+
+                                  {shouldShowChapterModerationNotice(
+                                    chapter
+                                  ) ? (
+                                    <div data-slot="chapter-moderation-notice">
+                                      <ModerationNotice
+                                        targetType="chapter"
+                                        targetId={chapter.id}
+                                        novelId={novelId}
+                                        size="xs"
+                                      />
+                                    </div>
+                                  ) : null}
                                 </div>
                               </td>
                               <td className="px-3 py-3 text-muted-foreground tabular-nums">
@@ -1144,6 +1162,17 @@ export function ChapterManagerWorkspace({
                                       reason: chapter.lastDecision.reason,
                                     })}
                                   </p>
+                                ) : null}
+
+                                {shouldShowChapterModerationNotice(chapter) ? (
+                                  <div data-slot="chapter-moderation-notice">
+                                    <ModerationNotice
+                                      targetType="chapter"
+                                      targetId={chapter.id}
+                                      novelId={novelId}
+                                      size="xs"
+                                    />
+                                  </div>
                                 ) : null}
                               </div>
                             </div>

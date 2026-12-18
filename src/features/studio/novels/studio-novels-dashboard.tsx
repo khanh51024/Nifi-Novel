@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import { EmptyState } from "@/components/common/empty-state"
 import { ErrorState } from "@/components/common/error-state"
 import { LoadingState } from "@/components/common/loading-state"
+import { ModerationNotice } from "@/components/common/moderation-notice"
 import { notify } from "@/components/common/notify"
 import { Spinner } from "@/components/common/spinner"
 import { formatNumber, t } from "@/components/i18n/t"
@@ -52,6 +53,15 @@ const FILTER_OPTIONS: ReadonlyArray<{
   { value: "rejected", labelKey: "studio.novels.filters.rejected" },
   { value: "flagged", labelKey: "studio.novels.filters.flagged" },
 ]
+
+function shouldShowNovelModerationNotice(novel: StudioNovel): boolean {
+  return (
+    novel.state !== "approved" ||
+    novel.isHidden ||
+    novel.pendingRevision !== null ||
+    novel.chapterCounts.published === 0
+  )
+}
 
 export interface StudioNovelsDashboardProps {
   /**
@@ -335,7 +345,16 @@ export function StudioNovelsDashboard({
                     onWithdraw={(target) => withdrawMutation.mutate(target)}
                     onToggleHidden={(target) => hiddenMutation.mutate(target)}
                     onRequestDelete={(target) => setDeleteTarget(target)}
-                    moderationNoticeSlot={renderModerationNotice?.(novel)}
+                    moderationNoticeSlot={
+                      renderModerationNotice
+                        ? renderModerationNotice(novel)
+                        : shouldShowNovelModerationNotice(novel) ? (
+                            <ModerationNotice
+                              targetType="novel"
+                              targetId={novel.id}
+                            />
+                          ) : null
+                    }
                   />
                 ))}
               </div>

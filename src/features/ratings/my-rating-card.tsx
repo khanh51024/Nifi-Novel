@@ -5,6 +5,7 @@ import { PencilIcon, RefreshCwIcon, Trash2Icon } from "lucide-react"
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import { InlineAlert } from "@/components/common/inline-alert"
+import { ModerationNotice } from "@/components/common/moderation-notice"
 import { notify } from "@/components/common/notify"
 import { StatusBadge } from "@/components/common/status-badge"
 import { formatDate, formatRelativeTime, t } from "@/components/i18n/t"
@@ -103,6 +104,11 @@ export function MyRatingCard({
     rating.moderationStatus === "pending" ||
     rating.moderationStatus === "flagged"
   const isRejected = rating.moderationStatus === "rejected"
+  const showModerationNotice =
+    rating.isMine &&
+    (rating.moderationStatus === "pending" ||
+      rating.moderationStatus === "rejected" ||
+      rating.moderationStatus === "flagged")
   const isEdited = rating.updatedAt !== rating.createdAt
 
   return (
@@ -170,6 +176,20 @@ export function MyRatingCard({
           title={t("ratings.status.rejectedTitle")}
           description={t("ratings.status.rejectedDesc")}
         />
+      ) : null}
+
+      {showModerationNotice ? (
+        <div data-slot="rating-moderation-notice">
+          <ModerationNotice
+            targetType="rating"
+            targetId={rating.id}
+            size="xs"
+            onEdit={() => {
+              setDeleteError(null)
+              setIsEditing(true)
+            }}
+          />
+        </div>
       ) : null}
 
       {deleteError ? (

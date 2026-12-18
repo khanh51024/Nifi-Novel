@@ -500,7 +500,6 @@
       "tocLabel": "Mục lục tài liệu",
       "relatedNavLabel": "Danh sách trang pháp lý và trợ giúp",
       "lastUpdatedNote": "TODO(pháp lý): Bổ sung phiên bản ban hành, ngày có hiệu lực và thông tin đơn vị vận hành chính thức trước khi công bố.",
-      "takedownPendingNote": "TODO(pháp lý): Biểu mẫu gửi yêu cầu gỡ nội dung vi phạm bản quyền (UI-32) sẽ được tích hợp ở giai đoạn tiếp theo.",
       "helpPrompt": "Cần hướng dẫn nhanh về cách sử dụng tính năng hoặc ý nghĩa trạng thái nội dung?",
       "helpLink": "Mở trang Trợ giúp"
     },
@@ -2615,6 +2614,136 @@
       "contentBlocked": "Nhận xét không được chấp nhận do vi phạm quy định nội dung.",
       "rateLimited": "Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại.",
       "rateLimitedWithRetry": "Bạn thao tác quá nhanh. Vui lòng thử lại sau {seconds} giây."
+    }
+  },
+  "contentStatus": {
+    "triggerLabel": "Vì sao không hiển thị?",
+    "title": "Trạng thái hiển thị",
+    "description": "Chi tiết lý do nội dung chưa hiển thị công khai và bước xử lý gợi ý.",
+    "loading": "Đang kiểm tra trạng thái nội dung…",
+    "visibleNow": "Nội dung hiện đang hiển thị công khai.",
+    "moderatorReasonLabel": "Lý do từ kiểm duyệt viên:",
+    "appealedLabel": "Đã gửi yêu cầu xem xét lại",
+    "NOVEL_DRAFT": "Truyện đang là bản nháp, chưa gửi duyệt.",
+    "CHAPTER_DRAFT": "Chương đang là bản nháp, chưa gửi duyệt.",
+    "NOVEL_PENDING": "Truyện đang chờ kiểm duyệt.",
+    "CHAPTER_PENDING": "Chương đang chờ kiểm duyệt.",
+    "NOVEL_REJECTED": "Truyện bị từ chối hoặc bị gỡ.",
+    "CHAPTER_REJECTED": "Chương bị từ chối hoặc bị gỡ.",
+    "COMMENT_REJECTED": "Bình luận bị từ chối hoặc bị gỡ.",
+    "COMMENT_PENDING": "Bình luận đang chờ duyệt vì có nội dung cần xem lại.",
+    "COMMENT_FLAGGED": "Bình luận tạm ẩn do bị báo cáo, đang chờ xem xét.",
+    "NOVEL_FLAGGED": "Truyện đang được kiểm duyệt viên xem xét lại.",
+    "CHAPTER_FLAGGED": "Chương đang được kiểm duyệt viên xem xét lại.",
+    "COMMENT_DRAFT": "Bình luận đang ở trạng thái nháp và chưa hiển thị công khai.",
+    "RATING_PENDING": "Đánh giá đang chờ kiểm duyệt.",
+    "RATING_FLAGGED": "Đánh giá tạm ẩn do bị báo cáo, đang chờ xem xét.",
+    "RATING_REJECTED": "Đánh giá bị từ chối hoặc bị gỡ.",
+    "NOVEL_HIDDEN_BY_AUTHOR": "Bạn đang tạm ẩn truyện.",
+    "NOVEL_DELETED": "Truyện đã bị xóa.",
+    "CHAPTER_DELETED": "Chương đã bị xóa.",
+    "COMMENT_DELETED": "Bình luận đã bị xóa.",
+    "NO_PUBLIC_CHAPTER": "Truyện chưa có chương nào được duyệt nên chưa xuất hiện trong tìm kiếm.",
+    "MATURE_ONLY": "Truyện gắn nhãn 18+, chỉ hiện với người đã bật xem 18+.",
+    "NOVEL_REVISION_PENDING": "Bản sửa truyện đang chờ duyệt; người đọc vẫn thấy bản cũ.",
+    "CHAPTER_REVISION_PENDING": "Bản sửa chương đang chờ duyệt; người đọc vẫn thấy bản cũ.",
+    "NOT_AVAILABLE": "Không tìm thấy nội dung này.",
+    "actions": {
+      "submit": "Gửi duyệt",
+      "submitChapters": "Gửi duyệt chương",
+      "withdraw": "Rút lại để sửa",
+      "withdrawRevision": "Rút lại bản sửa",
+      "edit": "Sửa",
+      "appeal": "Kháng nghị",
+      "unhide": "Hiện lại"
+    },
+    "toasts": {
+      "novelSubmitted": "Đã gửi duyệt truyện.",
+      "chapterSubmitted": "Đã gửi duyệt chương.",
+      "withdrawnSubmission": "Đã rút về bản nháp để chỉnh sửa.",
+      "withdrawnRevision": "Đã rút bản sửa đang chờ duyệt.",
+      "unhidden": "Đã cho hiển thị lại truyện."
+    },
+    "appeal": {
+      "dialogTitle": "Yêu cầu xem xét lại quyết định kiểm duyệt",
+      "dialogDesc": "Trình bày ngắn gọn lý do để kiểm duyệt viên khác xem xét lại quyết định này. Mỗi quyết định chỉ kháng nghị một lần.",
+      "messageLabel": "Lý do yêu cầu xem xét lại",
+      "messagePlaceholder": "Giải thích ngắn gọn nội dung bạn đã điều chỉnh hoặc vì sao nội dung không vi phạm…",
+      "messageHint": "Từ 1 đến 1.000 ký tự.",
+      "requiredError": "Vui lòng nhập nội dung yêu cầu xem xét lại (1–1.000 ký tự).",
+      "tooLongError": "Nội dung không được vượt quá 1.000 ký tự.",
+      "submitButton": "Gửi yêu cầu xem xét lại",
+      "successToast": "Đã gửi yêu cầu xem xét lại. Kiểm duyệt viên sẽ kiểm tra sớm.",
+      "alreadySubmitted": "Bạn đã gửi yêu cầu xem xét lại cho quyết định này rồi."
+    },
+    "errors": {
+      "loadFailed": "Chưa kiểm tra được trạng thái nội dung.",
+      "rateLimited": "Bạn kiểm tra trạng thái quá nhanh. Vui lòng đợi một lát rồi thử lại.",
+      "rateLimitedWithRetry": "Bạn kiểm tra trạng thái quá nhanh. Vui lòng thử lại sau {seconds} giây."
+    }
+  },
+  "takedown": {
+    "metaTitle": "Yêu cầu gỡ nội dung vi phạm bản quyền",
+    "metaDescription": "Gửi yêu cầu gỡ bỏ truyện hoặc chương vi phạm bản quyền trên Nifi Novel mà không cần tài khoản.",
+    "heading": "Yêu cầu gỡ nội dung vi phạm bản quyền",
+    "subtitle": "Dành cho chủ sở hữu bản quyền hoặc người được ủy quyền hợp pháp. Không cần đăng nhập tài khoản để gửi yêu cầu.",
+    "backToPolicy": "Quay lại Chính sách bản quyền",
+    "priorityNote": "Yêu cầu gỡ bản quyền được đưa vào hàng chờ ưu tiên cao nhất để kiểm duyệt viên xác minh và xử lý.",
+    "policyCta": {
+      "title": "Chủ sở hữu bản quyền cần yêu cầu gỡ nội dung?",
+      "description": "Bạn có thể gửi biểu mẫu yêu cầu gỡ nội dung vi phạm bản quyền công khai mà không cần tài khoản.",
+      "link": "Gửi yêu cầu gỡ bản quyền"
+    },
+    "fields": {
+      "name": {
+        "label": "Họ và tên",
+        "placeholder": "Nguyễn Văn A",
+        "hint": "Tên đầy đủ của chủ sở hữu quyền hoặc người đại diện (1–100 ký tự)."
+      },
+      "email": {
+        "label": "Email liên hệ",
+        "placeholder": "ban@example.com",
+        "hint": "Email để đội ngũ kiểm duyệt liên hệ khi cần xác minh bổ sung."
+      },
+      "url": {
+        "label": "Đường dẫn nội dung trên Nifi Novel",
+        "placeholder": "{origin}/truyen/ten-truyen",
+        "hint": "Dán đường dẫn truyện hoặc chương trên Nifi Novel (dạng {origin}/truyen/<slug> hoặc kèm /chuong-<số>)."
+      },
+      "description": {
+        "label": "Mô tả quyền sở hữu và nội dung vi phạm",
+        "placeholder": "Nêu rõ thông tin tác phẩm gốc, căn cứ chứng minh quyền sở hữu và phạm vi nội dung đề nghị gỡ…",
+        "hint": "Từ 20 đến 5.000 ký tự. Trình bày rõ căn cứ để kiểm duyệt viên xử lý nhanh hơn."
+      },
+      "truthConfirmed": {
+        "label": "Tôi cam kết các thông tin cung cấp là đúng sự thật và tôi là chủ sở hữu bản quyền hoặc được ủy quyền hợp pháp để gửi yêu cầu này."
+      }
+    },
+    "validation": {
+      "nameRequired": "Vui lòng nhập họ và tên (1–100 ký tự).",
+      "nameTooLong": "Họ và tên không được vượt quá 100 ký tự.",
+      "emailRequired": "Vui lòng nhập địa chỉ email liên hệ.",
+      "emailInvalid": "Địa chỉ email chưa đúng định dạng.",
+      "urlRequired": "Vui lòng nhập đường dẫn nội dung trên Nifi Novel.",
+      "urlInvalid": "Đường dẫn phải có dạng {origin}/truyen/<slug> (hoặc kèm /chuong-<số>).",
+      "descriptionTooShort": "Vui lòng mô tả ít nhất 20 ký tự về quyền sở hữu và nội dung cần gỡ.",
+      "descriptionTooLong": "Mô tả không được vượt quá 5.000 ký tự.",
+      "truthRequired": "Bạn cần tích xác nhận cam kết thông tin đúng sự thật trước khi gửi.",
+      "turnstileRequired": "Vui lòng hoàn tất xác minh bảo mật trước khi gửi yêu cầu."
+    },
+    "submitButton": "Gửi yêu cầu gỡ nội dung",
+    "errors": {
+      "validationUrl": "Đường dẫn nội dung không hợp lệ hoặc không thuộc trang Nifi Novel.",
+      "turnstile": "Xác minh bảo mật chưa hợp lệ hoặc đã hết hạn. Vui lòng thực hiện lại xác minh bên dưới rồi gửi lại.",
+      "rateLimited": "Bạn đã gửi quá số yêu cầu hôm nay",
+      "generic": "Chưa gửi được yêu cầu lúc này. Vui lòng thử lại sau."
+    },
+    "confirmation": {
+      "title": "Đã tiếp nhận yêu cầu gỡ nội dung",
+      "description": "Cảm ơn bạn đã gửi thông tin. Yêu cầu của bạn đã được chuyển tới hàng chờ ưu tiên của đội ngũ kiểm duyệt để xác minh và xử lý theo Chính sách bản quyền.",
+      "privacyNote": "Để bảo mật thông tin người gửi, nội dung chi tiết bạn vừa điền không được hiển thị lại tại đây.",
+      "backPolicy": "Xem Chính sách bản quyền",
+      "backHome": "Về trang chủ"
     }
   }
 }
