@@ -2080,5 +2080,90 @@
       "rateLimitedWithRetry": "Bạn thao tác quá nhanh. Vui lòng thử lại sau {seconds} giây.",
       "network": "Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng và thử lại."
     }
+  },
+  "ratings": {
+    "heading": "Đánh giá",
+    "summaryCount": "{count} lượt đánh giá",
+    "summaryEmpty": "Chưa có đánh giá nào",
+    "guestPrompt": "Đăng nhập để chấm điểm sao và chia sẻ nhận xét của bạn về truyện này.",
+    "guestSignInCta": "Đăng nhập để đánh giá",
+    "authorNotice": "Bạn là người đăng truyện này nên không thể tự đánh giá tác phẩm của mình.",
+    "listHeading": "Nhận xét mới nhất",
+    "listAria": "Danh sách nhận xét của độc giả",
+    "loadingList": "Đang tải đánh giá của độc giả…",
+    "errorTitle": "Không thể tải danh sách đánh giá",
+    "emptyTitle": "Chưa có nhận xét công khai nào",
+    "emptyDesc": "Hãy là người đầu tiên chia sẻ cảm nhận của bạn về bộ truyện này.",
+    "emptyOthers": "Chưa có nhận xét nào khác từ độc giả.",
+    "loadMore": "Xem thêm đánh giá",
+    "anonymousUser": "Độc giả ẩn danh",
+    "editedMarker": "(đã chỉnh sửa)",
+    "noReviewText": "Chỉ chấm điểm, không kèm nhận xét.",
+    "reportButton": "Báo cáo",
+    "reportAria": "Báo cáo nhận xét của {author}",
+    "stars": {
+      "option1": "1 sao — Rất tệ",
+      "option2": "2 sao — Chưa hay",
+      "option3": "3 sao — Ổn",
+      "option4": "4 sao — Hay",
+      "option5": "5 sao — Xuất sắc",
+      "short1": "1 sao · Rất tệ",
+      "short2": "2 sao · Chưa hay",
+      "short3": "3 sao · Ổn",
+      "short4": "4 sao · Hay",
+      "short5": "5 sao · Xuất sắc",
+      "unselected": "Chưa chọn số sao",
+      "displayAria": "{score} trên 5 sao"
+    },
+    "form": {
+      "createHeading": "Đánh giá truyện này",
+      "editHeading": "Chỉnh sửa đánh giá của bạn",
+      "resubmitModerationNote": "Đánh giá sau khi gửi lại sẽ chuyển sang trạng thái chờ kiểm duyệt viên xem xét.",
+      "scoreLabel": "Điểm đánh giá",
+      "reviewLabel": "Nhận xét",
+      "reviewHint": "Chia sẻ cảm nhận ngắn gọn, tôn trọng cộng đồng (tối đa 1.000 ký tự).",
+      "reviewPlaceholder": "Viết nhận xét của bạn về cốt truyện, nhân vật hoặc bản dịch…",
+      "charCounter": "{count} / {max} ký tự",
+      "submit": "Gửi đánh giá",
+      "saveChanges": "Lưu thay đổi"
+    },
+    "validation": {
+      "scoreRequired": "Vui lòng chọn từ 1 đến 5 sao trước khi gửi.",
+      "reviewTooLong": "Nhận xét không được vượt quá 1.000 ký tự."
+    },
+    "myRating": {
+      "heading": "Đánh giá của bạn",
+      "editButton": "Chỉnh sửa",
+      "deleteButton": "Xóa đánh giá"
+    },
+    "status": {
+      "pendingTitle": "Đang chờ duyệt",
+      "pendingDesc": "Đánh giá của bạn đang chờ kiểm duyệt viên xem xét và sẽ hiển thị công khai sau khi được duyệt.",
+      "rejectedTitle": "Nhận xét bị ẩn",
+      "rejectedDesc": "Nhận xét của bạn hiện đang bị ẩn vì chưa đáp ứng hướng dẫn cộng đồng. Bạn có thể chỉnh sửa và gửi lại để chờ duyệt."
+    },
+    "deleteDialog": {
+      "title": "Xóa đánh giá của bạn?",
+      "description": "Điểm sao và nhận xét của bạn cho truyện này sẽ bị xóa. Bạn vẫn có thể đánh giá lại sau.",
+      "confirm": "Xóa đánh giá"
+    },
+    "toasts": {
+      "created": "Đã gửi đánh giá của bạn.",
+      "updated": "Đã cập nhật đánh giá của bạn.",
+      "savedPending": "Đã lưu đánh giá. Đánh giá của bạn đang chờ duyệt.",
+      "deleted": "Đã xóa đánh giá của bạn."
+    },
+    "errors": {
+      "loadList": "Không thể tải danh sách đánh giá.",
+      "save": "Chưa lưu được đánh giá. Vui lòng thử lại.",
+      "delete": "Chưa xóa được đánh giá. Vui lòng thử lại.",
+      "novelUnavailable": "Truyện này không còn tồn tại hoặc hiện không khả dụng.",
+      "mutedUntil": "Bạn đang bị hạn chế viết nhận xét đến {until}.",
+      "mutedIndefinitely": "Bạn đang bị hạn chế viết nhận xét vô thời hạn.",
+      "mutedFallback": "Bạn đang bị hạn chế viết bình luận, nhận xét.",
+      "contentBlocked": "Nhận xét không được chấp nhận do vi phạm quy định nội dung.",
+      "rateLimited": "Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại.",
+      "rateLimitedWithRetry": "Bạn thao tác quá nhanh. Vui lòng thử lại sau {seconds} giây."
+    }
   }
 }
