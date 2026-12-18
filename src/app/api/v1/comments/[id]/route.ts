@@ -15,8 +15,11 @@ export const PATCH = withApi<Route>(async (request, { actor, route, requestId })
   const input = commentEditInputSchema.parse(await readJson(request));
   return commentWriteResponse(requestId, async () => {
     const comment = await editComment(id, input, actor);
-    const { body, editedAt } = comment;
-    if (body) after(() => moderateText({ targetType: "comment", targetId: id, text: body, editedAt }));
+    const { body, gif, novelId, editedAt } = comment;
+    if (body || gif) {
+      const snapshot = { targetType: "comment" as const, targetId: id, text: body, editedAt };
+      after(() => moderateText(gif ? { ...snapshot, gif, novelId } : snapshot));
+    }
     return Response.json(comment);
   });
 }, { auth: true });

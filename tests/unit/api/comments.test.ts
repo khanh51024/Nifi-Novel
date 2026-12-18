@@ -122,9 +122,23 @@ describe("comment API writes", () => {
     expect(moderateText).toHaveBeenCalledWith({ targetType: "comment", targetId: id, text: body, editedAt: comment.editedAt });
   });
 
-  it.each([[null, gifFixture, true], ["Retry body", null, false]])("does not requeue a replay or GIF-only post", async (body, gif, needsModeration) => {
-    rpc.mockResolvedValueOnce({ data: { ...comment, body, gif, needsModeration } });
+  it("schedules moderation for a GIF-only post", async () => {
+    const body = null;
+    const gif = gifFixture;
+    const editedAt = null;
+    rpc.mockResolvedValueOnce({ data: { ...comment, body, gif, editedAt, needsModeration: false } });
     const res = await POST(request("/comments", "POST", { ...create, body, gif }, { "Idempotency-Key": key }), {});
+    expect(res.status).toBe(201);
+    expect(after).toHaveBeenCalledOnce();
+    expect(moderateText).not.toHaveBeenCalled();
+    await after.mock.calls[0][0]();
+    expect(moderateText).toHaveBeenCalledExactlyOnceWith({ targetType: "comment", targetId: id, text: null, editedAt, gif, novelId });
+  });
+
+  it("does not requeue a replay with text", async () => {
+    const body = "Retry body";
+    rpc.mockResolvedValueOnce({ data: { ...comment, body, gif: null, needsModeration: false } });
+    const res = await POST(request("/comments", "POST", { ...create, body }, { "Idempotency-Key": key }), {});
     expect(res.status).toBe(201);
     expect(after).not.toHaveBeenCalled();
   });
@@ -155,6 +169,18 @@ describe("comment API writes", () => {
     expect(rpc).toHaveBeenCalledWith("edit_comment", { p_actor: actor, p_comment: id, p_body: "Bản sửa" });
     expect(after).toHaveBeenCalledOnce();
     expect((await PATCH(request(`/comments/${id}`, "PATCH", { body: "Bản sửa", gif: null }), route)).status).toBe(400);
+  });
+
+  it("schedules moderation when the edit RPC returns an updated GIF without text", async () => {
+    const gif = { ...gifFixture, id: "UpdatedGifId", url: "https://media.giphy.com/media/UpdatedGifId/giphy.gif" };
+    const editedAt = "2026-12-18T00:00:00Z";
+    rpc.mockResolvedValueOnce({ data: { ...comment, body: null, gif, editedAt } });
+    const res = await PATCH(request(`/comments/${id}`, "PATCH", { body: "Bản sửa" }), route);
+    expect(res.status).toBe(200);
+    expect(after).toHaveBeenCalledOnce();
+    expect(moderateText).not.toHaveBeenCalled();
+    await after.mock.calls[0][0]();
+    expect(moderateText).toHaveBeenCalledExactlyOnceWith({ targetType: "comment", targetId: id, text: null, editedAt, gif, novelId });
   });
 
   it("deletes with an empty 204 response and verifies authentication", async () => {

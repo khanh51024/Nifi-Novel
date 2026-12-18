@@ -24,8 +24,11 @@ export const POST = withApi(async (request, { actor, requestId }) => {
   const input = commentCreateInputSchema.parse(await readJson(request));
   return commentWriteResponse(requestId, async () => {
     const { comment, needsModeration } = await createComment(input, key, actor);
-    const { id, body, editedAt } = comment;
-    if (needsModeration && body) after(() => moderateText({ targetType: "comment", targetId: id, text: body, editedAt }));
+    const { id, body, gif, novelId, editedAt } = comment;
+    if (body ? needsModeration : gif !== null) {
+      const snapshot = { targetType: "comment" as const, targetId: id, text: body, editedAt };
+      after(() => moderateText(gif ? { ...snapshot, gif, novelId } : snapshot));
+    }
     return Response.json(comment, { status: 201 });
   });
 }, { auth: true });

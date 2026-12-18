@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { commentFixtures, gifFixture } from "@/lib/contracts/fixtures/community";
 import { aiGateway } from "@/server/ai";
 import { moderateText } from "@/server/moderation/ai-moderate";
 import { moderationPrompt } from "@/server/moderation/prompt";
@@ -18,6 +19,24 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 describe("moderateText", () => {
+  it("keys GIF-only moderation by comment, edit time, and GIF ID", async () => {
+    const target = { targetType: "comment" as const, targetId, text: null, gif: gifFixture, novelId: commentFixtures[0].novelId };
+    const newGif = { ...gifFixture, id: "UpdatedGifId", url: "https://media.giphy.com/media/UpdatedGifId/giphy.gif" };
+    rpc.mockResolvedValue({ data: false, error: null });
+
+    await moderateText({ ...target, editedAt: null });
+    await moderateText({ ...target, editedAt: null });
+    await moderateText({ ...target, editedAt });
+    await moderateText({ ...target, editedAt, gif: newGif });
+
+    const originalKey = createHash("sha256").update(`${targetId}||${gifFixture.id}`).digest("hex");
+    const editedKey = createHash("sha256").update(`${targetId}|${editedAt}|${gifFixture.id}`).digest("hex");
+    const updatedGifKey = createHash("sha256").update(`${targetId}|${editedAt}|${newGif.id}`).digest("hex");
+    expect(rpc.mock.calls).toEqual([originalKey, originalKey, editedKey, updatedGifKey].map((p_key_hash) => [
+      "check_public_rate_limit", { p_bucket: "gif-moderation", p_key_hash, p_limit: 1, p_window: 86_400 },
+    ]));
+  });
+
   it.each([
     ["Một bình luận", "approve", "none", 0],
     ["Một bình luận [[mock-review]]", "review", "spam", 0.5],

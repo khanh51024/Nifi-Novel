@@ -1,15 +1,27 @@
 import "server-only";
 
 import { APICallError, generateText, NoObjectGeneratedError, NoOutputGeneratedError, Output, streamText, zodSchema,
-  type LanguageModel, type LanguageModelUsage } from "ai";
+  type LanguageModel, type LanguageModelUsage, type ModelMessage } from "ai";
 import type { z } from "zod";
 import { readRetryAfter, throwIfAborted } from "../retry";
-import { AiError, type AiCompletion, type AiProvider, type AiProviderAdapter, type AiRequest } from "../types";
+import { AiError, imageParts, type AiCompletion, type AiContent, type AiMessage, type AiProvider, type AiProviderAdapter, type AiRequest } from "../types";
 
 type Settings = Pick<Parameters<typeof generateText>[0], "providerOptions" | "reasoning"> & {
   model: LanguageModel;
   textOnly?: boolean;
 };
+
+function sdkMessage({ role, content }: AiMessage, provider: AiProvider): ModelMessage {
+  if (typeof content === "string") return { role, content };
+  if (role === "assistant") {
+    return { role, content: content.map((part) => {
+      if (part.type !== "text") throw new AiError("config", provider);
+      return part;
+    }) };
+  }
+  return { role, content: content.map((part) => part.type === "text" ? part
+    : { type: "image", image: part.data, mediaType: part.mediaType }) };
+}
 
 function completion(model: string, finishReason: string, usage?: LanguageModelUsage): AiCompletion {
   return {
@@ -56,14 +68,14 @@ export function createSdkAdapter(
   id: AiProvider,
   select: (model: string) => Settings,
 ): AiProviderAdapter {
-  function options(request: AiRequest, signal: AbortSignal, objectOutput = false) {
+  function options(request: AiRequest<AiContent>, signal: AbortSignal, objectOutput = false) {
     throwIfAborted(signal, id);
     const { textOnly, ...settings } = select(request.model);
-    if (textOnly && objectOutput) throw new AiError("config", id);
+    if (textOnly && (objectOutput || imageParts(request.messages).length)) throw new AiError("config", id);
     return {
       ...settings,
       system: request.system,
-      messages: [...request.messages],
+      messages: request.messages.map((message) => sdkMessage(message, id)),
       maxOutputTokens: request.maxOutputTokens,
       temperature: request.temperature,
       abortSignal: signal,
@@ -90,7 +102,7 @@ export function createSdkAdapter(
         throw normalizeError(error, id, signal, request.model);
       }
     },
-    async generateObject<T>(request: AiRequest, schema: z.ZodType<T>, signal: AbortSignal) {
+    async generateObject<T>(request: AiRequest<AiContent>, schema: z.ZodType<T>, signal: AbortSignal) {
       try {
         const result = await generateText({ ...options(request, signal, true), output: Output.object({ schema: zodSchema(schema) }) });
         const usage = completion(request.model, result.finishReason, result.totalUsage);

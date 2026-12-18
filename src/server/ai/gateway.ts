@@ -6,14 +6,14 @@ import { CircuitBreaker } from "./circuit-breaker";
 import { defaultAiConfig, getAiConfig, type AiConfig } from "./config";
 import { createMockCandidate, getMockMode, selectCandidates, type AiCandidate } from "./registry";
 import { abortable, retryDelay, sleep, throwIfAborted } from "./retry";
-import { AiError, type AiCompletion, type AiFeature, type AiInput, type AiProvider, type AiProviderAdapter,
+import { AiError, imageParts, tokensPerImage, type AiCompletion, type AiContent, type AiFeature, type AiInput, type AiProvider, type AiProviderAdapter,
   type AiRequest, type AiResult } from "./types";
 import { recordAiUsage, type UsageEntry } from "./usage";
 
-type GatewayRequest<T> = {
+type GatewayRequest<T, Content extends AiContent = AiContent> = {
   feature: AiFeature;
   actor?: { userId: string } | null;
-  input: AiInput;
+  input: AiInput<Content>;
   estimatedTokens: number;
   signal?: AbortSignal;
   validate?: (output: T) => boolean | Promise<boolean>;
@@ -23,13 +23,16 @@ type GatewayRequest<T> = {
 type StreamUpdate = { type: "delta"; delta: string } | { type: "reset" };
 export type AiStreamEvent = StreamUpdate | { type: "finish"; result: AiResult<string> };
 
-type Operation<T> = { text: (output: string) => T } | {
-  object: (adapter: AiProviderAdapter, request: AiRequest, signal: AbortSignal) => Promise<AiResult<T>>;
+type Operation<T, Content extends AiContent> = {
+  text: (output: string) => T;
+  stream: (adapter: AiProviderAdapter, request: AiRequest<Content>, signal: AbortSignal) => AsyncGenerator<string, AiCompletion, void>;
+} | {
+  object: (adapter: AiProviderAdapter, request: AiRequest<AiContent>, signal: AbortSignal) => Promise<AiResult<T>>;
 };
 
 type GatewayDependencies = {
   config: () => Promise<AiConfig>;
-  candidates: (feature: AiFeature, config: AiConfig) => AiCandidate[];
+  candidates: (feature: AiFeature, config: AiConfig, requireVision?: boolean) => AiCandidate[];
   reserve: typeof reserveCapacity;
   record: typeof recordAiUsage;
   now: () => number;
@@ -38,7 +41,9 @@ type GatewayDependencies = {
 };
 
 const dependencies: GatewayDependencies = {
-  config: getAiConfig, candidates: selectCandidates, reserve: reserveCapacity, record: recordAiUsage,
+  config: getAiConfig,
+  candidates: (feature, config, requireVision) => selectCandidates(feature, config, process.env, requireVision),
+  reserve: reserveCapacity, record: recordAiUsage,
   now: Date.now, random: Math.random, sleep,
 };
 const maxAttempts = 2;
@@ -48,11 +53,16 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
   const breaker = new CircuitBreaker(deps.now);
   const dailyExhaustion = new Map<AiProvider, number>();
 
-  async function* route<T>(options: GatewayRequest<T>, operation: Operation<T>): AsyncGenerator<StreamUpdate, AiResult<T>> {
+  async function* route<T, Content extends AiContent>(
+    options: GatewayRequest<T, Content>, operation: Operation<T, Content>,
+  ): AsyncGenerator<StreamUpdate, AiResult<T>> {
     const { signal, estimatedTokens, input, feature, validate } = options;
     const requestSignal = signal ?? new AbortController().signal;
     throwIfAborted(requestSignal);
-    if (!Number.isSafeInteger(estimatedTokens) || estimatedTokens < 0 || estimatedTokens > 2_000_000) {
+    const imageCount = imageParts(input.messages).length;
+    const reservedTokens = estimatedTokens + imageCount * tokensPerImage;
+    if (!Number.isSafeInteger(estimatedTokens) || estimatedTokens < 0 || reservedTokens > 2_000_000
+      || (imageCount > 0 && (feature !== "moderate" || "text" in operation))) {
       throw new AiError("config");
     }
 
@@ -65,15 +75,19 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
       console.warn({ status: "error", code: "AI_CONFIG_READ_FAILED" });
       throw new AiError("unavailable");
     }
-    const candidates = mock ? [createMockCandidate(mock)] : deps.candidates(feature, config);
+    const configuredCandidates = mock ? [createMockCandidate(mock)]
+      : imageCount > 0 ? deps.candidates(feature, config, true) : deps.candidates(feature, config);
+    const candidates = imageCount > 0 ? configuredCandidates.filter(({ vision }) => vision) : configuredCandidates;
+    if (imageCount > 0 && !candidates.length) throw new AiError("config");
     const chunkMs = Math.min(input.timeoutMs ?? config.timeouts.chunkMs, config.timeouts.chunkMs);
-    const outputCap = Math.max(1, 2 * estimatedTokens);
+    const outputCap = Math.max(1, 2 * reservedTokens);
     const maxOutputTokens = Math.min(input.maxOutputTokens ?? outputCap, outputCap);
     if (!Number.isSafeInteger(chunkMs) || chunkMs < 1 || !Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1) {
       throw new AiError("config");
     }
 
     const skippedProviders = new Set<AiProvider>();
+    let invalidVisionOutput: AiError | undefined;
     for (const { adapter, model } of candidates) {
       const provider = adapter.id;
       const breakerKey = `${provider}:${model}` as const;
@@ -85,7 +99,7 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
         try {
           const reservationStarted = deps.now();
           const reservation = provider === "mock" ? { ok: true as const, minuteRemaining: 1 }
-            : await abortable(deps.reserve(provider, estimatedTokens, requestSignal), requestSignal);
+            : await abortable(deps.reserve(provider, reservedTokens, requestSignal), requestSignal);
           if (!reservation.ok) {
             settle("neutral");
             if (reservation.reason === "rpd") dailyExhaustion.set(provider, nextPacificMidnight(reservationStarted));
@@ -108,7 +122,7 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
         const timeout = () => controller.abort(new AiError("timeout", provider));
         const chunkTimer = setTimeout(timeout, chunkMs);
         const firstTokenTimer = "text" in operation ? setTimeout(timeout, config.timeouts.firstTokenMs) : undefined;
-        const request: AiRequest = { ...input, model, maxOutputTokens, timeoutMs: chunkMs };
+        const request: AiRequest<Content> = { ...input, model, maxOutputTokens, timeoutMs: chunkMs };
         let ttftMs: number | null = null;
         let completion: AiCompletion | undefined;
         let status: UsageEntry["status"] = "error";
@@ -117,7 +131,7 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
         try {
           let output: T;
           if ("text" in operation) {
-            iterator = adapter.streamText(request, attemptSignal);
+            iterator = operation.stream(adapter, request, attemptSignal);
             let text = "";
             for (;;) {
               throwIfAborted(attemptSignal, provider);
@@ -169,6 +183,7 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
         }
 
         if (failure.kind === "aborted") throw failure;
+        if (imageCount > 0 && failure.kind === "invalid_output") invalidVisionOutput = failure;
         throwIfAborted(requestSignal, provider);
         if (ttftMs !== null) yield { type: "reset" };
 
@@ -185,12 +200,15 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
       }
     }
     throwIfAborted(requestSignal);
-    throw new AiError("unavailable");
+    throw invalidVisionOutput ?? new AiError("unavailable");
   }
 
   return {
-    async *stream(options: GatewayRequest<string>): AsyncGenerator<AiStreamEvent> {
-      const result = yield* route(options, { text: (text) => text });
+    async *stream(options: GatewayRequest<string, string>): AsyncGenerator<AiStreamEvent> {
+      const result = yield* route(options, {
+        text: (text) => text,
+        stream: (adapter, request, signal) => adapter.streamText(request, signal),
+      });
       yield { type: "finish", result };
     },
     async object<T>(options: GatewayRequest<T> & { mockOutput?: unknown }, schema: z.ZodType<T>) {
