@@ -1,0 +1,77 @@
+# Sao lưu DB Supabase hằng ngày + tự thử khôi phục — thiết kế §11.4 "Sao lưu: tác vụ chạy thành công, đã thử khôi phục".
+# Runbook: docs/ops/backup-restore.md. Secret do người dùng tự đặt trong GitHub (Settings → Environments → backup):
+#   SUPABASE_DB_URL     chuỗi kết nối Postgres (session pooler, có mật khẩu) của dự án cần sao lưu
+#   BACKUP_PASSPHRASE   mật khẩu mã hóa bản sao lưu (gpg AES256) — lưu thêm ở nơi an toàn ngoài GitHub
+# Agent không đặt/đọc secret và không chạy workflow này.
+name: Backup
+
+on:
+  schedule:
+    - cron: "23 19 * * *" # 02:23 giờ Việt Nam
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: pg_dump + thử khôi phục
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: backup
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Kiểm tra secret
+        run: |
+          [ -n "$SUPABASE_DB_URL" ] || { echo "::error::Thiếu secret SUPABASE_DB_URL"; exit 1; }
+          [ -n "$BACKUP_PASSPHRASE" ] || { echo "::error::Thiếu secret BACKUP_PASSPHRASE"; exit 1; }
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Dump roles, schema, data
+        run: |
+          set -euo pipefail
+          mkdir -p backup
+          pnpm exec supabase db dump --remote="$SUPABASE_DB_URL" --role-only -f backup/roles.sql
+          pnpm exec supabase db dump --remote="$SUPABASE_DB_URL" -f backup/schema.sql
+          pnpm exec supabase db dump --remote="$SUPABASE_DB_URL" --data-only --use-copy -f backup/data.sql
+          ls -l backup
+
+      - name: Thử khôi phục vào Supabase local (migration của repo + dữ liệu vừa dump)
+        run: |
+          set -euo pipefail
+          pnpm exec supabase start -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          DUMP_FILE=backup/data.sql bash scripts/ops/restore-check.sh
+
+      - name: Mã hóa
+        run: |
+          set -euo pipefail
+          stamp="$(date -u +%Y%m%dT%H%MZ)"
+          tar -czf "nifinovel-db-$stamp.tar.gz" -C backup .
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 -o "nifinovel-db-$stamp.tar.gz.gpg" "nifinovel-db-$stamp.tar.gz"
+          rm -rf backup "nifinovel-db-$stamp.tar.gz"
+          echo "BACKUP_FILE=nifinovel-db-$stamp.tar.gz.gpg" >>"$GITHUB_ENV"
+
+      # Chỉ lưu bản ĐÃ mã hóa. Giữ 7 ngày; muốn giữ lâu hơn → tải về nơi lưu riêng (runbook).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: db-backup
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Dừng Supabase
+        if: always()
+        run: pnpm exec supabase stop --no-backup || true
