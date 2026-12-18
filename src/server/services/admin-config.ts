@@ -4,9 +4,7 @@ import { createHash } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import sharp from "sharp";
 import { z } from "zod";
-import { adminConfigEntrySchema, adminConfigSchema, bannedTermSchema } from "@/lib/contracts/admin";
-import { genreSchema } from "@/lib/contracts/catalog";
-import { stickerSchema } from "@/lib/contracts/community";
+import { adminConfigEntrySchema, adminConfigSchema, adminGenreSchema, adminStickerSchema, bannedTermMatchTypeSchema, bannedTermSchema } from "@/lib/contracts/admin";
 import { COVER_MAX_PIXELS } from "@/lib/contracts/studio";
 import {
   STICKER_MAX_BYTES, bannedTermInputSchema, configUpdateInputSchema, stickerUploadSchema,
@@ -28,14 +26,12 @@ export function adminRpc(actor: Actor, name: string, args: Record<string, unknow
 
 export const adminGenreIdSchema = z.string().regex(/^[1-9]\d{0,4}$/).transform(Number).pipe(z.int().max(32767));
 export const adminItemIdSchema = z.string().regex(/^[1-9]\d{0,9}$/).transform(Number).pipe(z.int32());
-const adminGenreSchema = genreSchema.extend({ id: z.int().positive() });
-const adminStickerSchema = stickerSchema.extend({ isActive: z.boolean() });
-const matchTypeSchema = z.enum(["word", "substring", "regex"]);
+const matchTypeSchema = bannedTermMatchTypeSchema;
 export const adminBannedTermInputSchema = bannedTermInputSchema.extend({
   term: p5TextSchema(1, 200),
   matchType: matchTypeSchema.optional(),
 });
-const adminBannedTermSchema = bannedTermSchema.extend({ matchType: matchTypeSchema });
+const adminBannedTermSchema = bannedTermSchema;
 type AdminBannedTermInput = z.infer<typeof adminBannedTermInputSchema>;
 
 export async function listAdminConfig(actor: Actor) {

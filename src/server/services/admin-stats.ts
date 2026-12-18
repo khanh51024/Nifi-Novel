@@ -1,16 +1,13 @@
 import "server-only";
 
 import { cacheLife } from "next/cache";
-import { z } from "zod";
 import { adminStatsSchema } from "@/lib/contracts/admin";
 import type { AdminStatsQuery } from "@/lib/schemas/admin";
 import type { Actor } from "@/server/auth/get-actor";
 import { adminRpc } from "./admin-config";
 import { parseDatabaseResult } from "./glossary";
 
-const statsSchema = adminStatsSchema.extend({
-  db: adminStatsSchema.shape.db.extend({ limitBytes: z.int().positive() }),
-});
+const statsSchema = adminStatsSchema;
 
 async function readStats(actor: Actor, from: string, to: string) {
   "use cache";

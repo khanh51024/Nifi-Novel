@@ -42,7 +42,8 @@ export const adminConfigFixture = adminConfigSchema.parse({
 
 export const bannedTermFixtures = ["spam-mau", "quang-cao-mau", "link-rac-mau", "luu-y-01", "luu-y-02",
   "luu-y-03", "tu-khoa-khoa-01", "tu-khoa-khoa-02"].map((term, index) => bannedTermSchema.parse({
-  id: index + 1, term, level: index < 3 || index >= 6 ? "block" : "review", createdAt: communityFixtureTime(index),
+  id: index + 1, term, level: index < 3 || index >= 6 ? "block" : "review", matchType: "word",
+  createdAt: communityFixtureTime(index),
 }));
 
 const statsStart = Date.UTC(2026, 10, 1);
@@ -64,7 +65,7 @@ export function mockAdminStats(input: z.input<typeof adminStatsQuerySchema> = de
       aiChars: active ? day * 2000 : 0,
     };
   });
-  return adminStatsSchema.parse({ range, days, queue: { pending: 13, manual: 4 }, db: { sizeBytes: 24_000_000 } });
+  return adminStatsSchema.parse({ range, days, queue: { pending: 13, manual: 4 }, db: { sizeBytes: 24_000_000, limitBytes: 500_000_000 } });
 }
 
 export const adminStatsFixture = mockAdminStats();

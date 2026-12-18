@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { appRoleSchema, bannedTermLevelSchema, configKeySchema, trustLevelSchema } from "../schemas/admin";
-import { publicUserSchema } from "./community";
+import { genreSchema } from "./catalog";
+import { publicUserSchema, stickerSchema } from "./community";
 import { modUserProfileSchema } from "./moderation";
 import { authorRequestSchema } from "./takedown";
 
@@ -32,12 +33,16 @@ export const adminConfigEntrySchema = z.object({
 });
 export const adminConfigSchema = z.object({ entries: z.array(adminConfigEntrySchema) });
 
+export const bannedTermMatchTypeSchema = z.enum(["word", "substring", "regex"]);
 export const bannedTermSchema = z.object({
   id: z.int32().positive(),
   term: z.string(),
   level: bannedTermLevelSchema,
+  matchType: bannedTermMatchTypeSchema,
   createdAt: timestampSchema,
 });
+export const adminGenreSchema = genreSchema.extend({ id: z.int().positive() });
+export const adminStickerSchema = stickerSchema.extend({ isActive: z.boolean() });
 
 export const adminStatsSchema = z.object({
   range: z.object({ from: z.iso.date(), to: z.iso.date() }),
@@ -50,7 +55,7 @@ export const adminStatsSchema = z.object({
     aiChars: countSchema,
   })),
   queue: z.object({ pending: countSchema, manual: countSchema }),
-  db: z.object({ sizeBytes: countSchema }),
+  db: z.object({ sizeBytes: countSchema, limitBytes: z.int().positive() }),
 });
 
 export type AdminUser = z.infer<typeof adminUserSchema>;
@@ -61,3 +66,5 @@ export type AdminConfigEntry = z.infer<typeof adminConfigEntrySchema>;
 export type AdminConfig = z.infer<typeof adminConfigSchema>;
 export type BannedTerm = z.infer<typeof bannedTermSchema>;
 export type AdminStats = z.infer<typeof adminStatsSchema>;
+export type AdminGenre = z.infer<typeof adminGenreSchema>;
+export type AdminSticker = z.infer<typeof adminStickerSchema>;
