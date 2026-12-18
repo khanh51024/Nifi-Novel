@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { uuidSchema } from "../schemas/common";
 import { chapterDraftSchema, chapterStateSchema, CHAPTER_BATCH_MAX, novelStateSchema } from "../schemas/studio";
-import { novelCardSchema, tocItemSchema } from "./catalog";
+import { novelCardSchema, sourceLangSchema, tocItemSchema } from "./catalog";
 
 export const COVER_MAX_BYTES = 2 * 1024 * 1024;
 export const COVER_MAX_PIXELS = 25_000_000;
@@ -49,6 +49,17 @@ export const studioNovelSchema = novelCardSchema.pick({
   viewsTotal: countSchema,
 });
 
+/** GET /studio/novels/{id}: bản đang áp dụng (công khai hoặc nháp) để điền form UI-14; chủ truyện hoặc QT. */
+export const studioNovelDetailSchema = studioNovelSchema.extend({
+  titleOriginal: z.string().nullable(),
+  altTitles: z.array(z.string()),
+  authorName: z.string().nullable(),
+  sourceLang: sourceLangSchema,
+  originLang: sourceLangSchema.nullable(),
+  description: z.string().nullable(),
+  rightsConfirmedAt: timestampSchema.nullable(),
+});
+
 export const studioNovelPageSchema = z.object({
   items: z.array(studioNovelSchema),
   nextCursor: z.string().min(1).nullable(),
@@ -94,6 +105,7 @@ export type NovelCreated = z.infer<typeof novelCreatedSchema>;
 export type NovelUpdateResult = z.infer<typeof novelUpdateResultSchema>;
 export type CoverUploadResult = z.infer<typeof coverUploadResultSchema>;
 export type StudioNovel = z.infer<typeof studioNovelSchema>;
+export type StudioNovelDetail = z.infer<typeof studioNovelDetailSchema>;
 export type StudioNovelPage = z.infer<typeof studioNovelPageSchema>;
 export type StudioStats = z.infer<typeof studioStatsSchema>;
 export type WithdrawResult = z.infer<typeof withdrawResultSchema>;

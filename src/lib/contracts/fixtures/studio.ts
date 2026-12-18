@@ -3,7 +3,7 @@ import { chapterStateSchema, studioChapterListQuerySchema, studioNovelListQueryS
 import { splitChapters } from "../../studio/split-chapters";
 import {
   chapterImportResultSchema, studioChapterDetailSchema, studioChapterPageSchema, studioNovelPageSchema,
-  studioNovelSchema, studioStatsSchema,
+  studioNovelDetailSchema, studioNovelSchema, studioStatsSchema,
 } from "../studio";
 import { communityFixtureId, communityFixtureTime, paginateFixture } from "./community";
 
@@ -66,6 +66,21 @@ export const studioNovelFixtures = novelExamples.map((novel, index) => {
     updatedAt,
   });
 });
+
+export const studioNovelDetailFixtures = studioNovelFixtures.map((novel, index) => studioNovelDetailSchema.parse({
+  ...novel,
+  titleOriginal: index % 2 === 0 ? "原标题" : null,
+  altTitles: index === 2 ? ["Night Station"] : [],
+  authorName: index % 2 === 0 ? "Tác giả gốc" : null,
+  sourceLang: index % 2 === 0 ? "zh" : "vi",
+  originLang: index % 2 === 0 ? null : "en",
+  description: index === 0 ? null : "Một câu chuyện nhỏ về những người chờ tàu đêm.",
+  rightsConfirmedAt: updatedAt,
+}));
+
+export function mockStudioNovelDetail(id: string) {
+  return studioNovelDetailFixtures.find((novel) => novel.id === id) ?? null;
+}
 
 export const studioChapterImportFixture = chapterImportResultSchema.parse(splitChapters([
   "Ghi chú bản thảo",
