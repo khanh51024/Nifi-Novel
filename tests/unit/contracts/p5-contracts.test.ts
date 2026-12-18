@@ -13,7 +13,7 @@ import {
 import { contentStatusFixtures, mockContentStatus } from "@/lib/contracts/fixtures/content-status";
 import { queueFixtures } from "@/lib/contracts/fixtures/moderation";
 import {
-  mockStudioChapters, mockStudioNovels, studioChapterFixtures, studioChapterImportFixture, studioNovelFixtures,
+  mockStudioChapters, mockStudioNovelDetail, mockStudioNovels, studioNovelDetailFixtures, studioChapterFixtures, studioChapterImportFixture, studioNovelFixtures,
 } from "@/lib/contracts/fixtures/studio";
 import { authorRequestFixtures, mockTakedowns } from "@/lib/contracts/fixtures/takedown";
 import { communityFixtureId } from "@/lib/contracts/fixtures/community";
@@ -85,6 +85,8 @@ describe("P5 input validation", () => {
 describe("P5 parsed fixtures", () => {
   it("covers studio states, imports and cursor pagination", () => {
     expect(studioNovelFixtures.length).toBeGreaterThanOrEqual(6);
+    expect(studioNovelDetailFixtures).toHaveLength(studioNovelFixtures.length);
+    expect(mockStudioNovelDetail(studioNovelFixtures[0].id)?.id).toBe(studioNovelFixtures[0].id);
     expect(new Set(studioNovelFixtures.map(({ state }) => state))).toEqual(new Set(novelStateSchema.options));
     expect(studioChapterFixtures.length).toBeGreaterThanOrEqual(30);
     expect(new Set(studioChapterFixtures.map(({ detail }) => detail.state))).toEqual(new Set(chapterStateSchema.options));
