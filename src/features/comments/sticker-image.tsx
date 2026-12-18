@@ -17,9 +17,16 @@ const SIZE_CLASSES: Record<NonNullable<StickerImageProps["size"]>, string> = {
   lg: "size-24",
 }
 
+const SIZE_PIXELS: Record<NonNullable<StickerImageProps["size"]>, number> = {
+  sm: 48,
+  md: 64,
+  lg: 96,
+}
+
 /**
- * Renders a system sticker WebP image and gracefully falls back to showing
- * the sticker's localized name when the image fails to load (e.g. local storage).
+ * Renders a system sticker image with fixed dimensions (no CLS) and gracefully
+ * falls back to showing the sticker's localized name when the URL is empty or
+ * the image fails to load.
  */
 export function StickerImage({
   sticker,
@@ -27,7 +34,9 @@ export function StickerImage({
   className,
 }: StickerImageProps) {
   const [failedUrl, setFailedUrl] = React.useState<string | null>(null)
-  const hasError = failedUrl === sticker.url
+  const trimmedUrl = sticker.url.trim()
+  const hasError = trimmedUrl.length === 0 || failedUrl === trimmedUrl
+  const dimension = SIZE_PIXELS[size]
 
   if (hasError) {
     return (
@@ -48,11 +57,13 @@ export function StickerImage({
   return (
     /* eslint-disable-next-line @next/next/no-img-element -- Sticker storage paths may point to local/public buckets and require onError text fallback. */
     <img
-      src={sticker.url}
+      src={trimmedUrl}
       alt={sticker.name}
+      width={dimension}
+      height={dimension}
       loading="lazy"
       decoding="async"
-      onError={() => setFailedUrl(sticker.url)}
+      onError={() => setFailedUrl(trimmedUrl)}
       className={cn("object-contain", SIZE_CLASSES[size], className)}
     />
   )

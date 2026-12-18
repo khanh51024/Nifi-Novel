@@ -1,8 +1,9 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P5 — Đăng truyện** · Cập nhật: 2026-12-18
-Việc kế tiếp: Codex P5-00 → P5-01 → P5-02 → P5-03 → P5-04 → P5-05 → P5-06 → P5-07; Antigravity P5-08 → P5-09 → P5-10 → P5-11 → P5-12 → P5-13.
-Đang chạy: Antigravity CLI (agy) P5-13 plan. Codex: hết task P5. Staging (bsqvzhyzduoobneuhosv) đã đủ 21 migration tới 20261218000004_p4_05_ratings (2026-12-18); chưa deploy Vercel.
+Việc kế tiếp: P5 hoàn tất (14/14 task). Chờ người dùng đẩy staging migration 20261219000001…07 (dry-run trước); sau đó lập kế hoạch P6.
+Backlog P6 (E2E): webkit/mobile chập chờn khi 3 worker (content-status:530, reader:20, translate:445, studio-glossary:140 console 401, comments mobile:769); Firefox axe 'Page crashed'; tốc độ TTS; CSP hash; slug 301; CI E2E; app đọc feature.maintenance/feature.giphy; ModUserActionDialog prop nextPath; file ảnh nhãn dán seed trong storage local.
+Đang chạy: không.
 Câu hỏi chờ người dùng: đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (xem `docs/turnstile.md`) trước khi test thật P5-05.
 
 <!-- END-SUMMARY -->
@@ -68,7 +69,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P5-10 | G | done | 2026-12-18 | agy CLI, 1 vòng sửa · ModerationNotice (lazy content-status) + kháng nghị dùng chung, form gỡ bản quyền /ban-quyen/yeu-cau-go (Turnstile, 202/403/429); E2E 12/12 ×3 project, hồi quy chromium+mobile 119 đạt |
 | P5-11 | G | done | 2026-12-18 | agy CLI · /mod/ban-quyen (lọc, chọn truyện, gỡ/bác bỏ có ghi chú) + preview truyện/chương (bìa nháp, chương gửi cùng, diff LCS theo đoạn); orchestrator đổi spec takedown sang seed-admin để không tranh factor TOTP với mod.spec; E2E 3 project 179 đạt (lỗi webkit có sẵn của P5-09 đã sửa: khóa ô nhập trình soạn chương tới khi hydrate) |
 | P5-12 | G | done | 2026-12-18 | agy CLI · vỏ /admin (kiểm admin+aal2 ở layout và page), UI-20 người dùng/yêu cầu tác giả, UI-30 thông báo + truyện nổi bật; helper E2E staff-session (khóa theo email + lưu secret TOTP ở .playwright-auth/) cho mod/mod-takedown/admin-users, chạy lại không cần db:reset; E2E 3 project 189 đạt. Backlog P6: webkit chập chờn studio-glossary:140 (console 401), ModUserActionDialog thêm prop nextPath |
-| P5-13 | G | todo | — | dep P5-07, P5-12 · UI-21, UI-22, ảnh nhãn dán |
+| P5-13 | G | done | 2026-12-18 | agy CLI · /admin/cau-hinh (AI & hạn mức theo schema, tính năng, thể loại, nhãn dán PNG/WebP, từ cấm), /admin/thong-ke (SVG + bảng số), ảnh nhãn dán thật trong bình luận (fallback tên); orchestrator: hợp đồng admin chung (genre id, sticker isActive, matchType, limitBytes), sửa selector + giới hạn lỗi console theo cặp URL/mã trong admin-config.spec; E2E 3 project 201 đạt |
 
 ## Nhật ký quyết định
 - 2026-12-18: P5 lập kế hoạch (P5-00…P5-13, 8 X + 6 G), người dùng duyệt. Quản trị thực tế là UI-20/21/22/30 (roadmap ghi nhầm UI-20…24: UI-23 trang lỗi, UI-24 đã xong P3-07); thêm UI-27/UI-28. Duyệt cài `sharp`. Thêm P5-03 kiểm duyệt ảnh (bìa + GIF bình luận — trước đó bình luận chỉ GIF không qua AI); ảnh do AI tạo được phép nếu phù hợp. Turnstile: `TURNSTILE_SECRET_KEY` chỉ ở `.env.local`/Vercel; `docs/turnstile.md` chỉ ghi khóa thử công khai.
