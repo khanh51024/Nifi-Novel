@@ -42,10 +42,10 @@ select is((select count(*) from public.moderation_queue where target_id = pg_tem
           1::bigint, 'takedown merges with the existing submission');
 select is((select source::text from public.moderation_queue where id = pg_temp.id('submitted-queue')), 'submit', 'merged queue keeps submission');
 select pg_temp.rpc_throws($$select api.handle_takedown(pg_temp.id('reader'),
-  (select id from public.takedown_requests where novel_id = pg_temp.id('submitted')), true, 'Copyright')$$,
+  (select id from public.takedown_requests where novel_id = pg_temp.id('submitted')), true, 'Copyright', null, true)$$,
   'PT403', 'reader cannot handle a takedown');
 select pg_temp.rpc_lives($$select api.handle_takedown(pg_temp.id('moderator'),
-  (select id from public.takedown_requests where novel_id = pg_temp.id('submitted')), true, 'Copyright')$$,
+  (select id from public.takedown_requests where novel_id = pg_temp.id('submitted')), true, 'Copyright', null, true)$$,
   'moderator applies the takedown to the merged queue item');
 select is((select moderation_status::text from public.novels where id = pg_temp.id('submitted')), 'rejected',
           'takedown closes pending publication');
