@@ -1,10 +1,12 @@
 import "server-only";
 
+import { revalidatePath, revalidateTag } from "next/cache";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { novelSlugSchema, rankingTypeSchema } from "@/lib/contracts/catalog";
 import type { publicUserSchema } from "@/lib/contracts/community";
 import {
-  appealCreatedSchema, modReportSchema, modUserProfileSchema, queueItemSchema,
+  appealCreatedSchema, modReportSchema, modTargetPreviewSchema, modUserProfileSchema, queueItemSchema,
   type ModTargetPreview,
 } from "@/lib/contracts/moderation";
 import { uuidSchema } from "@/lib/schemas/common";
@@ -15,8 +17,11 @@ import type {
 import { requireActor, type Actor } from "@/server/auth/get-actor";
 import { createPublicClient } from "@/server/db/public-client";
 import { rpc } from "@/server/db/rpc";
+import { getServiceClient } from "@/server/db/service-client";
 import { ApiProblem, problemResponse } from "@/server/http/errors";
 import { withApi } from "@/server/http/with-api";
+import { CATALOG_CACHE_TAGS } from "./catalog";
+import { copyApprovedCover, signCoverPreviews } from "./covers";
 import { parseDatabaseResult } from "./glossary";
 
 function staffRpc(actor: Actor, name: string, args: Record<string, unknown>) {
@@ -94,16 +99,52 @@ function withPreviewUrls(target: ModTargetPreview): ModTargetPreview {
   };
 }
 
+const coverPathField = { coverPath: z.string().nullish() };
+const revisionSnapshotRowSchema = z.object({
+  title: z.string().nullable(), description: z.string().nullable(), content: z.string().nullable(),
+  ...coverPathField,
+});
+const revisionWithPathsSchema = z.object({
+  before: revisionSnapshotRowSchema,
+  after: revisionSnapshotRowSchema,
+});
+const queueRowSchema = queueItemSchema.extend({
+  target: modTargetPreviewSchema.extend({ ...coverPathField, revision: revisionWithPathsSchema.nullish() }),
+});
+
+async function queueCoverPreviews(paths: string[]) {
+  const sign = (keys: string[], bucket: string) => signCoverPreviews(keys, bucket).catch(() => {
+    console.warn("Moderation cover previews unavailable", { bucket });
+    return new Map<string, string>();
+  });
+  const draft = await sign(paths, "covers-draft");
+  const published = await sign(paths.filter((path) => !draft.has(path)), "covers");
+  return new Map([...draft, ...published]);
+}
+
 export async function listModQueue(actor: Actor, query: QueueQuery) {
   const { type, source, status, cursor, limit } = query;
   const scope = `queue/${type ?? ""}/${source ?? ""}/${status}`;
   const after = decodeCursor(queueCursorSchema, cursor, scope);
-  const rows = parseDatabaseResult(z.array(queueItemSchema), await staffRpc(actor, "list_mod_queue", {
+  const rows = parseDatabaseResult(z.array(queueRowSchema), await staffRpc(actor, "list_mod_queue", {
     p_type: type ?? null, p_source: source ?? null, p_status: status, p_after_priority: after?.priority ?? null,
     p_after_at: after?.createdAt ?? null, p_after_id: after?.id ?? null, p_limit: limit,
   }));
   const result = page(rows, limit, scope);
-  return { ...result, items: result.items.map((item) => ({ ...item, target: withPreviewUrls(item.target) })) };
+  const covers = await queueCoverPreviews(result.items.flatMap(({ target }) =>
+    [target.coverPath, target.revision?.before.coverPath, target.revision?.after.coverPath]
+      .filter((path): path is string => typeof path === "string")));
+  const url = (path: string | null | undefined) => path ? covers.get(path) ?? null : null;
+  return { ...result, items: result.items.map(({ target, ...item }) => {
+    const { coverPath, revision, ...preview } = target;
+    const withCover = ({ coverPath, ...snapshot }: z.infer<typeof revisionSnapshotRowSchema>) => ({
+      ...snapshot, coverPreviewUrl: url(coverPath),
+    });
+    return { ...item, target: withPreviewUrls(parseDatabaseResult(modTargetPreviewSchema, {
+      ...preview, coverPreviewUrl: url(coverPath) ?? preview.coverPreviewUrl,
+      revision: revision ? { before: withCover(revision.before), after: withCover(revision.after) } : null,
+    })) };
+  }) };
 }
 
 export async function listModReports(actor: Actor, query: ModReportQuery) {
@@ -133,7 +174,7 @@ export async function getModUser(actor: Actor, id: string) {
 
 export async function decideModQueue(actor: Actor, id: string, input: QueueDecisionInput) {
   try {
-    await staffRpc(actor, "decide_moderation", {
+    return await staffRpc(actor, "decide_moderation", {
       p_queue: id, p_approve: input.approve, p_reason: input.reason, p_content_hash: input.contentHash,
     });
   } catch (error) {
@@ -144,6 +185,42 @@ export async function decideModQueue(actor: Actor, id: string, input: QueueDecis
     }
     throw error;
   }
+}
+
+const publicationEffectsSchema = z.object({
+  novelId: uuidSchema, slug: novelSlugSchema, chapterId: uuidSchema.nullable(), coverPath: z.string().nullable(),
+});
+
+export async function publishModerationApproval(queueId: string, data: unknown) {
+  if (data == null) return;
+  const approval = publicationEffectsSchema.safeParse(data);
+  if (!approval.success) {
+    console.error("Invalid moderation publication data", { queueId });
+    return;
+  }
+  const { novelId, slug, chapterId, coverPath } = approval.data;
+  if (coverPath) {
+    try {
+      await copyApprovedCover(novelId, coverPath);
+      const { error } = await getServiceClient().rpc("finish_moderation_cover", {
+        p_queue: queueId, p_novel: novelId, p_path: coverPath,
+      });
+      if (error) throw error;
+    } catch {
+      console.error("Approved cover could not be published", { queueId, novelId });
+    }
+  }
+
+  const tags = [CATALOG_CACHE_TAGS.novel(novelId), CATALOG_CACHE_TAGS.novelSlug(slug), CATALOG_CACHE_TAGS.toc(novelId)];
+  if (chapterId) tags.push(CATALOG_CACHE_TAGS.chapter(chapterId));
+  tags.push(CATALOG_CACHE_TAGS.genres, ...rankingTypeSchema.options.map(CATALOG_CACHE_TAGS.rankings));
+  for (const tag of tags) revalidateTag(tag, { expire: 0 });
+  // Listing pages that did not previously contain the approved item have no item tag.
+  revalidatePath("/");
+  revalidatePath("/tim-kiem");
+  revalidatePath("/the-loai/[slug]", "page");
+  revalidatePath("/xep-hang");
+  revalidatePath("/api/v1/novels");
 }
 
 export async function decideModReport(actor: Actor, id: string, input: ReportDecisionInput) {

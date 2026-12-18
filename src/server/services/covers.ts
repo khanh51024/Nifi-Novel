@@ -91,12 +91,22 @@ export async function processCover(bytes: Buffer) {
   }
 }
 
-export async function signCoverPreviews(paths: string[]) {
+export async function signCoverPreviews(paths: string[], bucket = draftBucket) {
   if (paths.length === 0) return new Map<string, string>();
-  const { data, error } = await getServiceClient().storage.from(draftBucket)
+  const { data, error } = await getServiceClient().storage.from(bucket)
     .createSignedUrls([...new Set(paths)], previewTtlSeconds);
   if (error) throw error;
   return new Map(data.flatMap(({ path, signedUrl }) => path && signedUrl ? [[path, signedUrl] as const] : []));
+}
+
+export async function copyApprovedCover(novelId: string, coverPath: string) {
+  if (!coverUploadResultSchema.shape.coverPath.safeParse(coverPath).success || !coverPath.startsWith(novelId + "/")) {
+    throw new Error("Invalid approved cover path");
+  }
+  const storage = getServiceClient().storage;
+  const { error } = await storage.from(draftBucket).copy(coverPath, coverPath, { destinationBucket: "covers" });
+  // The path is content-addressed. A concurrent copy can leave the same object in place.
+  if (error && !(await storage.from("covers").exists(coverPath)).data) throw error;
 }
 
 export async function storeDraftCover(id: string, request: Request) {

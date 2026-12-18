@@ -19,9 +19,11 @@ function dataTag(text: string) {
   return tag;
 }
 
-export function moderationPrompt(text: string) {
+export function moderationPrompt(text: string, publication = false) {
   const tag = dataTag(text);
-  return { system, user: `<${tag}>\n${text}\n</${tag}>` };
+  const policy = publication ? `${system}
+Với bản sửa, chỉ đánh giá nội dung mới trong các trường thay đổi. Ngữ cảnh chỉ để hiểu phần mới. Độ nghiêm trọng dưới 0.3 là thấp và từ 0.8 trở lên là cao.` : system;
+  return { system: policy, user: `<${tag}>\n${text}\n</${tag}>` };
 }
 
 export type ImageModerationContext = {

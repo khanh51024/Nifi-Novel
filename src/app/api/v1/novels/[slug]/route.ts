@@ -3,6 +3,7 @@ import type { ApiError } from "@/lib/contracts";
 import { novelUpdateInputSchema } from "@/lib/schemas/studio";
 import { ApiProblem } from "@/server/http/errors";
 import { withPublicCatalogApi } from "@/server/http/rate-limit";
+import { schedulePublicationModeration } from "@/server/moderation/ai-moderate";
 import { getNovel } from "@/server/services/catalog";
 import { readJson } from "@/server/services/glossary";
 import { deleteStudioNovel, updateStudioNovel, withStudioApi } from "@/server/services/studio-novels";
@@ -35,7 +36,9 @@ type Route = RouteContext<"/api/v1/novels/[slug]">;
 
 export const PATCH = withStudioApi<Route>(async (request, actor, route) => {
   const input = novelUpdateInputSchema.parse(await readJson(request));
-  return Response.json(await updateStudioNovel((await route.params).slug, input, actor));
+  const result = await updateStudioNovel((await route.params).slug, input, actor);
+  if (result.applied === "revision") schedulePublicationModeration(actor, { revisionId: result.revisionId });
+  return Response.json(result);
 });
 
 export const DELETE = withStudioApi<Route>(async (_request, actor, route) => {
