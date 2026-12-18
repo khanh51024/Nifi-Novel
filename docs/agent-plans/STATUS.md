@@ -1,10 +1,10 @@
 # STATUS — Nifi Novel
 
-Giai đoạn hiện tại: **P5 — Đăng truyện** · Cập nhật: 2026-12-18
-Việc kế tiếp: P5 hoàn tất (14/14 task). Chờ người dùng đẩy staging migration 20261219000001…07 (dry-run trước); sau đó lập kế hoạch P6.
-Backlog P6 (E2E): webkit/mobile chập chờn khi 3 worker (content-status:530, reader:20, translate:445, studio-glossary:140 console 401, comments mobile:769); Firefox axe 'Page crashed'; tốc độ TTS; CSP hash; slug 301; CI E2E; app đọc feature.maintenance/feature.giphy; ModUserActionDialog prop nextPath; file ảnh nhãn dán seed trong storage local.
-Đang chạy: không.
-Câu hỏi chờ người dùng: đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (xem `docs/turnstile.md`) trước khi test thật P5-05.
+Giai đoạn hiện tại: **P6 — Hoàn thiện** · Cập nhật: 2026-12-19
+Việc kế tiếp: hàng Codex P6-07 → P6-01a → P6-02a → P6-04a; hàng Antigravity P6-09 → P6-01b → P6-08 → P6-03a → P6-04c; Claude P6-10, P6-05a (gồm P6-01c).
+Backlog P6 đã gộp vào task (xem bảng). Còn lại: gỡ `next-themes` (P6-05a, hỏi trước); Lighthouse CI/Speed Insights cần package (hỏi người dùng).
+Đang chạy: —
+Câu hỏi chờ người dùng: dry-run staging migration P5 (đúng: 20261219000001, 02, 04, 05, 06, 07 — không có 03); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`).
 
 <!-- END-SUMMARY -->
 
@@ -70,8 +70,22 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P5-11 | G | done | 2026-12-18 | agy CLI · /mod/ban-quyen (lọc, chọn truyện, gỡ/bác bỏ có ghi chú) + preview truyện/chương (bìa nháp, chương gửi cùng, diff LCS theo đoạn); orchestrator đổi spec takedown sang seed-admin để không tranh factor TOTP với mod.spec; E2E 3 project 179 đạt (lỗi webkit có sẵn của P5-09 đã sửa: khóa ô nhập trình soạn chương tới khi hydrate) |
 | P5-12 | G | done | 2026-12-18 | agy CLI · vỏ /admin (kiểm admin+aal2 ở layout và page), UI-20 người dùng/yêu cầu tác giả, UI-30 thông báo + truyện nổi bật; helper E2E staff-session (khóa theo email + lưu secret TOTP ở .playwright-auth/) cho mod/mod-takedown/admin-users, chạy lại không cần db:reset; E2E 3 project 189 đạt. Backlog P6: webkit chập chờn studio-glossary:140 (console 401), ModUserActionDialog thêm prop nextPath |
 | P5-13 | G | done | 2026-12-18 | agy CLI · /admin/cau-hinh (AI & hạn mức theo schema, tính năng, thể loại, nhãn dán PNG/WebP, từ cấm), /admin/thong-ke (SVG + bảng số), ảnh nhãn dán thật trong bình luận (fallback tên); orchestrator: hợp đồng admin chung (genre id, sticker isActive, matchType, limitBytes), sửa selector + giới hạn lỗi console theo cặp URL/mã trong admin-config.spec; E2E 3 project 201 đạt |
+| P6-07 | X | todo | codex/P6-07-backend-cleanup | slug cũ 301 thật (proxy, cache+fail-open), cờ feature.maintenance/giphy (503 MAINTENANCE), ảnh nhãn dán seed |
+| P6-09 | G | todo | ag/P6-09-e2e-stability | webkit/mobile chập chờn 3 worker, Firefox axe crash, TTS tốc độ |
+| P6-01a | X | todo | codex/P6-01a-security-tests | dep P6-07 (hàng) · CSRF mọi route ghi, XSS lưu trữ, prompt injection, IDOR + catalog pgTAP |
+| P6-01b | G | todo | ag/P6-01b-security-e2e | dep P6-09 · E2E XSS/javascript: + header |
+| P6-02a | X | todo | codex/P6-02a-csp-enforce | dep P6-07 · CSP chính thức: nonce riêng tư, SRI+hash công khai, style-src, emoji |
+| P6-08 | G | todo | ag/P6-08-frontend-cleanup | dep P6-07 · banner bảo trì, tab GIF theo cờ, ModUserActionDialog nextPath |
+| P6-04a | X | todo | codex/P6-04a-monitoring | cảnh báo §11.3 (pg_cron, ops_alerts), log JSON, API /admin/alerts |
+| P6-03a | G | todo | ag/P6-03a-performance | ngân sách JS 150 KB, CWV lab, tối ưu |
+| P6-04c | G | todo | ag/P6-04c-admin-alerts | dep P6-04a · UI cảnh báo /admin |
+| P6-10 | C | todo | main | dep P6-09 · CI E2E + backup pg_dump + thử khôi phục (P6-04b) |
+| P6-05a | C+U | todo | main | dep tất cả · checklist §11.4, /security-review (P6-01c), TTS iOS/Android |
 
 ## Nhật ký quyết định
+- 2026-12-19: P6 lập kế hoạch (11 task: 4 X, 5 G, 2 C). Task con đánh số theo epic roadmap (P6-01a…); P6-06 đã dùng nên task dọn là P6-07…P6-10.
+  Nới quyết định 2026-12-09: proxy được tra `novel_slug_history` cho riêng slug cũ (cache dương/âm 5 phút, timeout 300 ms, fail-open) để có 301 thật.
+  Hiệu năng đo không thêm package (node:zlib + Playwright CDP); Lighthouse CI/Speed Insights chờ người dùng duyệt package.
 - 2026-12-18: P5 lập kế hoạch (P5-00…P5-13, 8 X + 6 G), người dùng duyệt. Quản trị thực tế là UI-20/21/22/30 (roadmap ghi nhầm UI-20…24: UI-23 trang lỗi, UI-24 đã xong P3-07); thêm UI-27/UI-28. Duyệt cài `sharp`. Thêm P5-03 kiểm duyệt ảnh (bìa + GIF bình luận — trước đó bình luận chỉ GIF không qua AI); ảnh do AI tạo được phép nếu phù hợp. Turnstile: `TURNSTILE_SECRET_KEY` chỉ ở `.env.local`/Vercel; `docs/turnstile.md` chỉ ghi khóa thử công khai.
 - 2026-12-17: P4 lập kế hoạch (P4-00…P4-08). Duyệt: cài `frimousse`; thêm endpoint `POST /mod/reports/{id}/decision`; aal2 kiểm cả trong RPC (`p_staff_session`). GIPHY gọi từ trình duyệt bằng `NEXT_PUBLIC_GIPHY_KEY` (CSP đã có `*.giphy.com`); không có khóa → ẩn tab GIF. Gom kiểm duyệt theo lô để P6.
 - 2026-12-14: Antigravity từng mở nhầm thư mục chính và tạo `ag/P3-05-tts` ở đó → 4 commit orchestrator rơi vào branch AG; đã khôi phục bằng merge `43f779d` vào main. Antigravity CHỈ làm ở `D:\projects\nifinovel-ag`; orchestrator kiểm `git branch --show-current` = main trước mỗi commit.
