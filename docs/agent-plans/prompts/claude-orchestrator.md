@@ -11,7 +11,7 @@ Trả lời tôi bằng tiếng Việt. Giai đoạn: <Pn>.
 
 Nắm bối cảnh (không đọc lại toàn bộ thiết kế):
 - docs/agent-plans/STATUS.md (bảng task, nhật ký quyết định, việc dọn sau), mục <Pn> trong docs/agent-plans/01-roadmap.md,
-  mục "Bài học từ P1" và "Bài học từ P2–P4" trong docs/agent-plans/prompts/claude-orchestrator.md.
+  mục "Bài học từ P1", "Bài học từ P2–P4" và "Bài học từ P5" trong docs/agent-plans/prompts/claude-orchestrator.md.
 - Thiết kế: chỉ tra bằng skill design-lookup (docs/design/README.md → grep chương).
 - Hợp đồng đã có: src/lib/contracts/*, src/lib/schemas/*, supabase/migrations/* (đã có 58 hàm api.*; đọc chữ ký hàm bằng grep, không mở cả file).
 
@@ -21,8 +21,9 @@ Quy trình:
 2. Chạy song song tối đa 1 task Codex + 1 task Antigravity, phạm vi file không giao nhau. Backend làm trước khi frontend cần API thật;
    nếu chưa có, frontend dùng mock theo src/lib/contracts.
    - Backend: bash scripts/codex-task.sh <ID> [--effort ...] chạy nền (script tự commit). Chỉ đọc kết quả ngắn.
-   - Frontend: đưa tôi prompt (theo docs/agent-plans/prompts/antigravity-task.md) kèm "Lưu ý thêm" cụ thể cho task.
-3. Antigravity gửi Implementation Plan → tôi dán cho bạn: chỉ kiểm tra và đưa tin nhắn duyệt để tôi dán lại; KHÔNG commit gì trừ khi tôi bảo.
+   - Frontend: Antigravity CLI qua bash scripts/ag-task.sh <ID> --plan → bạn tự duyệt kế hoạch → --build "<ghi chú duyệt>" → --fix "<vấn đề>"
+     (chạy nền, script tự commit trên ag/<ID>). Trước khi giao, ghi "Lưu ý của orchestrator" vào file task (API thật, quy tắc E2E).
+3. Kế hoạch rỗng/agy dừng sớm: chạy lại pha đó 1 lần; agy không build được trong sandbox (EACCES loopback) — orchestrator tự build/E2E.
 4. Task báo xong → /review-gate <ID>: diff + checklist an toàn; thử merge `git merge --no-ff --no-commit <branch>` trên main rồi
    lint/typecheck/test/build (+ pnpm db:test nếu đụng supabase/); với tính năng có API, chạy luồng thật với Supabase local.
    Đạt → commit merge, cập nhật STATUS.md, push main. Không đạt → `git merge --abort`, gửi --fix (Codex) hoặc prompt sửa (Antigravity), tối đa 2 vòng.
@@ -98,6 +99,25 @@ Bắt đầu từ bước 1.
 **Việc dọn sau (từ P1)**: gỡ `next-themes` (không dùng); P6-02: hash CSP cho script theme inline, `style-src`, render động route nonce;
 cấu hình Supabase Auth staging (mẫu email token_hash, Turnstile, Google); đặt `NEXT_PUBLIC_SITE_URL` trên Vercel.
 
+## Bài học từ P5 (bổ sung 2026-12-18)
+- Antigravity CLI (`agy`, `scripts/ag-task.sh`): headless tự từ chối lệnh ngoài allowlist (regex PowerShell neo ^…$ trong
+  `.agent-runs/agy-settings-<phase>.json`); agent phải đọc file bằng công cụ có sẵn, không shell. Gỡ lỗi bằng `--output-format stream-json`.
+- Codex không có Docker → migration có thể chưa từng chạy: luôn `pnpm db:reset && pnpm db:test` khi gate. Ví dụ: PL/pgSQL cắt điều kiện
+  `IF` ở `THEN` đầu tiên → `CASE … END` trong điều kiện IF gây lỗi cú pháp; tách CASE ra biến.
+- Đổi chữ ký RPC (thêm `p_staff_session`, chuyển hàm sang `private`) làm hỏng pgTAP cũ (20_api_accounts, 24_api_reports) → sửa test cùng lượt merge.
+- E2E chạy song song trên một DB: test KHÔNG được đổi vai trò/trust của tài khoản seed, không tạo banner/ghim truyện/đổi cấu hình thật
+  (stub bằng page.route); dữ liệu thật chỉ với tài khoản tạm hoặc giá trị có hậu tố ngẫu nhiên và xóa trong finally.
+- Tài khoản staff aal2 trong E2E: dùng `tests/e2e/fixtures/staff-session.ts` (`getStaffCookies`, khóa theo email + lưu secret TOTP ở
+  `.playwright-auth/`, gitignore). Không tự viết lại TOTP trong spec. Luồng thật aal2 bằng script node: nếu factor đã có mà mất secret,
+  xóa factor trong DB local (`delete from auth.mfa_factors …`) hoặc `db:reset`.
+- WebKit: điền form trước khi hydrate làm React xóa giá trị → form đánh dấu `data-hydrated` (useSyncExternalStore) và khóa ô nhập tới khi hydrate;
+  test chờ `[data-hydrated="true"]`; chờ dialog ổn định (opacity 1) trước axe. Bộ theo dõi lỗi console chỉ bỏ qua cặp (URL, mã) đã stub.
+- Gate frontend phải chạy E2E toàn bộ trên chromium + mobile + webkit (không chỉ spec mới); webkit/mobile có ca chập chờn khi 3 worker —
+  chạy lại `--last-failed` trước khi kết luận.
+- Hợp đồng FE↔BE lệch (server trả thêm trường) → orchestrator đưa vào `src/lib/contracts` + fixture, không để FE định nghĩa schema cục bộ.
+- Turnstile: khóa thử của Cloudflare chỉ được chấp nhận khi APP_ORIGIN là localhost (`metadata.result_with_testing_key`).
+- Container Supabase không cần cho app/test (studio, pg_meta, analytics, vector, realtime) có thể `docker stop` để giảm RAM.
+
 ---
 
 ## Prompt ngắn dùng lại hằng ngày
@@ -111,5 +131,5 @@ Antigravity báo xong task <ID> trên branch ag/<ID>-…. Chạy /review-gate <I
 ```
 
 ```text
-Đây là Implementation Plan của Antigravity cho <ID>: <dán>. Kiểm tra và cho tôi tin nhắn duyệt; không commit.
+Giao <ID> cho Antigravity CLI: bash scripts/ag-task.sh <ID> --plan, tự duyệt kế hoạch, rồi --build; review khi xong.
 ```
