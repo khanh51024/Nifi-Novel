@@ -91,7 +91,9 @@ export const chapterUpdateInputSchema = chapterFieldsSchema.partial().refine(has
 
 export const studioChapterListQuerySchema = p5PaginationSchema.extend({
   status: chapterStateSchema.optional(),
-  limit: paginationSchema.shape.limit.unwrap().pipe(z.int().max(CHAPTER_BATCH_MAX)).default(20),
+  // Không đi qua paginationSchema (tối đa 100): danh sách chương studio cho phép tới CHAPTER_BATCH_MAX.
+  limit: z.union([z.number(), z.string().regex(/^\d+$/).transform(Number)])
+    .pipe(z.int().min(1).max(CHAPTER_BATCH_MAX)).default(20),
 });
 
 export type NovelState = z.infer<typeof novelStateSchema>;

@@ -73,7 +73,9 @@ export const studioStatsSchema = z.object({
 export const withdrawResultSchema = z.object({ withdrawn: z.enum(["submission", "revision"]) });
 export const chapterCreateResultSchema = z.object({ ids: z.array(uuidSchema).min(1).max(CHAPTER_BATCH_MAX) });
 export const chapterImportResultSchema = z.object({
-  chapters: z.array(chapterDraftSchema).max(CHAPTER_BATCH_MAX),
+  // Nội dung xem trước có thể vượt CHAPTER_CONTENT_MAX (F14 2a): giao diện chặn tạo, không tự cắt.
+  chapters: z.array(chapterDraftSchema.extend({ content: z.string().min(1).max(5 * 1024 * 1024) }))
+    .max(CHAPTER_BATCH_MAX),
   truncated: z.boolean(),
   warnings: z.array(z.string()),
 });

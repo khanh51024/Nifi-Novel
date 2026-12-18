@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chapterImportResultSchema } from "@/lib/contracts/studio";
+import { studioChapterListQuerySchema } from "@/lib/schemas/studio";
 import { splitChapters } from "@/lib/studio/split-chapters";
 
 describe("splitChapters", () => {
@@ -39,12 +40,13 @@ describe("splitChapters", () => {
     expect(splitChapters("\r\n  ")).toEqual({ chapters: [], truncated: false, warnings: [] });
   });
 
-  it("truncates content by Unicode code point and caps the number of chapters", () => {
+  it("flags oversized content by Unicode code point without cutting it, and caps the number of chapters", () => {
     const result = splitChapters("Chapter 1\n😀😀😀\nChapter 2\nAnything", { maxChapters: 1, maxCharsPerChapter: 2 });
-    expect(result.chapters[0].content).toBe("😀😀");
+    expect(result.chapters[0].content).toBe("😀😀😀");
     expect(result.chapters).toHaveLength(1);
     expect(result.truncated).toBe(true);
     expect(result.warnings).toHaveLength(2);
+    expect(result.warnings[0]).toContain("3 ký tự");
     expect(chapterImportResultSchema.safeParse(result).success).toBe(true);
   });
 
@@ -54,7 +56,15 @@ describe("splitChapters", () => {
     expect(result.chapters).toHaveLength(200);
     expect(result.truncated).toBe(true);
     const oversized = splitChapters("a".repeat(100_001), { maxCharsPerChapter: 200_000 });
-    expect(oversized.chapters[0].content).toHaveLength(100_000);
-    expect(oversized.truncated).toBe(true);
+    expect(oversized.chapters[0].content).toHaveLength(100_001);
+    expect(oversized.truncated).toBe(false);
+    expect(oversized.warnings.some((warning) => warning.includes("100001 ký tự"))).toBe(true);
+    expect(chapterImportResultSchema.safeParse(oversized).success).toBe(true);
+  });
+
+  it("accepts studio chapter list pages up to 200", () => {
+    expect(studioChapterListQuerySchema.parse({ limit: "200" }).limit).toBe(200);
+    expect(studioChapterListQuerySchema.safeParse({ limit: "201" }).success).toBe(false);
+    expect(studioChapterListQuerySchema.parse({}).limit).toBe(20);
   });
 });

@@ -46,17 +46,17 @@ export function splitChapters(text: string, options: SplitChaptersOptions = {}):
       return;
     }
 
-    const characters = [...content];
-    if (characters.length > maxChars) {
-      warnings.push(`${caption} đã được cắt ở ${maxChars} ký tự.`);
-      truncated = true;
+    // F14 2a: không tự cắt nội dung; giữ nguyên để giao diện báo lỗi và gợi ý tách chương.
+    const length = [...content].length;
+    if (length > maxChars) {
+      warnings.push(`${caption} dài ${length} ký tự, vượt giới hạn ${maxChars}. Hãy tách chương trước khi tạo.`);
     }
     chapters.push({
       ...heading,
       title: heading?.title ?? null,
       label: null,
       volume: null,
-      content: characters.length > maxChars ? characters.slice(0, maxChars).join("").trimEnd() : content,
+      content,
     });
   }
 
