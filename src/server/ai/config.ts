@@ -114,6 +114,11 @@ async function readConfig() {
 let cached: { config: AiConfig; expiresAt: number } | undefined;
 let loading: Promise<AiConfig> | undefined;
 
+/** Bỏ cache cấu hình AI của tiến trình hiện tại (sau khi quản trị viên ghi khóa `ai.*`). Tiến trình khác tự hết hạn sau 60 giây. */
+export function invalidateAiConfig() {
+  cached = undefined;
+}
+
 export function getAiConfig(): Promise<AiConfig> {
   if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.config);
   loading ??= readConfig().then((config) => {

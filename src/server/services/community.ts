@@ -77,15 +77,19 @@ function decodeCursor(cursor: string | undefined, scope: string) {
   }
 }
 
+export function getStickerPublicUrl(path: string, { storage } = createPublicClient()) {
+  return storage.from("stickers").getPublicUrl(path).data.publicUrl;
+}
+
 function withMediaUrls<T extends Comment>(comment: T): T {
   const { author, sticker } = comment;
   if (!author?.avatarUrl && !sticker) return comment;
-  const { storage } = createPublicClient();
+  const client = createPublicClient();
   return {
     ...comment,
     author: author?.avatarUrl
-      ? { ...author, avatarUrl: storage.from("avatars").getPublicUrl(author.avatarUrl).data.publicUrl } : author,
-    sticker: sticker ? { ...sticker, url: storage.from("stickers").getPublicUrl(sticker.url).data.publicUrl } : null,
+      ? { ...author, avatarUrl: client.storage.from("avatars").getPublicUrl(author.avatarUrl).data.publicUrl } : author,
+    sticker: sticker ? { ...sticker, url: getStickerPublicUrl(sticker.url, client) } : null,
   };
 }
 
@@ -160,7 +164,7 @@ export async function listStickers() {
   const packs = new Map<string, { id: number; pack: string; name: string; url: string }[]>();
   for (const { id, pack, name, storage_path } of data) {
     const stickers = packs.get(pack) ?? [];
-    stickers.push({ id, pack, name, url: client.storage.from("stickers").getPublicUrl(storage_path).data.publicUrl });
+    stickers.push({ id, pack, name, url: getStickerPublicUrl(storage_path, client) });
     packs.set(pack, stickers);
   }
   return parseDatabaseResult(stickerListSchema, { packs: [...packs].map(([pack, stickers]) => ({ pack, stickers })) });

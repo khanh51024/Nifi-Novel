@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P5 — Đăng truyện** · Cập nhật: 2026-12-18
 Việc kế tiếp: Codex P5-00 → P5-01 → P5-02 → P5-03 → P5-04 → P5-05 → P5-06 → P5-07; Antigravity P5-08 → P5-09 → P5-10 → P5-11 → P5-12 → P5-13.
-Đang chạy: Codex P5-07; Antigravity CLI (agy, scripts/ag-task.sh) P5-10 build. Staging (bsqvzhyzduoobneuhosv) đã đủ 21 migration tới 20261218000004_p4_05_ratings (2026-12-18); chưa deploy Vercel.
+Đang chạy: Antigravity CLI (agy, scripts/ag-task.sh) P5-10 fix vòng 1. Codex: hết task P5. Staging (bsqvzhyzduoobneuhosv) đã đủ 21 migration tới 20261218000004_p4_05_ratings (2026-12-18); chưa deploy Vercel.
 Câu hỏi chờ người dùng: đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (xem `docs/turnstile.md`) trước khi test thật P5-05.
 
 <!-- END-SUMMARY -->
@@ -62,7 +62,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P5-04 | X | done | main (merge codex/P5-04) | claim snapshot ≤10 chương/lượt, record_auto_moderation kiểm contentHash+baseHash, nặng nhất thắng văn bản+bìa, fail closed; duyệt → chép covers-draft→covers + revalidate; explain_content_status 4 loại; preview /mod ký URL bìa; pgTAP 2217, unit 461, build; luồng thật AI_MOCK: tự duyệt (trust 2) bìa công khai, mock-reject/bìa đỏ → rejected + canAppeal, bản sửa vi phạm giữ bản cũ. Nit: chép bìa lỗi → bìa null, không thử lại |
 | P5-05 | X | done | main (merge codex/P5-05) | Turnstile siteverify server (5s, hostname, thiếu khóa → fail closed trừ localhost), 5/email/ngày + 10/IP/giờ, URL phải cùng origin; handle_takedown bắt buộc aal2 (orchestrator sửa 2 lời gọi cũ 24_api_reports); GET/POST /me/author-request; pgTAP 2275, unit 484, build; luồng thật: 202 ×5 → 429, 400 thiếu cam kết/URL lạ, mod aal1 → MFA_REQUIRED, yêu cầu tác giả 201/409. Chưa thử Cloudflare thật (chờ khóa) |
 | P5-06 | X | done | main (merge codex/P5-06) | API /admin users/roles/trust/author-requests/announcements/featured; RPC cũ chuyển private, bọc p5_assert_admin (aal2 + rate limit + audit); không gỡ admin cuối/tự gỡ; orchestrator sửa lời gọi cũ 20_api_accounts; pgTAP 2359, unit 493, build; luồng thật TOTP aal2: aal1 → MFA_REQUIRED, mod 403, duyệt tác giả, trust 0–3, cấp/gỡ vai trò, thông báo (public cập nhật), nổi bật |
-| P5-07 | X | running | — | dep P5-06 · /admin config/genres/stickers(ảnh)/banned-terms/stats |
+| P5-07 | X | done | 2026-12-18 | migration 20261219000007 (allowlist khóa cấu hình, thể loại, nhãn dán WebP qua sharp, từ cấm, thống kê ≤90 ngày); orchestrator sửa CASE trong IF của api.set_config + gọi invalidateAiConfig khi ghi ai.*; pgTAP 2492, unit 517, luồng aal2 thật đạt. Còn mở: feature.maintenance/feature.giphy chưa được app đọc (P6) |
 | P5-08 | G | done | main (merge ag/P5-08-studio-novels) | UI-13/UI-14/yêu cầu tác giả; E2E full 185 pass (Firefox axe crash = backlog P6), UI thật với API P5-01 đạt; orchestrator: acceptLabel cho FileDrop, sửa phụ đề studio; yêu cầu tác giả cần P5-05 |
 | P5-09 | G | done | main (merge ag/P5-09-studio-chapters) | UI-15/UI-16; luồng thật: nhập .txt nhỏ/lớn, gửi hàng loạt, rút lại để sửa, tạo mới, sắp xếp bàn phím; E2E studio 18 pass. Orchestrator sửa BE: list chương limit tối đa 200 (trước bị 100), splitChapters không cắt nội dung > 100.000 (F14 2a: báo lỗi, chặn tạo) |
 | P5-10 | G | todo | — | dep P5-04, P5-05 · F20 ModerationNotice + kháng nghị, UI-27 |

@@ -67,8 +67,8 @@ select pg_temp.rpc_throws($$select api.create_announcement(pg_temp.id('moderator
                           'PT403', 'moderator cannot publish system announcement');
 select pg_temp.rpc_lives($$select api.create_announcement(pg_temp.id('admin'), 'P103 Notice', 'Body', 'info', now(), null, true)$$,
                          'admin publishes an announcement');
-select pg_temp.rpc_lives($$select api.set_config(pg_temp.id('admin'), 'p103.setting', '42', false)$$, 'admin writes configuration');
-select is((select value from public.app_config where key = 'p103.setting'), '42'::jsonb, 'configuration is persisted');
+select pg_temp.rpc_lives($$select api.set_config(pg_temp.id('admin'), 'rank.genre_pool_size', '42', false, true)$$, 'admin writes configuration');
+select is((select value from public.app_config where key = 'rank.genre_pool_size'), '42'::jsonb, 'configuration is persisted');
 select pg_temp.rpc_lives($$select api.set_featured(pg_temp.id('admin'), pg_temp.id('transfer'), now() + interval '1 day', true)$$,
                          'admin features novel');
 select ok((select featured_until > now() from public.novels where id = pg_temp.id('transfer')), 'novel is featured');
