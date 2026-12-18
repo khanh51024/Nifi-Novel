@@ -9,6 +9,13 @@ export const autoDecisionSchema = z.enum(["approve", "review", "reject", "error"
 export const reportStatusSchema = z.enum(["open", "resolved", "dismissed"]);
 export const contentHashSchema = z.string().regex(/^[a-f0-9]{64}$/);
 
+const revisionSnapshotSchema = z.object({
+  title: z.string().nullable(),
+  description: z.string().nullable(),
+  coverPreviewUrl: z.string().nullable(),
+  content: z.string().refine((value) => [...value].length <= 20_000).nullable(),
+});
+
 export const modTargetPreviewSchema = z.object({
   targetType: targetTypeSchema,
   targetId: uuidSchema,
@@ -21,6 +28,11 @@ export const modTargetPreviewSchema = z.object({
   chapter: tocItemSchema.pick({ id: true, number: true }).nullable(),
   moderationStatus: moderationStatusSchema.nullable(),
   isDeleted: z.boolean(),
+  coverPreviewUrl: z.string().nullable().default(null).optional(),
+  revision: z.object({ before: revisionSnapshotSchema, after: revisionSnapshotSchema }).nullable().default(null).optional(),
+  chapters: z.array(tocItemSchema.pick({ id: true, number: true, title: true }).extend({
+    title: z.string().nullable(),
+  })).max(50).nullable().default(null).optional(),
 });
 
 const autoResultSchema = z.object({
