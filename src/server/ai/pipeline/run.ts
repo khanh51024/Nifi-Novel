@@ -5,6 +5,7 @@ import type { GlossaryMatcher } from "@/server/glossary/matcher";
 import { aiGateway } from "../gateway";
 import { tokenEstimator } from "../token-estimate";
 import { AiError, type AiProvider } from "../types";
+import { warnSuspectedInjection } from "./injection-warning";
 import { looksVietnamese, planBlocks, splitLongParagraph, type SourceLanguage, type SourceParagraph } from "./paragraphs";
 import { buildPrompt, type PromptEntry, type TranslationContext } from "./prompt";
 import { parseTranslation } from "./validate";
@@ -61,6 +62,11 @@ export async function runTranslation(job: Job, gateway: Pick<typeof aiGateway, "
       const estimatedTokens = await tokenEstimator.estimate(input.messages[0].content + input.system, job.language);
       const maxOutputTokens = 2 * await tokenEstimator.estimate(entries.map(({ text }) => text).join("\n"), job.language);
       let validated: string[] | null = null;
+      function validateOutput(output: string) {
+        const translations = parseTranslation(output, entries, required);
+        if (!translations) warnSuspectedInjection("translate", output);
+        return translations;
+      }
       for await (const event of gateway.stream({
         feature: "translate", actor: job.actor, input: { ...input, maxOutputTokens: Math.max(128, maxOutputTokens) },
         signal, estimatedTokens,
@@ -69,14 +75,14 @@ export async function runTranslation(job: Job, gateway: Pick<typeof aiGateway, "
           minuteRemaining = remaining;
         },
         validate(output) {
-          validated = parseTranslation(output, entries, required);
+          validated = validateOutput(output);
           return validated !== null;
         },
       })) {
         // Stream deltas are provisional. Persist the fully validated block before exposing any text.
         if (event.type === "finish") {
           result.model = event.result.model;
-          const translations = validated ?? parseTranslation(event.result.output, entries, required);
+          const translations = validated ?? validateOutput(event.result.output);
           if (translations) return translations;
         }
       }

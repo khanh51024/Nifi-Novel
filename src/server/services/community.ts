@@ -148,7 +148,8 @@ export async function editComment(id: string, input: CommentEditInput, actor: Ac
 }
 
 export async function deleteComment(id: string, actor: Actor) {
-  await communityRpc("delete_comment", { p_comment: id }, actor);
+  const staffSession = actor.aal === "aal2" && actor.roles.some((role) => role === "moderator" || role === "admin");
+  await communityRpc("delete_comment", { p_comment: id, ...(staffSession && { p_staff_session: true }) }, actor);
 }
 
 export async function setReaction(id: string, reaction: z.infer<typeof reactionTypeSchema> | null, actor: Actor) {
