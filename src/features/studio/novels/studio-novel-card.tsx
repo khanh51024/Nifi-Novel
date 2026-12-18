@@ -12,6 +12,7 @@ import {
   EyeOffIcon,
   FilePenLineIcon,
   ImageIcon,
+  ListOrderedIcon,
   MessageSquareWarningIcon,
   SendIcon,
   Trash2Icon,
@@ -62,6 +63,7 @@ export function StudioNovelCard({
   const coverBroken = Boolean(coverSrc && brokenCoverSrc === coverSrc)
 
   const editHref = `/studio/truyen/${encodeURIComponent(novel.id)}`
+  const chaptersHref = `${editHref}/chuong`
   const glossaryHref = `${editHref}/thuat-ngu`
   const feedbackHref = `${editHref}/bao-loi-dich`
 
@@ -197,6 +199,13 @@ export function StudioNovelCard({
                 <Link href={editHref}>
                   <FilePenLineIcon aria-hidden="true" className="size-3.5" />
                   <span>{t("studio.novels.card.editButton")}</span>
+                </Link>
+              </Button>
+
+              <Button asChild size="sm" variant="outline">
+                <Link href={chaptersHref}>
+                  <ListOrderedIcon aria-hidden="true" className="size-3.5" />
+                  <span>{t("studio.chapters.cardLink")}</span>
                 </Link>
               </Button>
 
