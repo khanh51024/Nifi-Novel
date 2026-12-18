@@ -10,6 +10,7 @@ import { contentHashSchema } from "@/lib/contracts/moderation";
 import { uuidSchema } from "@/lib/schemas/common";
 import { splitParagraphs } from "@/lib/utils/paragraphs";
 import { AiError, aiGateway, tokenEstimator } from "@/server/ai";
+import { warnSuspectedInjection } from "@/server/ai/pipeline/injection-warning";
 import type { Actor } from "@/server/auth/get-actor";
 import { rpc } from "@/server/db/rpc";
 import { getServiceClient } from "@/server/db/service-client";
@@ -52,13 +53,20 @@ function moderationError() {
 
 async function classifyText(text: string, publication = false) {
   const { system, user } = moderationPrompt(text, publication);
-  const { output } = await aiGateway.object({
-    feature: "moderate",
-    estimatedTokens: await tokenEstimator.estimate(`${system}\n${user}`, "vi") + 384,
-    signal: AbortSignal.timeout(25_000),
-    input: { system, messages: [{ role: "user", content: user }], maxOutputTokens: 384, temperature: 0 },
-  }, verdictSchema);
-  return verdictSchema.parse(output);
+  try {
+    const { output } = await aiGateway.object({
+      feature: "moderate",
+      estimatedTokens: await tokenEstimator.estimate(`${system}\n${user}`, "vi") + 384,
+      signal: AbortSignal.timeout(25_000),
+      input: { system, messages: [{ role: "user", content: user }], maxOutputTokens: 384, temperature: 0 },
+    }, verdictSchema);
+    return verdictSchema.parse(output);
+  } catch (error) {
+    if (error instanceof z.ZodError || (error instanceof AiError && error.kind === "invalid_output")) {
+      warnSuspectedInjection("moderate", text);
+    }
+    throw error;
+  }
 }
 
 export async function moderateImage(bytes: Uint8Array, context: ImageModerationContext) {
@@ -95,7 +103,8 @@ export async function moderateImage(bytes: Uint8Array, context: ImageModerationC
       }
     }
     return verdict;
-  } catch {
+  } catch (error) {
+    if (error instanceof AiError && error.kind === "invalid_output") warnSuspectedInjection("moderate", bytes);
     return moderationError();
   }
 }

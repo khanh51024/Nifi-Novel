@@ -3,7 +3,7 @@
 Giai đoạn hiện tại: **P6 — Hoàn thiện** · Cập nhật: 2026-12-19
 Việc kế tiếp: hàng Codex P6-07 → P6-01a → P6-02a → P6-04a; hàng Antigravity P6-09 → P6-01b → P6-08 → P6-03a → P6-04c; Claude P6-10, P6-05a (gồm P6-01c).
 Backlog P6 đã gộp vào task (xem bảng). Máy thiếu RAM khi chạy E2E Firefox 3 worker → dùng --workers=2 cho firefox. Còn lại: gỡ `next-themes` (P6-05a, hỏi trước); Lighthouse CI/Speed Insights cần package (hỏi người dùng).
-Đang chạy: P6-01a review gate; P6-01b (Antigravity — plan).
+Đang chạy: TẠM DỪNG theo yêu cầu người dùng. P6-01b (Antigravity) đang/đã build trên ag/P6-01b — chờ review gate. Kế tiếp khi tiếp tục: gate P6-01b, giao P6-02a (Codex).
 Câu hỏi chờ người dùng: dry-run staging migration P5 (đúng: 20261219000001, 02, 04, 05, 06, 07 — không có 03); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`).
 
 <!-- END-SUMMARY -->
@@ -72,7 +72,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P5-13 | G | done | 2026-12-18 | agy CLI · /admin/cau-hinh (AI & hạn mức theo schema, tính năng, thể loại, nhãn dán PNG/WebP, từ cấm), /admin/thong-ke (SVG + bảng số), ảnh nhãn dán thật trong bình luận (fallback tên); orchestrator: hợp đồng admin chung (genre id, sticker isActive, matchType, limitBytes), sửa selector + giới hạn lỗi console theo cặp URL/mã trong admin-config.spec; E2E 3 project 201 đạt |
 | P6-07 | X | done | main (merge codex/P6-07) | migration 20261219000008 (api.create_comment chặn GIF khi feature.giphy=false); proxy 301 slug cũ (cache 5 phút, 300 ms, fail-open); 503 MAINTENANCE trừ /admin,/auth; seed Storage nhãn dán (config.jsonc); orchestrator thêm MAINTENANCE vào hợp đồng + vi.json; unit 532, pgTAP 2497, E2E_PROD 204 pass/12 skip, luồng thật đạt. Ghi chú: trang công khai trả Cache-Control no-store (có sẵn, xem P6-02a/P6-03a) |
 | P6-09 | G | done | main (merge ag/P6-09) | data-hydrated reader, abort unread-count, helper dismissToasts/waitForOverlaysSettled; orchestrator: regex WebKit pageerror '/localhost:…', Firefox bỏ axe (20/20 crash trong AxeBuilder). E2E_PROD chromium+mobile+webkit 0 failed ×2; firefox 63/65 (2 lỗi spec → P6-01b) |
-| P6-01a | X | doing | codex/P6-01a-security-tests | dep P6-07 (hàng) · CSRF mọi route ghi, XSS lưu trữ, prompt injection, IDOR + catalog pgTAP |
+| P6-01a | X | done | main (merge codex/P6-01a) | 76 handler ghi quét CSRF/auth, XSS lưu trữ, prompt injection (thẻ ngẫu nhiên + log AI_INJECTION_SUSPECTED), IDOR+catalog pgTAP; sign-out không phiên → 401; migration 09 (xóa bình luận staff cần aal2), 10 (chữ ký glossary cũ staff=false), 11 (rating → pending khi kiểm duyệt lỗi). pgTAP 2580, unit 780, E2E_PROD 3 project 0 failed (4 webkit chập chờn khi chạy song song AG, --last-failed đạt) |
 | P6-01b | G | doing | ag/P6-01b-security-e2e | dep P6-09 · E2E XSS/javascript: + header |
 | P6-02a | X | todo | codex/P6-02a-csp-enforce | dep P6-07 · CSP chính thức: nonce riêng tư, SRI+hash công khai, style-src, emoji |
 | P6-08 | G | todo | ag/P6-08-frontend-cleanup | dep P6-07 · banner bảo trì, tab GIF theo cờ, ModUserActionDialog nextPath |

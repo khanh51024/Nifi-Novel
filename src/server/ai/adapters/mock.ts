@@ -31,11 +31,16 @@ async function isRedImage({ data }: AiImagePart) {
 }
 
 function translateChapter(source: string): string[] | undefined {
-  const start = source.indexOf(`\n${contentStart}\n`);
-  if (start < 0 || !source.endsWith(`\n${contentEnd}`)) return;
+  const start = source.indexOf(`\n${contentStart}`);
+  if (start < 0) return;
+  const openingEnd = source.indexOf(">\n", start);
+  if (openingEnd < 0) return;
+  const tagId = source.slice(start + contentStart.length + 1, openingEnd);
+  const closing = `\n${contentEnd}${tagId}>`;
+  if (!source.endsWith(closing)) return;
   const glossaryLine = source.slice(0, start).split("\n").find((line) => line.startsWith(glossaryPrefix));
   const terms: { source: string; target: string }[] = JSON.parse(glossaryLine?.slice(glossaryPrefix.length) ?? "[]");
-  const content = source.slice(start + contentStart.length + 2, -(contentEnd.length + 1));
+  const content = source.slice(openingEnd + 2, -closing.length);
   return content.split("\n").map((line) => {
     const entry = /^(\[\[(?:\d+|title)\]\]) (.+)$/.exec(line);
     if (!entry) throw new AiError("invalid_output", "mock");

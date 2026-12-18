@@ -87,7 +87,7 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
     }
 
     const skippedProviders = new Set<AiProvider>();
-    let invalidVisionOutput: AiError | undefined;
+    let invalidModerationOutput: AiError | undefined;
     for (const { adapter, model } of candidates) {
       const provider = adapter.id;
       const breakerKey = `${provider}:${model}` as const;
@@ -183,7 +183,9 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
         }
 
         if (failure.kind === "aborted") throw failure;
-        if (imageCount > 0 && failure.kind === "invalid_output") invalidVisionOutput = failure;
+        if ((imageCount > 0 || feature === "moderate") && failure.kind === "invalid_output") {
+          invalidModerationOutput = failure;
+        }
         throwIfAborted(requestSignal, provider);
         if (ttftMs !== null) yield { type: "reset" };
 
@@ -200,7 +202,7 @@ export function createAiGateway(overrides: Partial<GatewayDependencies> = {}) {
       }
     }
     throwIfAborted(requestSignal);
-    throw invalidVisionOutput ?? new AiError("unavailable");
+    throw invalidModerationOutput ?? new AiError("unavailable");
   }
 
   return {
