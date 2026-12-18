@@ -1,8 +1,11 @@
 import { novelSlugSchema } from "@/lib/contracts/catalog";
 import type { ApiError } from "@/lib/contracts";
+import { novelUpdateInputSchema } from "@/lib/schemas/studio";
 import { ApiProblem } from "@/server/http/errors";
 import { withPublicCatalogApi } from "@/server/http/rate-limit";
 import { getNovel } from "@/server/services/catalog";
+import { readJson } from "@/server/services/glossary";
+import { deleteStudioNovel, updateStudioNovel, withStudioApi } from "@/server/services/studio-novels";
 
 export const GET = withPublicCatalogApi<RouteContext<"/api/v1/novels/[slug]">>(async (_request, { route, requestId, includeMature }) => {
   const slug = novelSlugSchema.parse((await route.params).slug);
@@ -27,3 +30,15 @@ export const GET = withPublicCatalogApi<RouteContext<"/api/v1/novels/[slug]">>(a
       throw new ApiProblem("NOT_FOUND");
   }
 }, { variesByMaturity: true });
+
+type Route = RouteContext<"/api/v1/novels/[slug]">;
+
+export const PATCH = withStudioApi<Route>(async (request, actor, route) => {
+  const input = novelUpdateInputSchema.parse(await readJson(request));
+  return Response.json(await updateStudioNovel((await route.params).slug, input, actor));
+});
+
+export const DELETE = withStudioApi<Route>(async (_request, actor, route) => {
+  await deleteStudioNovel((await route.params).slug, actor);
+  return new Response(null, { status: 204 });
+});
