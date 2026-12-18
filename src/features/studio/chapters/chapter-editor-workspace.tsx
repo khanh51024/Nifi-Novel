@@ -199,6 +199,7 @@ export function ChapterEditorWorkspace({
 
   const chapter = mode === "edit" ? (chapterQuery.data ?? null) : null
   const isReadOnly = mode === "edit" && chapter?.state === "pending"
+  const isFormDisabled = !isClient || isReadOnly || isSaving
 
   const versionKey = React.useMemo(() => {
     if (mode === "create") {
@@ -1004,7 +1005,11 @@ export function ChapterEditorWorkspace({
 
       <FormErrorSummary errors={errorSummaryItems} />
 
-      <form onSubmit={(event) => void handleSave(event)} className="space-y-6">
+      <form
+        data-hydrated={isClient ? "true" : undefined}
+        onSubmit={(event) => void handleSave(event)}
+        className="space-y-6"
+      >
         <Card>
           <CardContent className="space-y-4 p-4 sm:p-6">
             <div className="grid gap-4 sm:grid-cols-12">
@@ -1018,7 +1023,7 @@ export function ChapterEditorWorkspace({
                   <TextInput
                     value={form.title}
                     maxLength={200}
-                    disabled={isReadOnly || isSaving}
+                    disabled={isFormDisabled}
                     placeholder={t(
                       "studio.chapters.editor.fields.titlePlaceholder"
                     )}
@@ -1039,7 +1044,7 @@ export function ChapterEditorWorkspace({
                   <TextInput
                     value={form.label}
                     maxLength={50}
-                    disabled={isReadOnly || isSaving}
+                    disabled={isFormDisabled}
                     placeholder={t(
                       "studio.chapters.editor.fields.labelPlaceholder"
                     )}
@@ -1060,7 +1065,7 @@ export function ChapterEditorWorkspace({
                   <TextInput
                     inputMode="numeric"
                     value={form.volume}
-                    disabled={isReadOnly || isSaving}
+                    disabled={isFormDisabled}
                     placeholder={t(
                       "studio.chapters.editor.fields.volumePlaceholder"
                     )}
@@ -1110,7 +1115,7 @@ export function ChapterEditorWorkspace({
                         type="button"
                         size="sm"
                         variant="outline"
-                        disabled={isSaving}
+                        disabled={!isClient || isSaving}
                         onClick={() => fileInputRef.current?.click()}
                       >
                         <FileUpIcon aria-hidden="true" className="size-3.5" />
@@ -1149,7 +1154,7 @@ export function ChapterEditorWorkspace({
                     rows={18}
                     value={form.content}
                     readOnly={isReadOnly}
-                    disabled={isReadOnly || isSaving}
+                    disabled={isFormDisabled}
                     placeholder={t(
                       "studio.chapters.editor.fields.contentPlaceholder"
                     )}
@@ -1240,7 +1245,12 @@ export function ChapterEditorWorkspace({
               <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
                 <Button
                   type="submit"
-                  disabled={isSaving || isOverCharLimit || busyAction !== null}
+                  disabled={
+                    !isClient ||
+                    isSaving ||
+                    isOverCharLimit ||
+                    busyAction !== null
+                  }
                 >
                   {isSaving ? (
                     <Spinner size="sm" />

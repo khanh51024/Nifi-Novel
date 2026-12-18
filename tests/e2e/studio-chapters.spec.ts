@@ -652,6 +652,7 @@ test.describe("Studio chapters — UI-15 & UI-16 (P5-09)", () => {
     await expect(
       page.getByRole("heading", { name: "Soạn chương mới", level: 1 })
     ).toBeVisible()
+    await expect(page.locator('form[data-hydrated="true"]')).toBeVisible()
 
     const titleInput = page.getByLabel("Tiêu đề chương")
     const contentInput = page.getByLabel(/Nội dung chương/)
