@@ -54,3 +54,5 @@ supabase/.branches/
 # test output
 /playwright-report/
 /test-results/
+# Secret TOTP của tài khoản seed staff trong E2E local (tests/e2e/fixtures/staff-session.ts)
+/.playwright-auth/
