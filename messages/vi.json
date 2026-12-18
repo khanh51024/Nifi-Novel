@@ -2846,6 +2846,8 @@
     "meta": {
       "layoutTitle": "Quản trị hệ thống — Nifi Novel",
       "usersTitle": "Quản trị người dùng — Nifi Novel",
+      "configTitle": "Cấu hình hệ thống — Nifi Novel",
+      "statsTitle": "Thống kê hệ thống — Nifi Novel",
       "announcementsTitle": "Thông báo & Truyện nổi bật — Nifi Novel"
     },
     "layout": {
@@ -3068,6 +3070,334 @@
         "unpinned": "Đã bỏ ghim \"{title}\" khỏi mục Truyện nổi bật."
       }
     },
+    "config": {
+      "title": "Cấu hình hệ thống & danh mục",
+      "description": "Điều chỉnh cấu hình AI, hạn mức dịch, cờ tính năng và quản lý danh mục thể loại, nhãn dán, từ cấm. Mọi thay đổi được ghi nhận vào nhật ký kiểm toán.",
+      "refresh": "Tải lại",
+      "tabs": {
+        "aiQuota": "AI & hạn mức",
+        "features": "Tính năng",
+        "genres": "Thể loại",
+        "stickers": "Nhãn dán",
+        "bannedTerms": "Từ cấm"
+      },
+      "ai": {
+        "introNote": "Khóa API của các nhà cung cấp AI chỉ được quản lý qua biến môi trường máy chủ và không bao giờ hiển thị hay chỉnh sửa tại đây.",
+        "saveKey": "Lưu",
+        "resetKey": "Hoàn tác",
+        "savingKey": "Đang lưu…",
+        "readOnlyBadge": "Chỉ đọc",
+        "publicBadge": "Công khai",
+        "privateBadge": "Nội bộ",
+        "updatedAt": "Cập nhật: {time}",
+        "emptyTitle": "Chưa có khóa cấu hình nào",
+        "emptyDesc": "Máy chủ chưa trả về khóa cấu hình khả dụng.",
+        "groups": {
+          "providers": "Thứ tự ưu tiên nhà cung cấp AI",
+          "providersDesc": "Sắp xếp thứ tự gọi nhà cung cấp cho từng tác vụ (tối thiểu 1, tối đa 3 nhà cung cấp không trùng lặp).",
+          "models": "Danh sách model cho phép",
+          "modelsDesc": "Mỗi dòng một mã model hợp lệ cho từng tác vụ (dịch, kiểm duyệt, trích xuất thuật ngữ).",
+          "limits": "Giới hạn lưu lượng & vận hành AI",
+          "limitsDesc": "Giới hạn RPM/TPM/RPD theo nhà cung cấp, thời gian chờ, hệ số quy đổi token và cầu dao ngắt lỗi.",
+          "quotas": "Hạn mức dịch & ngân sách ngày",
+          "quotasDesc": "Số ký tự dịch mỗi ngày theo vai trò (giờ Việt Nam), trần ngày toàn hệ thống và tỷ lệ giữ lại cho kiểm duyệt.",
+          "ratesRankMod": "Giới hạn tần suất, xếp hạng & kiểm duyệt",
+          "ratesRankModDesc": "Các ngưỡng chống spam, trọng số bảng xếp hạng và cấu hình kiểm duyệt tự động.",
+          "readOnly": "Thông số hệ thống chỉ đọc",
+          "readOnlyDesc": "Giá trị tham chiếu từ hệ thống, không chỉnh sửa qua giao diện."
+        },
+        "providerLabels": {
+          "gemini": "Gemini",
+          "openrouter": "OpenRouter",
+          "grok": "Grok"
+        },
+        "providerControls": {
+          "moveUp": "Đưa {provider} lên trước trong {key}",
+          "moveDown": "Đưa {provider} xuống sau trong {key}",
+          "remove": "Bỏ {provider} khỏi {key}",
+          "add": "Thêm {provider}",
+          "minOneError": "Cần ít nhất 1 nhà cung cấp trong danh sách."
+        },
+        "fields": {
+          "translate": "Dịch chương",
+          "moderate": "Kiểm duyệt",
+          "extract": "Trích xuất thuật ngữ",
+          "rpm": "RPM (lượt/phút)",
+          "tpm": "TPM (token/phút)",
+          "rpd": "RPD (lượt/ngày)",
+          "firstTokenMs": "Chờ token đầu (ms)",
+          "chunkMs": "Chờ mỗi đoạn (ms)",
+          "en": "Tiếng Anh (ký tự/token)",
+          "zh": "Tiếng Trung (ký tự/token)",
+          "vi": "Tiếng Việt (ký tự/token)",
+          "modelsHint": "Mỗi dòng một mã model (để trống nếu không dùng cho tác vụ này)."
+        },
+        "keys": {
+          "quota.translate_chars.reader": "Hạn mức dịch — Độc giả (ký tự/ngày)",
+          "quota.translate_chars.author": "Hạn mức dịch — Tác giả (ký tự/ngày)",
+          "quota.translate_chars.moderator": "Hạn mức dịch — Kiểm duyệt viên (ký tự/ngày)",
+          "quota.translate_chars.admin": "Hạn mức dịch — Quản trị viên (ký tự/ngày)",
+          "ai.daily_budget_chars": "Trần dịch toàn hệ thống (ký tự/ngày)",
+          "ai.moderation_reserve_pct": "Tỷ lệ hạn mức giữ lại cho kiểm duyệt (%)",
+          "ai.translate_lease_seconds": "Thời gian giữ khóa lượt dịch (giây)",
+          "ai.providers.translate": "Thứ tự nhà cung cấp — Dịch chương",
+          "ai.providers.moderate": "Thứ tự nhà cung cấp — Kiểm duyệt",
+          "ai.providers.extract": "Thứ tự nhà cung cấp — Trích xuất thuật ngữ",
+          "ai.models.gemini": "Model cho phép — Gemini",
+          "ai.models.openrouter": "Model cho phép — OpenRouter",
+          "ai.models.grok": "Model cho phép — Grok",
+          "ai.limits.gemini": "Giới hạn lưu lượng — Gemini",
+          "ai.limits.openrouter": "Giới hạn lưu lượng — OpenRouter",
+          "ai.limits.grok": "Giới hạn lưu lượng — Grok",
+          "ai.timeouts": "Thời gian chờ phản hồi AI",
+          "ai.chars_per_token": "Hệ số ước lượng ký tự / token",
+          "ai.breaker_failures": "Số lỗi liên tiếp kích hoạt ngắt mạch",
+          "rate.comment_per_minute": "Bình luận tối đa mỗi phút",
+          "rate.comment_per_day": "Bình luận tối đa mỗi ngày",
+          "rate.submit_per_hour.reader": "Lượt gửi duyệt mỗi giờ — Độc giả",
+          "rate.submit_per_hour.author": "Lượt gửi duyệt mỗi giờ — Tác giả",
+          "rate.retranslate_per_day": "Lượt dịch lại tối đa mỗi ngày",
+          "rate.explain_per_minute": "Lượt giải thích đoạn mỗi phút",
+          "rank.trend_half_life_days": "Chu kỳ suy giảm Thịnh hành (ngày)",
+          "rank.trend_favorite_weight": "Trọng số yêu thích trong Thịnh hành",
+          "rank.rating_prior_votes": "Số phiếu ưu tiên Bayes (đánh giá)",
+          "rank.rating_min_votes": "Số lượt đánh giá tối thiểu vào BXH",
+          "rank.similar_top_k": "Số truyện tương tự tối đa",
+          "rank.coread_min_support": "Ngưỡng đồng đọc tối thiểu",
+          "rank.coread_max_items_per_user": "Số truyện tối đa mỗi người tính đồng đọc",
+          "rank.genre_pool_size": "Kích thước nhóm thể loại gợi ý",
+          "moderation.report_threshold": "Tổng trọng số báo cáo kích hoạt xem xét",
+          "moderation.auto_approve_trust": "Độ tin cậy tối thiểu để tự duyệt (0–3)",
+          "db.limit_bytes": "Giới hạn dung lượng cơ sở dữ liệu"
+        },
+        "validation": {
+          "invalidValue": "Giá trị chưa hợp lệ theo quy tắc của khóa cấu hình này.",
+          "invalidNumber": "Vui lòng nhập số hợp lệ."
+        }
+      },
+      "features": {
+        "heading": "Cờ bật / tắt tính năng hệ thống",
+        "phaseNote": "Các cờ tính năng được lưu ngay vào cấu hình hệ thống. Ứng dụng sẽ kết nối và đọc trực tiếp các cờ này ở giai đoạn tích hợp tiếp theo.",
+        "statusOn": "Đang bật",
+        "statusOff": "Đang tắt",
+        "maintenanceTitle": "Chế độ bảo trì toàn trang",
+        "maintenanceDesc": "Tạm ngừng truy cập công khai và thông báo bảo trì hệ thống khi cần nâng cấp khẩn cấp.",
+        "maintenanceToggleAria": "Bật hoặc tắt chế độ bảo trì toàn trang",
+        "giphyTitle": "Tích hợp GIF (GIPHY) trong bình luận",
+        "giphyDesc": "Cho phép thành viên tìm và đính kèm ảnh GIF từ GIPHY khi bình luận.",
+        "giphyToggleAria": "Bật hoặc tắt tích hợp GIPHY trong bình luận",
+        "maintenanceDialog": {
+          "title": "Bật chế độ bảo trì toàn trang?",
+          "description": "Khi chế độ bảo trì được áp dụng, người đọc sẽ tạm thời không thể truy cập nội dung công khai. Bạn có chắc muốn bật cờ bảo trì không?",
+          "confirm": "Xác nhận bật bảo trì"
+        }
+      },
+      "genres": {
+        "heading": "Danh mục thể loại",
+        "resultCount": "Đang có {count} thể loại",
+        "addButton": "Thêm thể loại",
+        "editButton": "Sửa",
+        "editButtonAria": "Sửa thể loại {name}",
+        "deleteButton": "Xóa",
+        "deleteButtonAria": "Xóa thể loại {name}",
+        "sortOrderLabel": "Thứ tự: {order}",
+        "noDescription": "Chưa có mô tả",
+        "emptyTitle": "Chưa có thể loại nào",
+        "emptyDesc": "Tạo thể loại đầu tiên để phân loại truyện trên toàn trang.",
+        "conflictInUse": "Không thể xóa hoặc lưu thể loại do trùng đường dẫn (slug) hoặc thể loại đang được truyện sử dụng.",
+        "form": {
+          "createTitle": "Thêm thể loại mới",
+          "createDesc": "Nhập tên hiển thị, đường dẫn tĩnh (slug) và thứ tự sắp xếp.",
+          "editTitle": "Chỉnh sửa thể loại",
+          "editDesc": "Cập nhật thông tin thể loại. Lưu ý tránh trùng slug với thể loại khác.",
+          "nameLabel": "Tên thể loại",
+          "namePlaceholder": "Ví dụ: Huyền huyễn",
+          "slugLabel": "Đường dẫn (slug)",
+          "slugPlaceholder": "huyen-huyen",
+          "slugHint": "Chỉ dùng chữ thường không dấu, số và dấu gạch ngang (ví dụ: tien-hiep).",
+          "descriptionLabel": "Mô tả ngắn",
+          "descriptionPlaceholder": "Mô tả đặc trưng của thể loại (tùy chọn)…",
+          "sortOrderLabel": "Thứ tự sắp xếp",
+          "sortOrderHint": "Số nhỏ hơn hiển thị trước.",
+          "submitCreate": "Tạo thể loại",
+          "submitEdit": "Lưu thay đổi"
+        },
+        "validation": {
+          "nameRequired": "Vui lòng nhập tên thể loại (1–60 ký tự).",
+          "slugInvalid": "Slug chỉ gồm chữ thường a–z, chữ số 0–9 và dấu gạch ngang giữa các từ (1–60 ký tự).",
+          "descriptionTooLong": "Mô tả không được vượt quá 500 ký tự.",
+          "sortOrderInvalid": "Thứ tự sắp xếp phải là số nguyên từ -32.768 đến 32.767."
+        },
+        "deleteDialog": {
+          "title": "Xóa thể loại \"{name}\"?",
+          "description": "Thể loại chỉ xóa được khi không còn truyện nào sử dụng. Hành động này không thể hoàn tác.",
+          "confirm": "Xác nhận xóa thể loại"
+        }
+      },
+      "stickers": {
+        "heading": "Bộ nhãn dán bình luận",
+        "resultCount": "Đang có {count} nhãn dán thuộc {packs} bộ",
+        "packCount": "{count} nhãn dán",
+        "uploadButton": "Tải nhãn dán mới",
+        "editButton": "Sửa",
+        "editButtonAria": "Sửa nhãn dán {name}",
+        "deleteButton": "Xóa",
+        "deleteButtonAria": "Xóa nhãn dán {name}",
+        "activeBadge": "Đang hiện",
+        "hiddenBadge": "Đang ẩn",
+        "toggleActiveLabel": "Hiển thị trong bình luận",
+        "toggleActiveAria": "Ẩn hoặc hiện nhãn dán {name}",
+        "emptyTitle": "Chưa có nhãn dán nào",
+        "emptyDesc": "Tải lên ảnh PNG hoặc WebP tối đa 300 KB để thành viên sử dụng trong bình luận.",
+        "uploadForm": {
+          "title": "Tải nhãn dán mới",
+          "description": "Chọn ảnh PNG hoặc WebP (tối đa 300 KB). Máy chủ tự động tối ưu sang định dạng WebP.",
+          "packLabel": "Tên bộ nhãn dán",
+          "packPlaceholder": "Ví dụ: ban-doc",
+          "packHint": "Các nhãn dán cùng tên bộ sẽ được nhóm chung (1–50 ký tự).",
+          "nameLabel": "Tên nhãn dán",
+          "namePlaceholder": "Ví dụ: Cười tươi",
+          "nameHint": "Hiển thị làm văn bản thay thế khi ảnh chưa tải (1–50 ký tự).",
+          "fileLabel": "Tệp ảnh nhãn dán",
+          "fileHint": "Chỉ nhận PNG hoặc WebP, dung lượng tối đa 300 KB.",
+          "previewLabel": "Xem trước ảnh nhãn dán",
+          "submit": "Tải lên nhãn dán"
+        },
+        "editForm": {
+          "title": "Sửa thông tin nhãn dán",
+          "description": "Đổi tên bộ hoặc tên hiển thị cho nhãn dán.",
+          "submit": "Lưu thay đổi"
+        },
+        "validation": {
+          "packRequired": "Vui lòng nhập tên bộ nhãn dán (1–50 ký tự).",
+          "nameRequired": "Vui lòng nhập tên nhãn dán (1–50 ký tự).",
+          "fileRequired": "Vui lòng chọn tệp ảnh PNG hoặc WebP (tối đa 300 KB).",
+          "fileInvalid": "Ảnh nhãn dán phải là định dạng PNG hoặc WebP và tối đa 300 KB."
+        },
+        "deleteDialog": {
+          "title": "Xóa nhãn dán \"{name}\"?",
+          "description": "Nhãn dán sẽ bị gỡ khỏi danh sách lựa chọn bình luận. Hành động này không thể hoàn tác.",
+          "confirm": "Xác nhận xóa nhãn dán"
+        }
+      },
+      "bannedTerms": {
+        "heading": "Danh sách từ cấm kiểm duyệt",
+        "resultCount": "Đang hiển thị {count} từ cấm",
+        "addButton": "Thêm từ cấm",
+        "searchLabel": "Tìm từ cấm",
+        "searchPlaceholder": "Lọc theo từ khóa…",
+        "levelFilterLabel": "Lọc theo mức xử lý",
+        "levelAll": "Tất cả mức",
+        "levelBlock": "Chặn ngay",
+        "levelReview": "Đưa vào xem xét",
+        "matchTypes": {
+          "word": "Nguyên từ",
+          "substring": "Chuỗi con",
+          "regex": "Biểu thức chính quy"
+        },
+        "tableCaption": "Danh sách từ cấm áp dụng cho bộ lọc nội dung",
+        "columns": {
+          "term": "Từ khóa",
+          "level": "Mức xử lý",
+          "matchType": "Kiểu khớp",
+          "createdAt": "Ngày thêm",
+          "actions": "Thao tác"
+        },
+        "editButton": "Sửa",
+        "editButtonAria": "Sửa từ cấm \"{term}\"",
+        "deleteButton": "Xóa",
+        "deleteButtonAria": "Xóa từ cấm \"{term}\"",
+        "emptyTitle": "Chưa có từ cấm nào",
+        "emptyDesc": "Thêm từ khóa để bộ lọc tự động chặn hoặc chuyển nội dung vào hàng chờ kiểm duyệt.",
+        "emptyFilteredTitle": "Không tìm thấy từ cấm phù hợp",
+        "emptyFilteredDesc": "Hãy thử đổi từ khóa tìm kiếm hoặc chọn lại mức xử lý.",
+        "form": {
+          "createTitle": "Thêm từ cấm mới",
+          "createDesc": "Cấu hình từ khóa, mức độ xử lý và kiểu so khớp cho bộ lọc kiểm duyệt.",
+          "editTitle": "Chỉnh sửa từ cấm",
+          "editDesc": "Cập nhật từ khóa, mức độ xử lý hoặc kiểu so khớp.",
+          "termLabel": "Từ khóa cấm",
+          "termPlaceholder": "Nhập từ hoặc mẫu cần kiểm tra…",
+          "termHint": "Từ 1 đến 100 ký tự, hiển thị dạng văn bản thuần.",
+          "levelLabel": "Mức xử lý",
+          "matchTypeLabel": "Kiểu khớp",
+          "submitCreate": "Thêm từ cấm",
+          "submitEdit": "Lưu thay đổi"
+        },
+        "validation": {
+          "termRequired": "Vui lòng nhập từ khóa cấm (1–100 ký tự).",
+          "termTooLong": "Từ khóa cấm không được vượt quá 100 ký tự."
+        },
+        "deleteDialog": {
+          "title": "Xóa từ cấm \"{term}\"?",
+          "description": "Từ khóa này sẽ không còn bị bộ lọc tự động kiểm tra nữa.",
+          "confirm": "Xác nhận xóa từ cấm"
+        }
+      },
+      "toasts": {
+        "configSaved": "Đã lưu cấu hình \"{key}\".",
+        "featureUpdated": "Đã cập nhật trạng thái \"{feature}\".",
+        "genreCreated": "Đã thêm thể loại \"{name}\".",
+        "genreUpdated": "Đã cập nhật thể loại \"{name}\".",
+        "genreDeleted": "Đã xóa thể loại \"{name}\".",
+        "stickerUploaded": "Đã tải lên nhãn dán \"{name}\".",
+        "stickerUpdated": "Đã cập nhật nhãn dán \"{name}\".",
+        "stickerDeleted": "Đã xóa nhãn dán \"{name}\".",
+        "bannedTermCreated": "Đã thêm từ cấm \"{term}\".",
+        "bannedTermUpdated": "Đã cập nhật từ cấm \"{term}\".",
+        "bannedTermDeleted": "Đã xóa từ cấm \"{term}\"."
+      }
+    },
+    "stats": {
+      "title": "Thống kê sử dụng hệ thống",
+      "description": "Theo dõi tăng trưởng truyện, chương, bản dịch, lưu lượng AI, hàng chờ kiểm duyệt và dung lượng cơ sở dữ liệu theo ngày giờ Việt Nam.",
+      "refresh": "Tải lại",
+      "rangeGroupAria": "Chọn khoảng thời gian thống kê",
+      "rangeCaption": "Khoảng thời gian (giờ Việt Nam): từ {from} đến {to}",
+      "ranges": {
+        "7d": "7 ngày",
+        "30d": "30 ngày",
+        "90d": "90 ngày"
+      },
+      "nullValue": "—",
+      "cards": {
+        "novels": "Truyện mới",
+        "chapters": "Chương mới",
+        "translations": "Bản dịch",
+        "aiCalls": "Lượt gọi AI",
+        "aiChars": "Ký tự dịch AI"
+      },
+      "chart": {
+        "title": "Biểu đồ theo ngày",
+        "description": "Chọn chỉ số để xem biến động từng ngày trong khoảng đã chọn.",
+        "metricGroupAria": "Chọn chỉ số biểu đồ theo ngày",
+        "svgAria": "Biểu đồ cột {metric} từ {from} đến {to}, tổng {total}, cao nhất {peak}.",
+        "barTitle": "{date}: {value}",
+        "toggleTableShow": "Hiện bảng số liệu",
+        "toggleTableHide": "Ẩn bảng số liệu",
+        "tableCaption": "Bảng số liệu chi tiết theo ngày cho 5 chỉ số sử dụng",
+        "dateCol": "Ngày",
+        "emptyTitle": "Chưa có dữ liệu trong khoảng thời gian này",
+        "emptyDesc": "Không có bản ghi thống kê theo ngày nào trong khoảng đã chọn."
+      },
+      "queue": {
+        "title": "Hàng chờ kiểm duyệt",
+        "description": "Số lượng mục hiện đang cần xử lý trong hệ thống kiểm duyệt.",
+        "pendingLabel": "Đang chờ duyệt",
+        "pendingHint": "Tổng số mục đang chờ kiểm duyệt tự động hoặc thủ công.",
+        "manualLabel": "Chờ duyệt thủ công",
+        "manualHint": "Các mục cần kiểm duyệt viên trực tiếp xem xét.",
+        "openMod": "Mở hàng chờ kiểm duyệt"
+      },
+      "db": {
+        "title": "Dung lượng cơ sở dữ liệu",
+        "description": "Mức sử dụng hiện tại so với giới hạn gói cơ sở dữ liệu.",
+        "usageLabel": "Dung lượng đã dùng",
+        "usageValue": "{used} / {limit}",
+        "progressLabel": "Tỷ lệ sử dụng cơ sở dữ liệu",
+        "warningHigh": "Dung lượng cơ sở dữ liệu đã vượt quá 80% giới hạn. Nên kiểm tra dọn dẹp dữ liệu cũ hoặc lên kế hoạch nâng cấp."
+      }
+    },
     "errors": {
       "loadUsers": "Không thể tải danh sách người dùng.",
       "updateRole": "Không thể cập nhật vai trò người dùng.",
@@ -3078,6 +3408,19 @@
       "saveAnnouncement": "Không thể lưu thông báo hệ thống.",
       "loadFeatured": "Không thể tải danh sách truyện nổi bật.",
       "updateFeatured": "Không thể cập nhật trạng thái truyện nổi bật.",
+      "loadConfig": "Không thể tải cấu hình hệ thống.",
+      "saveConfig": "Không thể lưu cấu hình hệ thống.",
+      "loadGenres": "Không thể tải danh sách thể loại.",
+      "saveGenre": "Không thể lưu thể loại.",
+      "deleteGenre": "Không thể xóa thể loại.",
+      "loadStickers": "Không thể tải danh sách nhãn dán.",
+      "uploadSticker": "Không thể tải lên nhãn dán.",
+      "updateSticker": "Không thể cập nhật nhãn dán.",
+      "deleteSticker": "Không thể xóa nhãn dán.",
+      "loadBannedTerms": "Không thể tải danh sách từ cấm.",
+      "saveBannedTerm": "Không thể lưu từ cấm.",
+      "deleteBannedTerm": "Không thể xóa từ cấm.",
+      "loadStats": "Không thể tải thống kê hệ thống.",
       "unauthenticated": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
       "mfaRequired": "Bạn cần xác thực hai lớp (2FA) để thực hiện thao tác quản trị.",
       "forbidden": "Bạn không có quyền thực hiện thao tác này.",
