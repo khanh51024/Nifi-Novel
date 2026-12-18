@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button"
 export interface FileDropProps {
   id?: string
   accept?: string
+  /** Nhãn định dạng dễ đọc (mặc định: chuỗi accept). */
+  acceptLabel?: string
   maxSize?: number
   value?: File | null
   onFileSelect: (file: File | null) => void
@@ -59,6 +61,7 @@ function matchesAccept(file: File, accept?: string): boolean {
 export function FileDrop({
   id,
   accept,
+  acceptLabel,
   maxSize,
   value,
   onFileSelect,
@@ -79,7 +82,7 @@ export function FileDrop({
 
     if (!matchesAccept(file, accept)) {
       setLocalError(
-        t("common.fileDrop.invalidType", { accept: accept ?? "*" })
+        t("common.fileDrop.invalidType", { accept: acceptLabel ?? accept ?? "*" })
       )
       return
     }
@@ -156,7 +159,7 @@ export function FileDrop({
         {accept || maxSize ? (
           <p className="text-xs text-muted-foreground">
             {t("common.fileDrop.hint", {
-              accept: accept ?? "*",
+              accept: acceptLabel ?? accept ?? "*",
               maxSize: maxSize ? formatFileSize(maxSize) : "—",
             })}
           </p>

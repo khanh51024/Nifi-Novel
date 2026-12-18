@@ -2,7 +2,7 @@
 
 Giai đoạn hiện tại: **P5 — Đăng truyện** · Cập nhật: 2026-12-18
 Việc kế tiếp: Codex P5-00 → P5-01 → P5-02 → P5-03 → P5-04 → P5-05 → P5-06 → P5-07; Antigravity P5-08 → P5-09 → P5-10 → P5-11 → P5-12 → P5-13.
-Đang chạy: Codex P5-02; review P5-08. Staging (bsqvzhyzduoobneuhosv) đã đủ 21 migration tới 20261218000004_p4_05_ratings (2026-12-18); chưa deploy Vercel.
+Đang chạy: Codex P5-02; Antigravity P5-09 (chờ dán prompt). Staging (bsqvzhyzduoobneuhosv) đã đủ 21 migration tới 20261218000004_p4_05_ratings (2026-12-18); chưa deploy Vercel.
 Câu hỏi chờ người dùng: đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (xem `docs/turnstile.md`) trước khi test thật P5-05.
 
 <!-- END-SUMMARY -->
@@ -63,7 +63,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P5-05 | X | todo | — | dep P5-04 · takedown + Turnstile siteverify, /mod/takedown, yêu cầu tác giả |
 | P5-06 | X | todo | — | dep P5-05 · /admin users/roles/trust/author-requests/announcements/featured |
 | P5-07 | X | todo | — | dep P5-06 · /admin config/genres/stickers(ảnh)/banned-terms/stats |
-| P5-08 | G | todo | — | dep P5-00 (mock), P5-01 · UI-13, UI-14, yêu cầu tác giả |
+| P5-08 | G | done | main (merge ag/P5-08-studio-novels) | UI-13/UI-14/yêu cầu tác giả; E2E full 185 pass (Firefox axe crash = backlog P6), UI thật với API P5-01 đạt; orchestrator: acceptLabel cho FileDrop, sửa phụ đề studio; yêu cầu tác giả cần P5-05 |
 | P5-09 | G | todo | — | dep P5-08, P5-02 · UI-15, UI-16 |
 | P5-10 | G | todo | — | dep P5-04, P5-05 · F20 ModerationNotice + kháng nghị, UI-27 |
 | P5-11 | G | todo | — | dep P5-04, P5-05 · UI-28, UI-18 bổ sung truyện/chương |
