@@ -1,5 +1,7 @@
 "use client"
 
+import "@/components/i18n/register-mod"
+
 import { t } from "@/components/i18n/t"
 import { novelPageSchema, type NovelCard } from "@/lib/contracts/catalog"
 import {

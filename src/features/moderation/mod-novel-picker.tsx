@@ -1,5 +1,7 @@
 "use client"
 
+import "@/components/i18n/register-mod"
+
 import * as React from "react"
 import Link from "next/link"
 import { useQuery } from "@tanstack/react-query"

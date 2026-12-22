@@ -1,3 +1,5 @@
+import "@/components/i18n/register-help"
+
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowRightIcon, HelpCircleIcon } from "lucide-react"
@@ -15,7 +17,7 @@ import {
 } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { HelpFaqBrowser } from "@/features/legal/help-faq-browser"
-import { LEGAL_DOC_LIST } from "@/features/legal/legal-data"
+import { LEGAL_NAV_LINKS } from "@/features/legal/help-data"
 
 const helpTitle = t("help.metaTitle")
 const helpDescription = t("help.metaDescription")
@@ -85,7 +87,7 @@ export default function HelpPage() {
               </p>
             </div>
             <div className="grid gap-2.5 sm:grid-cols-2">
-              {LEGAL_DOC_LIST.map((doc) => (
+              {LEGAL_NAV_LINKS.map((doc) => (
                 <Button
                   key={doc.href}
                   asChild

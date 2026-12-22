@@ -1,5 +1,7 @@
 "use client"
 
+import "@/components/i18n/register-studio"
+
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"

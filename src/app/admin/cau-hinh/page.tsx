@@ -1,3 +1,5 @@
+import "@/components/i18n/register-admin"
+
 import { Suspense } from "react"
 import type { Metadata } from "next"
 

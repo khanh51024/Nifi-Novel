@@ -1,5 +1,7 @@
 "use client"
 
+import "@/components/i18n/register-admin"
+
 import * as React from "react"
 import { cn } from "cn"
 import { BarChart3Icon, TableIcon } from "lucide-react"

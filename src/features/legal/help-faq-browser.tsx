@@ -1,5 +1,7 @@
 "use client"
 
+import "@/components/i18n/register-help"
+
 import * as React from "react"
 import { cn } from "cn"
 import { ChevronDownIcon, SearchXIcon } from "lucide-react"
@@ -14,7 +16,7 @@ import {
   HELP_CATEGORIES,
   type HelpCategoryKey,
   type HelpFaqItemConfig,
-} from "@/features/legal/legal-data"
+} from "@/features/legal/help-data"
 
 interface ResolvedFaqItem {
   id: string

@@ -1,4 +1,5 @@
-import vi from "../../../messages/vi.json";
+import type vi from "../../../messages/vi.json";
+import coreMessages from "./generated/core.json";
 
 type NestedKeyOf<ObjectType extends object> = {
   [Key in keyof ObjectType & (string | number)]: ObjectType[Key] extends object
@@ -8,20 +9,70 @@ type NestedKeyOf<ObjectType extends object> = {
 
 export type MessageKey = NestedKeyOf<typeof vi>;
 
+type MessageTree = Record<string, unknown>;
+
+function isRecord(value: unknown): value is MessageTree {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function mergeTree(target: MessageTree, source: MessageTree): void {
+  for (const [key, value] of Object.entries(source)) {
+    if (key === "__proto__" || key === "constructor" || key === "prototype") {
+      continue;
+    }
+    if (isRecord(value)) {
+      const existing = target[key];
+      if (!isRecord(existing)) {
+        const branch: MessageTree = Object.create(null) as MessageTree;
+        mergeTree(branch, value);
+        target[key] = branch;
+      } else {
+        mergeTree(existing, value);
+      }
+    } else if (typeof value === "string") {
+      target[key] = value;
+    }
+  }
+}
+
+const messages: MessageTree = Object.create(null) as MessageTree;
+const registeredBundles = new Set<string>();
+
+/**
+ * Đăng ký đồng bộ một gói từ điển khu riêng (idempotent theo `bundleId`).
+ * Mỗi file dùng key của khu X phải import tĩnh `@/components/i18n/register-<X>`
+ * để bảo đảm từ điển sẵn sàng trước khi code của file chạy trên cả SSR lẫn client.
+ */
+export function registerMessages(bundleId: string, bundle: MessageTree): void {
+  if (registeredBundles.has(bundleId)) {
+    return;
+  }
+  mergeTree(messages, bundle);
+  registeredBundles.add(bundleId);
+}
+
+registerMessages("core", coreMessages as MessageTree);
+
 function resolveMessage(path: string): string | undefined {
   const segments = path.split(".");
-  let current: unknown = vi;
+  let current: unknown = messages;
 
-  for (const segment of segments) {
-    if (
-      current &&
-      typeof current === "object" &&
-      segment in (current as Record<string, unknown>)
-    ) {
-      current = (current as Record<string, unknown>)[segment];
-    } else {
+  for (let i = 0; i < segments.length; i += 1) {
+    if (!current || typeof current !== "object") {
       return undefined;
     }
+    const record = current as Record<string, unknown>;
+    const segment = segments[i];
+    if (segment in record) {
+      current = record[segment];
+      continue;
+    }
+    const remainder = segments.slice(i).join(".");
+    if (remainder in record) {
+      current = record[remainder];
+      break;
+    }
+    return undefined;
   }
 
   return typeof current === "string" ? current : undefined;

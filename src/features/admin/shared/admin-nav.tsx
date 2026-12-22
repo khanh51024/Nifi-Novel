@@ -1,5 +1,7 @@
 "use client"
 
+import "@/components/i18n/register-admin"
+
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useQuery } from "@tanstack/react-query"

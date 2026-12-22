@@ -1,3 +1,5 @@
+import "@/components/i18n/register-studio"
+
 import { t } from "@/components/i18n/t"
 import { sanitizeCommentText } from "@/lib/schemas/community"
 

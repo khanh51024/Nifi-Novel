@@ -1,3 +1,5 @@
+import "@/components/i18n/register-studio"
+
 import { cn } from "cn"
 import {
   CheckCircle2Icon,

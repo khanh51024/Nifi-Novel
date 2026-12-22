@@ -1,16 +1,11 @@
 "use client"
 
 import * as React from "react"
-import { BookOpenTextIcon, CheckIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
+import { BookOpenTextIcon, MoonIcon, SunIcon } from "lucide-react"
 
 import { t } from "@/components/i18n/t"
+import type { ThemeToggleMenuProps } from "@/components/layout/theme-toggle-menu"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { THEME_STORAGE_KEY } from "@/lib/security/inline-scripts"
 
@@ -142,19 +137,66 @@ export function useTheme(): ThemeContextValue {
   return ctx
 }
 
-const THEME_OPTIONS: ReadonlyArray<{
-  value: ThemePreference
-  labelKey: "theme.system" | "theme.light" | "theme.dark" | "theme.sepia"
-  icon: React.ComponentType<{ className?: string }>
-}> = [
-  { value: "light", labelKey: "theme.light", icon: SunIcon },
-  { value: "dark", labelKey: "theme.dark", icon: MoonIcon },
-  { value: "sepia", labelKey: "theme.sepia", icon: BookOpenTextIcon },
-  { value: "system", labelKey: "theme.system", icon: MonitorIcon },
-]
+type ThemeToggleMenuComponent = React.ComponentType<ThemeToggleMenuProps>
+
+let themeMenuLoader: Promise<ThemeToggleMenuComponent> | null = null
+
+function loadThemeToggleMenu(): Promise<ThemeToggleMenuComponent> {
+  if (!themeMenuLoader) {
+    themeMenuLoader = import("@/components/layout/theme-toggle-menu")
+      .then((mod) => mod.ThemeToggleMenu)
+      .catch((error) => {
+        themeMenuLoader = null
+        throw error
+      })
+  }
+  return themeMenuLoader
+}
 
 export function ThemeToggle({ showLabel = false }: { showLabel?: boolean }) {
   const { theme, resolvedTheme, setTheme } = useTheme()
+  const triggerRef = React.useRef<HTMLButtonElement | null>(null)
+  const [menuOpen, setMenuOpen] = React.useState(false)
+  const [ThemeMenu, setThemeMenu] =
+    React.useState<ThemeToggleMenuComponent | null>(null)
+
+  const preloadMenu = React.useCallback(() => {
+    if (ThemeMenu) return
+    void loadThemeToggleMenu()
+      .then((Comp) => {
+        setThemeMenu(() => Comp)
+      })
+      .catch(() => {
+        // Chunk load failed; loader was reset so the next interaction can retry.
+      })
+  }, [ThemeMenu])
+
+  const openOrToggleMenu = React.useCallback(
+    (forceOpen = false) => {
+      if (ThemeMenu) {
+        setMenuOpen((prev) => (forceOpen ? true : !prev))
+        return
+      }
+      void loadThemeToggleMenu()
+        .then((Comp) => {
+          setThemeMenu(() => Comp)
+          setMenuOpen(true)
+        })
+        .catch(() => {
+          // Keep trigger interactive for retry.
+        })
+    },
+    [ThemeMenu]
+  )
+
+  const handleTriggerKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>
+  ) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault()
+      openOrToggleMenu(true)
+    }
+  }
 
   const CurrentIcon =
     resolvedTheme === "dark"
@@ -166,50 +208,42 @@ export function ThemeToggle({ showLabel = false }: { showLabel?: boolean }) {
   const buttonLabel = t("nav.themeMenu")
 
   return (
-    <DropdownMenu>
+    <span className="relative inline-flex">
       <Tooltip>
         <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size={showLabel ? "sm" : "icon"}
-              aria-label={buttonLabel}
-            >
-              <CurrentIcon aria-hidden="true" className="size-4" />
-              {showLabel ? (
-                <span>{t(`theme.${theme}`)}</span>
-              ) : (
-                <span className="sr-only">{buttonLabel}</span>
-              )}
-            </Button>
-          </DropdownMenuTrigger>
+          <Button
+            ref={triggerRef}
+            type="button"
+            variant="outline"
+            size={showLabel ? "sm" : "icon"}
+            aria-label={buttonLabel}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onPointerEnter={preloadMenu}
+            onFocus={preloadMenu}
+            onTouchStart={preloadMenu}
+            onClick={() => openOrToggleMenu(false)}
+            onKeyDown={handleTriggerKeyDown}
+          >
+            <CurrentIcon aria-hidden="true" className="size-4" />
+            {showLabel ? (
+              <span>{t(`theme.${theme}`)}</span>
+            ) : (
+              <span className="sr-only">{buttonLabel}</span>
+            )}
+          </Button>
         </TooltipTrigger>
         <TooltipContent>{buttonLabel}</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end">
-        {THEME_OPTIONS.map((option) => {
-          const Icon = option.icon
-          const selected = theme === option.value
-          return (
-            <DropdownMenuItem
-              key={option.value}
-              onSelect={() => setTheme(option.value)}
-              aria-checked={selected}
-              role="menuitemradio"
-              className="justify-between gap-3"
-            >
-              <span className="flex items-center gap-2">
-                <Icon className="size-4" aria-hidden="true" />
-                <span>{t(option.labelKey)}</span>
-              </span>
-              {selected ? (
-                <CheckIcon className="size-4 text-primary" aria-hidden="true" />
-              ) : null}
-            </DropdownMenuItem>
-          )
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      {ThemeMenu ? (
+        <ThemeMenu
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+          theme={theme}
+          onSelectTheme={setTheme}
+          returnFocusToRef={triggerRef}
+        />
+      ) : null}
+    </span>
   )
 }

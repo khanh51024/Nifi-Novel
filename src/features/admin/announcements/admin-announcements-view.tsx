@@ -1,5 +1,7 @@
 "use client"
 
+import "@/components/i18n/register-admin"
+
 import { t } from "@/components/i18n/t"
 import { AdminAnnouncementList } from "@/features/admin/announcements/admin-announcement-list"
 import { AdminFeaturedNovels } from "@/features/admin/announcements/admin-featured-novels"

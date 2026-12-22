@@ -1,3 +1,5 @@
+import "@/components/i18n/register-legal"
+
 import Link from "next/link"
 import { ArrowRightIcon, FileTextIcon, HelpCircleIcon } from "lucide-react"
 

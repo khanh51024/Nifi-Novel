@@ -1,5 +1,7 @@
 "use client"
 
+import "@/components/i18n/register-mod"
+
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import {
