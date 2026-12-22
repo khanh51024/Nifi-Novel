@@ -78,7 +78,7 @@ function collectTransitiveImports(entryFiles: string[]): Set<string> {
   // Match value imports (static `import ... from "..."`, side-effect `import "..."`, re-exports `export ... from "..."`)
   // while skipping `import type` / `export type`.
   const staticImportRe =
-    /(?:^|\n)\s*(?:import|export)\s+(?!type\b)(?:[^;\n]*?\sfrom\s+)?["']([^"']+)["']/g
+    /(?:^|\n)\s*(?:import|export)\s+(?!type\b)(?:[^;"']*?\sfrom\s+)?["']([^"']+)["']/g
 
   while (queue.length > 0) {
     const current = queue.pop()!

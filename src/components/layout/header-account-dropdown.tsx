@@ -54,6 +54,9 @@ export function HeaderAccountDropdown({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
+        // Trigger của Radix là span ẩn, nên tự đặt tên cho menu.
+        aria-labelledby={undefined}
+        aria-label={t("nav.accountMenuLabel")}
         className="w-56"
         onPointerDownOutside={(event) => {
           const trigger = returnFocusToRef.current

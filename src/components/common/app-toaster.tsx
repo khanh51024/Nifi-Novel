@@ -1,28 +1,29 @@
 "use client"
 
 import * as React from "react"
-import dynamic from "next/dynamic"
 
 import { subscribeToasterWake } from "@/components/common/notify"
-
-const LazyAppToasterImpl = dynamic(
-  () =>
-    import("@/components/layout/app-toaster-impl").then(
-      (mod) => mod.AppToasterImpl
-    ),
-  { ssr: false }
-)
 
 const IDLE_MOUNT_DELAY_MS = 1500
 
 export function AppToaster() {
-  const [mounted, setMounted] = React.useState(false)
+  const [Toaster, setToaster] = React.useState<React.ComponentType | null>(null)
 
   React.useEffect(() => {
     let active = true
+    let loading = false
+    // Không dùng next/dynamic: chunk tải hỏng sẽ ném lỗi ở root layout và thay cả trang
+    // bằng global-error. Ở đây lần notify kế tiếp sẽ tự thử lại.
     const activate = () => {
-      if (!active) return
-      setMounted(true)
+      if (!active || loading) return
+      loading = true
+      import("@/components/layout/app-toaster-impl")
+        .then((mod) => {
+          if (active) setToaster(() => mod.AppToasterImpl)
+        })
+        .catch(() => {
+          loading = false
+        })
     }
 
     const unsubscribe = subscribeToasterWake(activate)
@@ -65,9 +66,5 @@ export function AppToaster() {
     }
   }, [])
 
-  if (!mounted) {
-    return null
-  }
-
-  return <LazyAppToasterImpl />
+  return Toaster ? <Toaster /> : null
 }

@@ -55,6 +55,9 @@ export function ThemeToggleMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
+        // Trigger của Radix là span ẩn, nên tự đặt tên cho menu.
+        aria-labelledby={undefined}
+        aria-label={t("nav.themeMenu")}
         onPointerDownOutside={(event) => {
           const trigger = returnFocusToRef.current
           if (trigger && trigger.contains(event.target as Node)) {
