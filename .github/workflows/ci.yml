@@ -127,6 +127,9 @@ jobs:
         run: pnpm exec playwright test --project=${{ matrix.project }}
         env:
           E2E_PROD: "1"
+      - name: Ngân sách JS trang đọc
+        if: matrix.project == 'chromium'
+        run: node scripts/perf/js-budget.mjs --from-next
       - name: Tóm tắt lỗi Supabase thành annotation
         if: failure()
         run: |

@@ -9,6 +9,7 @@ import {
 } from "next/font/google"
 
 import { AppToaster } from "@/components/common/app-toaster"
+import { WebVitals } from "@/components/common/web-vitals"
 import { QueryProvider } from "@/components/common/query-provider"
 import { ThemeProvider } from "@/components/common/theme-provider"
 import { t } from "@/components/i18n/t"
@@ -93,6 +94,7 @@ export default async function RootLayout({
             </main>
             <SiteFooter />
             <AppToaster />
+            {process.env.VERCEL === "1" ? <WebVitals /> : null}
           </TooltipProvider>
         </ThemeProvider>
       </body>

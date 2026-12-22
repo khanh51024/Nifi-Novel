@@ -125,6 +125,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // App Router documents, including 404s, contain executable inline Flight scripts.
   matcher: [
-    "/((?!(?:api|auth|_next)(?:/|$)|(?:favicon\\.ico|file\\.svg|globe\\.svg|next\\.svg|vercel\\.svg|window\\.svg)$).*)",
+    "/((?!(?:api|auth|_next|_vercel)(?:/|$)|(?:favicon\\.ico|file\\.svg|globe\\.svg|next\\.svg|vercel\\.svg|window\\.svg)$).*)",
   ],
 };

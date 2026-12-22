@@ -105,6 +105,22 @@ describe("glossary API", () => {
     expect(await guest.json()).toEqual({ items: [], nextCursor: null });
   });
 
+  it("limits signed-in readers per account and guests per IP", async () => {
+    rpc.mockImplementation(async (name) => ({ data: name === "check_public_rate_limit" ? true : [] }));
+    await GET(request(`/glossaries/${id}/terms`), route);
+    expect(rpc).toHaveBeenCalledWith("check_public_rate_limit", expect.objectContaining({
+      p_bucket: "glossary-user", p_limit: 90,
+    }));
+    rpc.mockClear();
+    getClaims.mockResolvedValueOnce({ data: null });
+    await GET(request(`/glossaries/${id}/terms`), route);
+    expect(rpc).toHaveBeenCalledWith("check_public_rate_limit", expect.objectContaining({
+      p_bucket: "catalog", p_limit: 30,
+    }));
+    rpc.mockResolvedValueOnce({ data: false });
+    expect((await GET(request(`/glossaries/${id}/terms`), route)).status).toBe(429);
+  });
+
   it("rejects non-approved filters for a guest when PostgreSQL denies the view", async () => {
     getClaims.mockResolvedValueOnce({ data: null });
     rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ error: { code: "PT403" } });

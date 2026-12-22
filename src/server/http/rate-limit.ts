@@ -32,10 +32,23 @@ function getClientIp(request: NextRequest): string {
 }
 
 export async function enforcePublicRateLimit(request: NextRequest, bucket: "search" | "catalog" | "community") {
+  await consume(bucket, getClientIp(request), bucket === "search" ? 60 : 30);
+}
+
+/**
+ * Bảng thuật ngữ: người đã đăng nhập có hạn mức riêng theo tài khoản, để tác giả duyệt nhanh
+ * nhiều thuật ngữ không bị chặn vì dùng chung IP. `userId` phải lấy từ phiên đã xác minh.
+ */
+export async function enforceGlossaryReadLimit(request: NextRequest, userId: string | undefined) {
+  if (userId) await consume("glossary-user", userId, 90);
+  else await enforcePublicRateLimit(request, "catalog");
+}
+
+async function consume(bucket: string, key: string, limit: number) {
   const { data, error } = await getServiceClient().rpc("check_public_rate_limit", {
     p_bucket: bucket,
-    p_key_hash: createHash("sha256").update(getClientIp(request)).digest("hex"),
-    p_limit: bucket === "search" ? 60 : 30,
+    p_key_hash: createHash("sha256").update(key).digest("hex"),
+    p_limit: limit,
     p_window: windowSeconds,
   });
   if (error) throw error;

@@ -5,7 +5,7 @@ import { CATALOG_E2E_DATA } from "./fixtures/catalog-data"
 import { waitForHydratedReader } from "./helpers/reading-flow"
 
 const RUNS_PER_ROUTE = 3
-const JS_BUDGET_BYTES = 150_000
+const JS_BUDGET_BYTES = 320_000 // Đồng bộ với scripts/perf/js-budget.mjs.
 const LCP_BUDGET_MS = 2_500
 const CLS_BUDGET = 0.1
 const INP_BUDGET_MS = 200

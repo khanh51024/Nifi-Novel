@@ -1,11 +1,10 @@
 # STATUS — Nifi Novel
 
-Giai đoạn hiện tại: **P6 — Hoàn thiện** · Cập nhật: 2026-12-22
-Việc kế tiếp: người dùng làm mục 2 (cloud) và mục 3 (TTS trên thiết bị thật) trong `docs/release-checklist.md`.
-Backlog P6 đã gộp vào task (xem bảng). Máy thiếu RAM khi chạy E2E Firefox 3 worker → dùng --workers=2 cho firefox. Còn lại: Lighthouse CI/Speed Insights cần package (hỏi người dùng).
-Đang chạy: không có.
-Mở lại phiên: phần mã P6 đã xong. Gate cục bộ: `bash .agent-runs/gate/full-gate.sh [perf]`.
-Câu hỏi chờ người dùng: dry-run staging 20261219000001, 02, 04–12 (không có 03); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`); cài đặt sao lưu (`docs/ops/backup-restore.md`).
+Giai đoạn hiện tại: **P7 — Lưu trữ, ngoại tuyến, dịch theo ý người đọc** · Cập nhật: 2026-12-22
+Việc kế tiếp: P7-01 (X) và P7-04 (G) song song; sau đó P7-02→03 (X), P7-05 (G), P7-06 (G).
+Phần mã P6 đã xong; người dùng còn mục 2 (cloud) và mục 3 (TTS trên thiết bị thật) trong `docs/release-checklist.md`.
+Máy thiếu RAM khi chạy E2E Firefox 3 worker → dùng --workers=2 cho firefox. Gate cục bộ: `bash .agent-runs/gate/full-gate.sh [perf]`.
+Câu hỏi chờ người dùng: dry-run staging 20261219000001, 02, 04–12 (không có 03; P7 sẽ thêm 13 trở đi); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`); cài đặt sao lưu (`docs/ops/backup-restore.md`).
 
 <!-- END-SUMMARY -->
 
@@ -84,6 +83,13 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P6-10 | C | done | main | backup + restore-check xong; CI #119 xanh cả 6 job lần đầu (E2E chromium 91, mobile 86, webkit 84, không chập chờn); workflow backup chờ người dùng đặt secret |
 | P6-11 | X | done | main (merge codex/P6-11) | sitemap.xml theo từng truyện + robots.txt; bản dịch AI chưa hiệu đính: noindex và không vào sitemap (bật bằng `SEO_INDEX_AI_TRANSLATIONS`); sửa tsc incremental tràn bộ nhớ; E2E 263 trên Next 16.5.3 |
 | P6-05a | C+U | review | main | phần trong repo xong (pgTAP 2637, audit sạch, rà soát bảo mật P6-01c); chờ người dùng: cloud + TTS iOS/Android |
+| P7-00 | C | done | main | ngân sách JS 320 KB + kiểm trong CI; hạn mức đọc thuật ngữ 90/phút/tài khoản; Speed Insights chỉ bật trên Vercel, lọc URL riêng tư |
+| P7-01 | X | todo | codex/P7-01-storage | dọn bản dịch cũ, nén, chỉ mục; CSV 2.000 dòng |
+| P7-02 | X | todo | codex/P7-02-translation-profile | chờ P7-01 |
+| P7-03 | X | todo | codex/P7-03-private-translation | chờ P7-02 |
+| P7-04 | G | todo | ag/P7-04-offline | |
+| P7-05 | G | todo | ag/P7-05-long-chapter-worker | chờ P7-04 |
+| P7-06 | G | todo | ag/P7-06-translation-profile-ui | chờ P7-03, P7-05 |
 
 ## Nhật ký quyết định
 - 2026-12-19: P6 lập kế hoạch (11 task: 4 X, 5 G, 2 C). Task con đánh số theo epic roadmap (P6-01a…); P6-06 đã dùng nên task dọn là P6-07…P6-10.
@@ -112,3 +118,4 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 - 2026-12-09: P2 đóng. E2E_PROD: 3 worker, firefox retry 1; slug cũ redirect bằng stream (200 + meta refresh) — cân nhắc 301 thật ở P6.
 - 2026-12-09: E2E chuẩn chạy trên bản build: `E2E_PROD=1` (playwright webServer `pnpm build && next start`); dev server chỉ để phát triển.
 - 2026-12-22: CSP nonce áp dụng cho cả trang công khai (§9.4 cho phép khi SRI/hash không bao được script) → HTML không cache CDN; cache dữ liệu vẫn ở tầng service (`use cache`). Emoji tiếp tục tải từ jsDelivr (connect-src).
+- 2026-12-22: Thuật ngữ và ngữ cảnh dịch do người bấm dịch AI đặt (người dùng quyết), không phải chủ truyện. Bản dịch theo hồ sơ để ở bảng tách biệt, không thêm chủ sở hữu vào `chapter_translations`; trừ hạn mức của chính họ, có cờ tắt. Bản dịch chung vẫn là mặc định.

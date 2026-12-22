@@ -81,3 +81,16 @@ gỡ bản quyền+tác giả, quản trị A, quản trị B) và P5-08…P5-13
 | P6-03 | G+C | Hiệu năng: Lighthouse CI, ngân sách JS 150 KB trang đọc, Core Web Vitals |
 | P6-04 | C | Giám sát, cảnh báo, backup `pg_dump` qua GitHub Actions + thử khôi phục |
 | P6-05 | C+U | Checklist phát hành §11.4; kiểm thử TTS trên iOS/Android |
+
+## P7 — Lưu trữ, ngoại tuyến, dịch theo ý người đọc
+| ID | Owner | Việc |
+|---|---|---|
+| P7-00 | C | Ngân sách JS 320 KB + kiểm trong CI, hạn mức đọc thuật ngữ theo tài khoản, đo tốc độ người dùng thật (Speed Insights) |
+| P7-01 | X | Dọn bản dịch cũ, nén, chỉ mục thừa; nhập thuật ngữ 2.000 dòng |
+| P7-02 | X | Hồ sơ dịch theo từng truyện (thuật ngữ + ngữ cảnh) do người bấm dịch AI đặt |
+| P7-03 | X | Dịch AI theo hồ sơ của người bấm dịch (bảng tách biệt, trừ hạn mức của người dùng, hết hạn 30 ngày) |
+| P7-04 | G | Đọc khi mất mạng: service worker, lưu chương, gửi lại tiến độ |
+| P7-05 | G | Chương rất dài, Web Worker cho file lớn (đo trước) |
+| P7-06 | G | Giao diện cho P7-02/P7-03 |
+
+Lập kế hoạch 2026-12-22 theo yêu cầu người dùng. Song song: P7-01→02→03 (X) cùng P7-04→05 (G), rồi P7-06.
