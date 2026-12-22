@@ -180,7 +180,9 @@ export function GlossaryWorkspace({
           version: (prev.version ?? 0) + incrementVersionBy,
         }))
       }
-      await queryClient.invalidateQueries({
+      // Không chờ tải lại: thao tác đã lưu xong, hộp thoại phải đóng ngay cả khi
+      // danh sách bị giới hạn tần suất và đang tự thử lại.
+      void queryClient.invalidateQueries({
         queryKey: ["studio-glossary-terms"],
         refetchType,
       })
