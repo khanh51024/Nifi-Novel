@@ -1,13 +1,13 @@
 # Checklist phát hành (§11.4)
 
 Trạng thái: ✅ đạt, có bằng chứng · 🟡 xong phần mã, còn chờ kiểm · 👤 cần người dùng làm trên cloud/thiết bị.
-Bản nháp 2026-12-22 — chốt ở P6-05a, sau khi P6-03a, P6-04a, P6-04c vào main.
+Chốt phần trong repo ngày 2026-12-22 (P6-05a). Còn lại: mục 2 và 3 do người dùng làm.
 
 ## 1. Kiểm được trong repo
 
 | Hạng mục | Trạng thái | Bằng chứng |
 |---|---|---|
-| RLS mọi bảng `public`; anon/authenticated không ghi được, không EXECUTE `api.*` | ✅ | `supabase/tests/9x_security_catalog.test.sql`, `9x_security_idor.test.sql` — pgTAP 2580 đạt (2026-12-19) |
+| RLS mọi bảng `public`; anon/authenticated không ghi được, không EXECUTE `api.*` | ✅ | `supabase/tests/9x_security_catalog.test.sql`, `9x_security_idor.test.sql` — pgTAP 2637 đạt (2026-12-22) |
 | Khóa bí mật không ra trình duyệt | ✅ | Không file `"use client"` nào import `@/server`; chỉ 5 biến `NEXT_PUBLIC_*` (Supabase URL + publishable key, site URL, GIPHY key, Turnstile site key); mọi module `src/server` có `server-only`, trừ `security/headers.ts` (chỉ chứa tên/giá trị header, `next.config.ts` cần import) |
 | CSP chính thức + header §9.4 | ✅ | P6-02a; `tests/e2e/csp.spec.ts` 0 vi phạm trên chromium, mobile, webkit, firefox; quay lui: `CSP_REPORT_ONLY=1` |
 | XSS: truyện, bình luận, thuật ngữ, đầu ra AI | ✅ | `tests/unit/security/xss-storage.test.ts`, `tests/e2e/security.spec.ts` |
@@ -19,16 +19,17 @@ Bản nháp 2026-12-22 — chốt ở P6-05a, sau khi P6-03a, P6-04a, P6-04c và
 | "Powered by GIPHY" | ✅ | `messages/vi.json` (bộ chọn GIF); khóa production: mục 2 |
 | Chế độ bảo trì | ✅ | P6-08: banner + 503 cho thao tác ghi, thử thật trên local 2026-12-22 |
 | Sao lưu + thử khôi phục | 🟡 | `scripts/ops/restore-check.sh` đạt cục bộ (81 bảng, 526 hàng); workflow chưa chạy trên cloud: mục 2 |
-| Core Web Vitals | 🟡 | Đo lab ở P6-03a (`docs/perf/P6-03.md`) |
+| Core Web Vitals | ✅ | Đo lab, mô phỏng CPU chậm 4 lần (2026-12-22): LCP 1,4–1,6 s, CLS ≤ 0,001, INP trang đọc 88–104 ms (`docs/perf/P6-03.md`). Chưa có số đo từ người dùng thật |
 | Cảnh báo vận hành §11.3 | ✅ | P6-04a, P6-04c; thử thật trên local 2026-12-22: cảnh báo sinh ra, admin xác nhận, có audit log |
 | Build khi DB chưa có truyện (lần triển khai đầu) | ✅ | `generateStaticParams` có tham số giữ chỗ; build và chạy thử trên DB rỗng 2026-12-22 |
 | `sitemap.xml`, `robots.txt` §6.6 | ✅ | P6-11: bản dịch AI chưa hiệu đính mang noindex và không vào sitemap; muốn mở thì đặt `SEO_INDEX_AI_TRANSLATIONS=true` rồi deploy lại |
 | `pnpm audit` mức cao, Next bản vá mới nhất | ✅ | `pnpm audit --prod` sạch; Next 16.5.3 (2026-12-22), E2E đạt trên 3 trình duyệt |
-| `/security-review` toàn bộ P6 (P6-01c) | 🟡 | Chạy sau khi mọi task P6 đã merge |
+| JS trang đọc ≤ 150 KB gzip | 🟡 **chưa đạt** | 296 KB sau P6-03b (trước P6-03a: 390 KB); riêng React + Next khoảng 120 KB. Cần quyết định: mục 4 |
+| Rà soát bảo mật toàn bộ P6 (P6-01c) | ✅ | Đọc mã server, API, proxy, CSP, migration `08`–`12`, workflow, P6-03b, P6-11: không thấy lỗ hổng; `pnpm audit` sạch cả gói dev (2026-12-22) |
 
 ## 2. Người dùng làm trên cloud 👤
 
-- [ ] Staging: dry-run rồi đẩy migration P5 (`20261219000001`, `02`, `04`–`07`; không có `03`) và P6 (`20261219000008`–`11`, thêm `12` sau P6-04a).
+- [ ] Staging: dry-run phải liệt kê đúng 11 migration `20261219000001`, `02`, `04`–`12` (không có `03`), rồi mới đẩy.
 - [ ] Supabase → Security Advisor: không còn cảnh báo.
 - [ ] Supabase Auth: bật **Confirm email**, **Secure email change**, **Secure password change** (cấu hình local đang tắt hai mục Confirm email và Secure password change cho tiện test).
 - [ ] SMTP riêng + SPF, DKIM, DMARC; gửi thử email xác minh tới một địa chỉ bên ngoài. Kiểm mẫu email dùng `token_hash`.
@@ -38,7 +39,7 @@ Bản nháp 2026-12-22 — chốt ở P6-05a, sau khi P6-03a, P6-04a, P6-04c và
 - [ ] Đặt giới hạn chi tiêu ở nhà cung cấp AI (Gemini, OpenRouter, Grok nếu dùng).
 - [ ] Khóa GIPHY production.
 - [ ] Sao lưu: environment `backup` + 2 secret + `BACKUP_ENABLED=true`, duyệt `actions/upload-artifact` (`docs/ops/backup-restore.md`); chạy tay một lần và xem bước thử khôi phục.
-- [x] CI: ba job **E2E** xanh trên GitHub Actions (#119, 2026-12-22).
+- [x] CI: mọi job xanh, gồm ba job E2E (#119, #120, #121 — #121 chạy trên Next 16.5.3; 2026-12-22).
 
 ## 3. Nghe đọc (TTS) trên thiết bị thật 👤
 
@@ -61,3 +62,5 @@ Chạy trên **iOS Safari** và **Android Chrome** với một chương dài. Gh
 ## 4. Quyết định đang chờ
 
 - Lighthouse CI hoặc Vercel Speed Insights để có số đo thật từ người dùng (cần thêm package).
+- Ngân sách JS trang đọc 150 KB: nới lên mức thực tế, hay làm thêm một đợt giảm (Zod, Radix Tooltip, từ điển lõi).
+- Danh sách thuật ngữ trong studio dùng chung hạn mức công khai 30 lượt/phút/IP; tác giả duyệt nhanh nhiều thuật ngữ có thể gặp 429 khi tải lại danh sách. Có nên cho người đã đăng nhập hạn mức riêng?

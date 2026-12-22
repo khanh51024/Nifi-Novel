@@ -1,10 +1,10 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P6 — Hoàn thiện** · Cập nhật: 2026-12-22
-Việc kế tiếp: gate P6-03b, rồi P6-05a (gồm P6-01c).
+Việc kế tiếp: người dùng làm mục 2 (cloud) và mục 3 (TTS trên thiết bị thật) trong `docs/release-checklist.md`.
 Backlog P6 đã gộp vào task (xem bảng). Máy thiếu RAM khi chạy E2E Firefox 3 worker → dùng --workers=2 cho firefox. Còn lại: Lighthouse CI/Speed Insights cần package (hỏi người dùng).
-Đang chạy: gate P6-03b (orchestrator).
-Mở lại phiên: (1) P6-03b: merge ag/P6-03b rồi gate `bash .agent-runs/gate/full-gate.sh perf` (file cục bộ: reset DB, lint/typecheck/build/test, E2E 3 project; server còn chạy ở :3200 sau khi xong); (2) P6-05a.
+Đang chạy: không có.
+Mở lại phiên: phần mã P6 đã xong. Gate cục bộ: `bash .agent-runs/gate/full-gate.sh [perf]`.
 Câu hỏi chờ người dùng: dry-run staging 20261219000001, 02, 04–12 (không có 03); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`); cài đặt sao lưu (`docs/ops/backup-restore.md`).
 
 <!-- END-SUMMARY -->
@@ -80,10 +80,10 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P6-04a | X | done | main (merge codex/P6-04a) | migration 20261219000012: ops_alerts + cron 15 phút (dung lượng DB, hạn mức dịch, hàng chờ thủ công, quá 48 giờ, đổi vai trò), im 24 giờ sau xác nhận; GET/PATCH /admin/alerts; log JSON `writeServerLog` (route theo nhóm, băm userId); pgTAP 2637, E2E 249, luồng thật đạt |
 | P6-03a | G | done | main (merge ag/P6-03a) | JS trang đọc 390→350 KB gzip (**chưa đạt 150 KB**, nền chung 330 KB → P6-03b); LCP/INP/CLS lab đạt, có 1 lượt CLS 0,55 chưa tái hiện; dialog + bình luận tải chậm (orchestrator: giữ nguyên node section, tải khi bấm Tab); E2E 252 |
 | P6-04c | G | done | main (merge ag/P6-04c) | Cảnh báo vận hành ở /admin/thong-ke + huy hiệu menu; orchestrator sửa lệch hydrate (React #418) do hai Suspense dùng chung cache; unit 821, E2E 3 project đạt, luồng thật đạt |
-| P6-03b | G | doing | ag/P6-03b | dep P6-03a, P6-04c · giảm JS nền chung: tách từ điển, Zod core, RootLayout |
+| P6-03b | G | done | main (merge ag/P6-03b) | JS gzip: trang chủ 330→276 KB, trang đọc 350→296 KB (**chưa đạt 150 KB**, chờ quyết định); CLS trang đọc 0,0775→0,0009; orchestrator sửa: toaster tải hỏng không làm sập trang, tên menu; kèm sửa hộp thoại thuật ngữ kẹt khi danh sách bị 429; unit 848, E2E 3 project đạt |
 | P6-10 | C | done | main | backup + restore-check xong; CI #119 xanh cả 6 job lần đầu (E2E chromium 91, mobile 86, webkit 84, không chập chờn); workflow backup chờ người dùng đặt secret |
 | P6-11 | X | done | main (merge codex/P6-11) | sitemap.xml theo từng truyện + robots.txt; bản dịch AI chưa hiệu đính: noindex và không vào sitemap (bật bằng `SEO_INDEX_AI_TRANSLATIONS`); sửa tsc incremental tràn bộ nhớ; E2E 263 trên Next 16.5.3 |
-| P6-05a | C+U | todo | main | dep tất cả · checklist §11.4, /security-review (P6-01c), TTS iOS/Android |
+| P6-05a | C+U | review | main | phần trong repo xong (pgTAP 2637, audit sạch, rà soát bảo mật P6-01c); chờ người dùng: cloud + TTS iOS/Android |
 
 ## Nhật ký quyết định
 - 2026-12-19: P6 lập kế hoạch (11 task: 4 X, 5 G, 2 C). Task con đánh số theo epic roadmap (P6-01a…); P6-06 đã dùng nên task dọn là P6-07…P6-10.
