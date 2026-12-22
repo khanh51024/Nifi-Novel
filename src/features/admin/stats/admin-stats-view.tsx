@@ -26,6 +26,7 @@ import {
   AdminApiError,
   shouldRetryAdminQuery,
 } from "@/features/admin/shared/admin-api"
+import { AdminAlertsSection } from "@/features/admin/alerts/admin-alerts-section"
 import { AdminMfaState } from "@/features/admin/shared/admin-guard"
 import {
   ADMIN_STATS_QUERY_KEY,
@@ -144,6 +145,8 @@ export function AdminStatsView() {
           </Button>
         </div>
       </div>
+
+      <AdminAlertsSection />
 
       {statsQuery.isLoading ? (
         <StatsSkeleton />

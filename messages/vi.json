@@ -3403,6 +3403,70 @@
         "warningHigh": "Dung lượng cơ sở dữ liệu đã vượt quá 80% giới hạn. Nên kiểm tra dọn dẹp dữ liệu cũ hoặc lên kế hoạch nâng cấp."
       }
     },
+    "alerts": {
+      "title": "Cảnh báo vận hành",
+      "description": "Theo dõi các cảnh báo hệ thống đang mở (dung lượng, hạn mức dịch AI, hàng chờ kiểm duyệt, thay đổi vai trò) theo giờ Việt Nam.",
+      "refresh": "Làm mới",
+      "refreshAria": "Làm mới danh sách cảnh báo vận hành",
+      "filterGroupAria": "Lọc trạng thái cảnh báo vận hành",
+      "filters": {
+        "open": "Đang mở",
+        "all": "Tất cả"
+      },
+      "resultCount": "Đang hiển thị {count} cảnh báo",
+      "resultCountCapped": "Đang hiển thị {count} mục mới nhất ({count}+ cảnh báo)",
+      "navBadgeAria": "({count} cảnh báo vận hành đang mở)",
+      "navBadgeAriaOverLimit": "(hơn 99 cảnh báo vận hành đang mở)",
+      "navBadgeAriaCapped": "(từ {count}+ cảnh báo vận hành đang mở)",
+      "severity": {
+        "warning": "Cảnh báo"
+      },
+      "status": {
+        "open": "Đang mở",
+        "acknowledged": "Đã xử lý"
+      },
+      "acknowledgedAt": "Đã xử lý lúc {time}",
+      "firstSeen": "Lần đầu: {time}",
+      "lastSeen": "Lần cuối: {time}",
+      "occurrenceCount": "Số lần: {count}",
+      "acknowledgeButton": "Đánh dấu đã xử lý",
+      "acknowledgeButtonAria": "Đánh dấu đã xử lý cảnh báo {kind}",
+      "acknowledging": "Đang xác nhận…",
+      "emptyOpen": {
+        "title": "Không có cảnh báo vận hành nào đang mở",
+        "desc": "Hệ thống đang ổn định. Các cảnh báo mới về dung lượng, hạn mức AI, hàng chờ hoặc phân quyền sẽ xuất hiện tại đây."
+      },
+      "emptyAll": {
+        "title": "Chưa có cảnh báo vận hành nào",
+        "desc": "Chưa ghi nhận cảnh báo vận hành nào trong hệ thống."
+      },
+      "toasts": {
+        "acknowledged": "Đã đánh dấu đã xử lý cảnh báo \"{kind}\"."
+      },
+      "kinds": {
+        "db_capacity": "Dung lượng cơ sở dữ liệu cao",
+        "daily_translation_budget": "Ngân sách dịch AI trong ngày cao",
+        "manual_queue_backlog": "Hàng chờ duyệt thủ công vượt ngưỡng",
+        "moderation_queue_overdue": "Hàng chờ kiểm duyệt quá hạn 48 giờ",
+        "role_changed": "Thay đổi vai trò tài khoản"
+      },
+      "details": {
+        "dbCapacity": "Đã dùng {used} / {limit} ({percent}%).",
+        "dailyBudget": "Ngày {date}: đã dịch {used} / {limit} ký tự ({percent}%).",
+        "manualBacklog": "Hiện có {pending} mục chờ duyệt thủ công (ngưỡng cảnh báo: {limit}).",
+        "queueOverdue": "Có {count} mục chờ quá 48 giờ; mục cũ nhất gửi lúc {oldest}.",
+        "roleChanged": "{action} vai trò {role} cho người dùng {userShort} (bởi {actorShort}) lúc {time}.",
+        "roleActions": {
+          "INSERT": "Cấp",
+          "UPDATE": "Cập nhật",
+          "DELETE": "Gỡ"
+        },
+        "systemActor": "Hệ thống",
+        "roleMetaUserId": "Mã người dùng",
+        "roleMetaActorId": "Người thực hiện",
+        "roleMetaAuditId": "Mã kiểm toán"
+      }
+    },
     "errors": {
       "loadUsers": "Không thể tải danh sách người dùng.",
       "updateRole": "Không thể cập nhật vai trò người dùng.",
@@ -3426,6 +3490,8 @@
       "saveBannedTerm": "Không thể lưu từ cấm.",
       "deleteBannedTerm": "Không thể xóa từ cấm.",
       "loadStats": "Không thể tải thống kê hệ thống.",
+      "loadAlerts": "Không thể tải danh sách cảnh báo vận hành.",
+      "acknowledgeAlert": "Không thể đánh dấu đã xử lý cảnh báo.",
       "unauthenticated": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
       "mfaRequired": "Bạn cần xác thực hai lớp (2FA) để thực hiện thao tác quản trị.",
       "forbidden": "Bạn không có quyền thực hiện thao tác này.",
