@@ -56,6 +56,7 @@ export interface CommentsSectionProps {
   chapterId?: string | null
   isAuthenticated: boolean
   returnTo: string
+  initialShouldLoad?: boolean
 }
 
 export function CommentsSection({
@@ -63,12 +64,13 @@ export function CommentsSection({
   chapterId = null,
   isAuthenticated,
   returnTo,
+  initialShouldLoad = false,
 }: CommentsSectionProps) {
   const headingId = React.useId()
   const sectionRef = React.useRef<HTMLElement>(null)
   const queryClient = useQueryClient()
 
-  const [shouldLoad, setShouldLoad] = React.useState(false)
+  const [shouldLoad, setShouldLoad] = React.useState(initialShouldLoad)
   const [sort, setSort] = React.useState<CommentSort>("newest")
   const [pinnedComments, setPinnedComments] = React.useState<RootComment[]>([])
   const [extraRepliesByParent, setExtraRepliesByParent] = React.useState<

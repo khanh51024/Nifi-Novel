@@ -1,12 +1,20 @@
 "use client"
 
 import * as React from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { LanguagesIcon, LogInIcon, RefreshCwIcon } from "lucide-react"
 
-import { ConfirmDialog } from "@/components/common/confirm-dialog"
 import { t } from "@/components/i18n/t"
 import { Button } from "@/components/ui/button"
+
+const ConfirmDialog = dynamic(
+  () =>
+    import("@/components/common/confirm-dialog").then(
+      (mod) => mod.ConfirmDialog
+    ),
+  { ssr: false }
+)
 
 export interface TranslateButtonProps {
   mode: "start" | "continue" | "retranslate" | "guest"
@@ -32,6 +40,8 @@ export function TranslateButton({
   onConfirmRetranslate,
 }: TranslateButtonProps) {
   const [confirmOpen, setConfirmOpen] = React.useState(false)
+  const [confirmMounted, setConfirmMounted] = React.useState(false)
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
 
   if (mode === "guest") {
     const signInHref = `/dang-nhap?next=${encodeURIComponent(
@@ -51,30 +61,39 @@ export function TranslateButton({
     return (
       <>
         <Button
+          ref={triggerRef}
           type="button"
           size="sm"
           variant="outline"
           loading={loading}
           disabled={disabled}
-          onClick={() => setConfirmOpen(true)}
+          onClick={() => {
+            React.startTransition(() => {
+              setConfirmMounted(true)
+              setConfirmOpen(true)
+            })
+          }}
           className="border-[var(--reader-border)] bg-transparent text-current hover:bg-current/10"
         >
           <RefreshCwIcon aria-hidden="true" className="size-3.5" />
           <span>{t("reader.translate.retranslateAction")}</span>
         </Button>
 
-        <ConfirmDialog
-          open={confirmOpen}
-          onOpenChange={setConfirmOpen}
-          title={t("reader.translate.retranslateConfirmTitle")}
-          description={t("reader.translate.retranslateConfirmDesc")}
-          confirmLabel={t("reader.translate.retranslateConfirmButton")}
-          loading={loading}
-          onConfirm={() => {
-            setConfirmOpen(false)
-            onConfirmRetranslate?.()
-          }}
-        />
+        {confirmMounted ? (
+          <ConfirmDialog
+            open={confirmOpen}
+            onOpenChange={setConfirmOpen}
+            title={t("reader.translate.retranslateConfirmTitle")}
+            description={t("reader.translate.retranslateConfirmDesc")}
+            confirmLabel={t("reader.translate.retranslateConfirmButton")}
+            loading={loading}
+            returnFocusToRef={triggerRef}
+            onConfirm={() => {
+              setConfirmOpen(false)
+              onConfirmRetranslate?.()
+            }}
+          />
+        ) : null}
       </>
     )
   }

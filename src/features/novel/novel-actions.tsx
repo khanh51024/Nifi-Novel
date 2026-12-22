@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { BookOpenIcon, FlagIcon, PlayIcon } from "lucide-react"
 
@@ -8,8 +9,13 @@ import { formatNumber, t } from "@/components/i18n/t"
 import { Button } from "@/components/ui/button"
 import { FavoriteButton } from "@/features/novel/favorite-button"
 import { useGuestNovelChapter } from "@/features/novel/guest-novel-history"
-import { ReportDialog } from "@/features/reports"
 import type { TocItem } from "@/lib/contracts/catalog"
+
+const ReportDialog = dynamic(
+  () =>
+    import("@/features/reports/report-dialog").then((mod) => mod.ReportDialog),
+  { ssr: false }
+)
 
 export interface NovelActionsProps {
   novelId: string
@@ -35,6 +41,7 @@ export function NovelActions({
   serverHistoryChapterNumber,
 }: NovelActionsProps) {
   const [reportOpen, setReportOpen] = React.useState(false)
+  const [reportMounted, setReportMounted] = React.useState(false)
   const reportTriggerRef = React.useRef<HTMLButtonElement>(null)
   const guestChapterNumber = useGuestNovelChapter(novelId, !isAuthenticated)
   const continueChapterNumber = isAuthenticated
@@ -102,7 +109,12 @@ export function NovelActions({
           type="button"
           variant="ghost"
           size="lg"
-          onClick={() => setReportOpen(true)}
+          onClick={() => {
+            React.startTransition(() => {
+              setReportMounted(true)
+              setReportOpen(true)
+            })
+          }}
           className="text-muted-foreground hover:text-foreground"
         >
           <FlagIcon aria-hidden="true" className="size-4" />
@@ -110,16 +122,18 @@ export function NovelActions({
         </Button>
       </div>
 
-      <ReportDialog
-        open={reportOpen}
-        onOpenChange={setReportOpen}
-        targetType="novel"
-        targetId={novelId}
-        targetLabel={novelTitle}
-        isAuthenticated={isAuthenticated}
-        returnTo={`/truyen/${novelSlug}`}
-        returnFocusToRef={reportTriggerRef}
-      />
+      {reportMounted ? (
+        <ReportDialog
+          open={reportOpen}
+          onOpenChange={setReportOpen}
+          targetType="novel"
+          targetId={novelId}
+          targetLabel={novelTitle}
+          isAuthenticated={isAuthenticated}
+          returnTo={`/truyen/${novelSlug}`}
+          returnFocusToRef={reportTriggerRef}
+        />
+      ) : null}
 
       {latestChapter ? (
         <p className="text-xs text-muted-foreground sm:text-sm">

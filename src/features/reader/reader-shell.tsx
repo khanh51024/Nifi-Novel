@@ -6,13 +6,11 @@ import { useRouter } from "next/navigation"
 
 import { notify } from "@/components/common/notify"
 import { t } from "@/components/i18n/t"
-import { BookmarkDialog } from "@/features/reader/bookmark-button"
 import { formatChapterHeading } from "@/features/reader/chapter-heading"
 import {
   ChapterInlineNav,
   ChapterNavBar,
 } from "@/features/reader/chapter-nav"
-import { ParagraphFeedbackDialog } from "@/features/reader/paragraph-feedback-dialog"
 import { parseReaderProblem } from "@/features/reader/reader-api"
 import { ReaderInlineScript } from "@/features/reader/reader-inline-script"
 import { useChapterSession } from "@/features/reader/reader-session-store"
@@ -41,6 +39,22 @@ const DisplaySettingsPanel = dynamic(
 
 const TtsPlayer = dynamic(
   () => import("@/features/tts/tts-player").then((mod) => mod.TtsPlayer),
+  { ssr: false }
+)
+
+const BookmarkDialog = dynamic(
+  () =>
+    import("@/features/reader/bookmark-dialog").then(
+      (mod) => mod.BookmarkDialog
+    ),
+  { ssr: false }
+)
+
+const ParagraphFeedbackDialog = dynamic(
+  () =>
+    import("@/features/reader/paragraph-feedback-dialog").then(
+      (mod) => mod.ParagraphFeedbackDialog
+    ),
   { ssr: false }
 )
 
@@ -164,6 +178,8 @@ export function ReaderShell({
   const rootRef = React.useRef<HTMLDivElement>(null)
   const contentRef = React.useRef<HTMLDivElement>(null)
   const ttsButtonRef = React.useRef<HTMLButtonElement>(null)
+  const settingsTriggerRef = React.useRef<HTMLElement | null>(null)
+  const bookmarkTriggerRef = React.useRef<HTMLElement | null>(null)
   const feedbackTriggerRef = React.useRef<HTMLElement | null>(null)
 
   const settings = useReaderSettingsStore((state) => state.settings)
@@ -222,7 +238,9 @@ export function ReaderShell({
   const [settingsOpen, setSettingsOpen] = React.useState(false)
   const [settingsMounted, setSettingsMounted] = React.useState(false)
   const [bookmarkOpen, setBookmarkOpen] = React.useState(false)
+  const [bookmarkMounted, setBookmarkMounted] = React.useState(false)
   const [feedbackOpen, setFeedbackOpen] = React.useState(false)
+  const [feedbackMounted, setFeedbackMounted] = React.useState(false)
   const [feedbackParagraphIndex, setFeedbackParagraphIndex] = React.useState(0)
   const [hydrationStore] = React.useState(createHydrationStore)
   const isHydrated = React.useSyncExternalStore(
@@ -433,6 +451,10 @@ export function ReaderShell({
 
   const openBookmarkForParagraph = React.useCallback(
     (index: number) => {
+      bookmarkTriggerRef.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null
       const clamped = Math.max(
         0,
         Math.min(Math.max(0, chapter.paragraphCount - 1), index)
@@ -440,7 +462,10 @@ export function ReaderShell({
       setSelectedParagraphIndex(clamped)
       setBookmarkExcerpt(getParagraphText(clamped))
       setBarsVisible(true)
-      setBookmarkOpen(true)
+      React.startTransition(() => {
+        setBookmarkMounted(true)
+        setBookmarkOpen(true)
+      })
     },
     [chapter.paragraphCount, getParagraphText]
   )
@@ -459,7 +484,10 @@ export function ReaderShell({
       )
       setFeedbackParagraphIndex(clamped)
       setBarsVisible(true)
-      setFeedbackOpen(true)
+      React.startTransition(() => {
+        setFeedbackMounted(true)
+        setFeedbackOpen(true)
+      })
     },
     [activeParagraphIndex, chapter.paragraphCount, selectedParagraphIndex]
   )
@@ -708,9 +736,15 @@ export function ReaderShell({
           canReportFeedback={canReportFeedback}
           onRevealBars={() => setBarsVisible(true)}
           onOpenSettings={() => {
-            setSettingsMounted(true)
-            setSettingsOpen(true)
+            settingsTriggerRef.current =
+              document.activeElement instanceof HTMLElement
+                ? document.activeElement
+                : null
             setBarsVisible(true)
+            React.startTransition(() => {
+              setSettingsMounted(true)
+              setSettingsOpen(true)
+            })
           }}
           onOpenBookmark={() =>
             openBookmarkForParagraph(
@@ -775,39 +809,45 @@ export function ReaderShell({
             onOpenChange={setSettingsOpen}
             sourceLang={novel.sourceLang}
             hasTranslation={effectiveHasTranslation}
+            returnFocusToRef={settingsTriggerRef}
           />
         ) : null}
 
-        <BookmarkDialog
-          open={bookmarkOpen}
-          onOpenChange={setBookmarkOpen}
-          novelId={novel.id}
-          novelSlug={novel.slug}
-          novelTitle={novel.title}
-          chapterId={chapter.id}
-          chapterNumber={chapter.number}
-          chapterTitle={chapter.title}
-          paragraphIndex={selectedParagraphIndex ?? activeParagraphIndex}
-          excerpt={bookmarkExcerpt}
-        />
+        {bookmarkMounted ? (
+          <BookmarkDialog
+            open={bookmarkOpen}
+            onOpenChange={setBookmarkOpen}
+            novelId={novel.id}
+            novelSlug={novel.slug}
+            novelTitle={novel.title}
+            chapterId={chapter.id}
+            chapterNumber={chapter.number}
+            chapterTitle={chapter.title}
+            paragraphIndex={selectedParagraphIndex ?? activeParagraphIndex}
+            excerpt={bookmarkExcerpt}
+            returnFocusToRef={bookmarkTriggerRef}
+          />
+        ) : null}
 
-        <ParagraphFeedbackDialog
-          open={feedbackOpen}
-          onOpenChange={setFeedbackOpen}
-          novelSlug={novel.slug}
-          sourceLang={novel.sourceLang}
-          chapterId={chapter.id}
-          chapterNumber={chapter.number}
-          translationId={activeTranslationId}
-          paragraphIndex={feedbackParagraphIndex}
-          totalParagraphs={chapter.paragraphCount}
-          onChangeParagraphIndex={setFeedbackParagraphIndex}
-          getOriginalParagraph={(idx) => chapter.paragraphs[idx] ?? ""}
-          getTranslatedParagraph={(idx) =>
-            activeTranslatedParagraphs[String(idx)] ?? null
-          }
-          returnFocusToRef={feedbackTriggerRef}
-        />
+        {feedbackMounted ? (
+          <ParagraphFeedbackDialog
+            open={feedbackOpen}
+            onOpenChange={setFeedbackOpen}
+            novelSlug={novel.slug}
+            sourceLang={novel.sourceLang}
+            chapterId={chapter.id}
+            chapterNumber={chapter.number}
+            translationId={activeTranslationId}
+            paragraphIndex={feedbackParagraphIndex}
+            totalParagraphs={chapter.paragraphCount}
+            onChangeParagraphIndex={setFeedbackParagraphIndex}
+            getOriginalParagraph={(idx) => chapter.paragraphs[idx] ?? ""}
+            getTranslatedParagraph={(idx) =>
+              activeTranslatedParagraphs[String(idx)] ?? null
+            }
+            returnFocusToRef={feedbackTriggerRef}
+          />
+        ) : null}
       </div>
     </ReaderTranslationContext.Provider>
   )
