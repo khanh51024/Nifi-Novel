@@ -158,7 +158,7 @@ function publicChapters(client: CatalogClient, novelId: string) {
     .eq("chapter_translations.is_canonical", true).eq("chapter_translations.status", "done");
 }
 
-function publicNovels<Columns extends string>(client: CatalogClient, columns: Columns, includeMature: boolean) {
+export function publicNovels<Columns extends string>(client: CatalogClient, columns: Columns, includeMature: boolean) {
   const query = client.from("novels").select(columns)
     .eq("moderation_status", "approved").is("deleted_at", null).eq("author_hidden", false);
   return includeMature ? query : query.eq("is_mature", false);
