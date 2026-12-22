@@ -34,7 +34,7 @@ jobs:
           [ -n "$SUPABASE_DB_URL" ] || { echo "::error::Thiếu secret SUPABASE_DB_URL"; exit 1; }
           [ -n "$BACKUP_PASSPHRASE" ] || { echo "::error::Thiếu secret BACKUP_PASSPHRASE"; exit 1; }
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v5
         with:
           node-version: 22
