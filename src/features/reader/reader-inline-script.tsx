@@ -1,6 +1,6 @@
 "use client"
 
-import { READER_INIT_SCRIPT } from "@/features/reader/reader-settings-store"
+import { READER_INIT_SCRIPT } from "@/server/security/headers"
 
 // Runs inline before first paint on hard navigation; switched to text/plain on client navigation
 // per Next.js preventing-flash-before-hydration guide so React skips re-evaluating script text.

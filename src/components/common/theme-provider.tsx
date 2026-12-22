@@ -12,16 +12,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { THEME_STORAGE_KEY } from "@/server/security/headers"
 
 export type ThemePreference = "system" | "light" | "dark" | "sepia"
 export type ResolvedTheme = "light" | "dark" | "sepia"
 
-export const THEME_STORAGE_KEY = "nifi-theme"
+export { THEME_STORAGE_KEY }
 const THEME_EVENT = "nifi-theme-change"
-
-export const THEME_INIT_SCRIPT = `(function(){try{var k=${JSON.stringify(
-  THEME_STORAGE_KEY
-)};var v=localStorage.getItem(k);var valid=v==="light"||v==="dark"||v==="sepia"||v==="system";var pref=valid?v:"system";var darkMq=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;var resolved=pref==="system"?(darkMq?"dark":"light"):pref;var root=document.documentElement;root.setAttribute("data-theme",resolved);root.classList.toggle("dark",resolved==="dark");}catch(e){}})();`
 
 function isThemePreference(value: string | null): value is ThemePreference {
   return (

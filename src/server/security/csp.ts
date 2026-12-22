@@ -1,7 +1,49 @@
 import "server-only";
 
-import { randomBytes } from "node:crypto";
-import { contentSecurityPolicy } from "./headers";
+import { createHash, randomBytes } from "node:crypto";
+import { cspHeader, cspReportOnlyHeader, READER_INIT_SCRIPT, THEME_INIT_SCRIPT } from "./headers";
+
+const inlineScriptSources = [THEME_INIT_SCRIPT, READER_INIT_SCRIPT].map(
+  (script) => `'sha256-${createHash("sha256").update(script).digest("base64")}'`,
+).join(" ");
+
+// Sonner and Radix Select inject these fixed stylesheets without a nonce.
+const inlineStyleSources = [
+  "'sha256-StEaX+se6YS7pqjzrzMIA0KaX9zF/8zAhvQXZAe5epY='",
+  "'sha256-441zG27rExd4/il+NvIqyL8zFx5XmyNQtE381kSkUJk='",
+].join(" ");
+
+export function getCspResponseHeader() {
+  return process.env.CSP_REPORT_ONLY === "1" ? cspReportOnlyHeader : cspHeader;
+}
+
+export function contentSecurityPolicy(nonce?: string) {
+  const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const origin = configuredUrl && URL.canParse(configuredUrl) ? new URL(configuredUrl).origin : "";
+  const supabase = /^https?:\/\/[^\s;,]+$/.test(origin) ? ` ${origin}` : "";
+  const nonceSource = nonce ? ` 'nonce-${nonce}'` : "";
+  const strictDynamic = nonce ? " 'strict-dynamic'" : "";
+  const developmentEval = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
+
+  return [
+    "default-src 'self'",
+    `script-src 'self'${nonceSource}${strictDynamic}${developmentEval} ${inlineScriptSources} https://challenges.cloudflare.com`,
+    `style-src 'self'${nonceSource} ${inlineStyleSources}`,
+    // React and UI libraries render style attributes for layout and positioning.
+    "style-src-attr 'unsafe-inline'",
+    `img-src 'self' blob: data:${supabase} https://*.giphy.com`,
+    "media-src 'self' https://*.giphy.com",
+    // Frimousse loads Emojibase data from jsDelivr.
+    `connect-src 'self'${supabase} https://api.giphy.com https://cdn.jsdelivr.net`,
+    "frame-src https://challenges.cloudflare.com",
+    "font-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "upgrade-insecure-requests",
+  ].join("; ");
+}
 
 export function createNoncePolicy() {
   const nonce = randomBytes(16).toString("base64");
