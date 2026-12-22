@@ -7,25 +7,9 @@ import { resolveBaseOrigin } from "./helpers/reading-flow"
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
+  dismissToasts,
   trackRuntimeErrors,
 } from "./helpers/runtime"
-
-async function dismissToasts(page: import("@playwright/test").Page) {
-  await page
-    .locator(
-      '[data-sonner-toast][data-removed="false"] button[data-close-button]'
-    )
-    .evaluateAll((buttons) => {
-      for (const button of buttons) {
-        if (button instanceof HTMLElement) {
-          button.click()
-        }
-      }
-    })
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, {
-    timeout: 5_000,
-  })
-}
 
 test.describe("UI-27 Copyright Takedown Request (/ban-quyen/yeu-cau-go)", () => {
   test("guest navigates from /ban-quyen, validates fields & truth checkbox, submits strict payload, and sees private confirmation", async ({

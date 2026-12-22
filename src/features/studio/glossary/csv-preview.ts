@@ -1,5 +1,5 @@
-export const CSV_MAX_BYTES = 256 * 1024
-export const CSV_MAX_ROWS = 1000
+export const CSV_MAX_BYTES = 512 * 1024
+export const CSV_MAX_ROWS = 2000
 export const CSV_REQUIRED_HEADERS = [
   "source_term",
   "target_term",

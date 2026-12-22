@@ -67,21 +67,26 @@ export async function trackRuntimeErrors(
   }
 }
 
+/**
+ * Đóng mọi toast. Bộ hiển thị toast tải trễ nên toast có thể hiện SAU khi hàm này bắt đầu:
+ * đóng lặp lại cho đến khi không còn toast nào trong 300 ms liên tiếp.
+ */
 export async function dismissToasts(page: Page) {
-  await page
-    .locator(
-      '[data-sonner-toast]:not([data-removed="true"]) button[data-close-button]'
-    )
-    .evaluateAll((buttons) => {
-      for (const button of buttons) {
-        if (button instanceof HTMLElement) {
-          button.click()
+  const toasts = page.locator("[data-sonner-toast]")
+  await expect(async () => {
+    await page
+      .locator(
+        '[data-sonner-toast]:not([data-removed="true"]) button[data-close-button]'
+      )
+      .evaluateAll((buttons) => {
+        for (const button of buttons) {
+          if (button instanceof HTMLElement) button.click()
         }
-      }
-    })
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, {
-    timeout: 10_000,
-  })
+      })
+    await expect(toasts).toHaveCount(0, { timeout: 1_000 })
+    await page.waitForTimeout(300)
+    expect(await toasts.count()).toBe(0)
+  }).toPass({ timeout: 10_000 })
 }
 
 export async function waitForOverlaysSettled(

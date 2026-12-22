@@ -141,11 +141,34 @@ describe("glossary API", () => {
 
   it("enforces both CSV limits before trying to import", async () => {
     const path = `/glossaries/${id}/import`;
-    const tooManyRows = await importCsv(request(path, "POST", header + "a,b,,,,\n".repeat(1001), "text/csv"), route);
-    const tooManyBytes = await importCsv(request(path, "POST", header + "ế".repeat(90000), "text/csv"), route);
+    const tooManyRows = await importCsv(request(path, "POST", header + "a,b,,,,\n".repeat(2001), "text/csv"), route);
+    const tooManyBytes = await importCsv(request(path, "POST", header + "ế".repeat(175000), "text/csv"), route);
     expect(tooManyRows.status).toBe(400);
+    expect(await tooManyRows.json()).toMatchObject({ code: "VALIDATION_FAILED", detail: expect.stringContaining("2.000") });
     expect(tooManyBytes.status).toBe(400);
+    expect(await tooManyBytes.json()).toMatchObject({ code: "VALIDATION_FAILED", detail: expect.stringContaining("512 KB") });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("passes a CSV containing exactly 2000 rows and 512 KB to the batch RPC", async () => {
+    const rows = Array.from({ length: 2000 }, (_, index) => `Nguon ${index},Dich,,,,`);
+    const csv = header + rows.join("\n");
+    // Distribute UTF-8 padding across notes without exceeding the per-field limit.
+    const extraBytes = 512 * 1024 - Buffer.byteLength(csv);
+    const note = "ế".repeat(Math.floor(extraBytes / (3 * rows.length)));
+    const remainingBytes = extraBytes - Buffer.byteLength(note) * rows.length;
+    const body = header + rows.map((row, index) => {
+      const padding = index < Math.floor(remainingBytes / 3) ? "ế" : "";
+      const tail = index === 0 ? "x".repeat(remainingBytes % 3) : "";
+      return row + note + padding + tail;
+    }).join("\n");
+    expect(Buffer.byteLength(body)).toBe(512 * 1024);
+    rpc.mockResolvedValueOnce({ data: { inserted: 2000, skipped: 0, errors: [] } });
+
+    const response = await importCsv(request(`/glossaries/${id}/import`, "POST", body, "text/csv"), route);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ inserted: 2000, skipped: 0, errors: [] });
+    expect(rpc.mock.calls[0]?.[1].p_rows).toHaveLength(2000);
   });
 
   it("only sends valid CSV lines to the batch RPC and merges per-line errors", async () => {

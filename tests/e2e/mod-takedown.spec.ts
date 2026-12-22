@@ -1,4 +1,4 @@
-import { expect, test, type Cookie, type Page, type Route } from "@playwright/test"
+import { expect, test, type Cookie, type Route } from "@playwright/test"
 
 import { novelCardSchema, type NovelCard } from "../../src/lib/contracts/catalog"
 import { communityFixtureId, communityFixtureTime } from "../../src/lib/contracts/fixtures/community"
@@ -13,21 +13,9 @@ import {
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
+  dismissToasts,
   trackRuntimeErrors,
 } from "./helpers/runtime"
-
-async function dismissToasts(page: Page) {
-  const closeButtons = page.locator(
-    'section[aria-label*="Notifications"] button[aria-label="Close toast"]'
-  )
-  const count = await closeButtons.count()
-  for (let i = 0; i < count; i++) {
-    await closeButtons
-      .first()
-      .click({ timeout: 1000 })
-      .catch(() => {})
-  }
-}
 
 const SEARCHABLE_NOVELS: NovelCard[] = [
   novelCardSchema.parse({

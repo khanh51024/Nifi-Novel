@@ -22,6 +22,7 @@ import { resolveBaseOrigin } from "./helpers/reading-flow"
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
+  dismissToasts,
   trackRuntimeErrors,
 } from "./helpers/runtime"
 
@@ -36,23 +37,6 @@ async function signInSeedUser(
     data: { email, password: SEED_LOCAL_PASSWORD },
   })
   return { ok: res.ok(), status: res.status(), origin }
-}
-
-async function dismissToasts(page: Page) {
-  await page
-    .locator(
-      '[data-sonner-toast][data-removed="false"] button[data-close-button]'
-    )
-    .evaluateAll((buttons) => {
-      for (const button of buttons) {
-        if (button instanceof HTMLElement) {
-          button.click()
-        }
-      }
-    })
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, {
-    timeout: 5_000,
-  })
 }
 
 const APPROVED_NOVEL = studioNovelDetailFixtures[2]!

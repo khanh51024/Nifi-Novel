@@ -12,8 +12,9 @@ import { getServiceClient } from "@/server/db/service-client";
 import { ApiProblem } from "@/server/http/errors";
 
 const columns = ["source_term", "target_term", "term_type", "aliases", "priority", "note"];
-const maxCsvBytes = 256 * 1024;
-const maxCsvRows = 1000;
+const maxCsvKilobytes = 512;
+const maxCsvBytes = maxCsvKilobytes * 1024;
+const maxCsvRows = 2000;
 
 export function parseDatabaseResult<T>(schema: z.ZodType<T>, data: unknown): T {
   const result = schema.safeParse(data);
@@ -169,8 +170,13 @@ export function parseTermsCsv(csv: string) {
   const records = readCsvRecords(csv.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"));
   const header = records.shift();
   if (header?.line !== 1 || header.cells?.length !== columns.length ||
-      !columns.every((column, index) => column === header.cells?.[index]?.trim()) || records.length > maxCsvRows) {
+      !columns.every((column, index) => column === header.cells?.[index]?.trim())) {
     throw new ApiProblem("VALIDATION_FAILED");
+  }
+  if (records.length > maxCsvRows) {
+    throw new ApiProblem("VALIDATION_FAILED", {
+      detail: `Tệp CSV vượt quá giới hạn ${maxCsvRows.toLocaleString("vi-VN")} dòng dữ liệu.`,
+    });
   }
 
   const rows: (TermProposeInput & { line: number })[] = [];
@@ -202,9 +208,12 @@ export function parseTermsCsv(csv: string) {
 }
 
 async function readCsvBody(request: Request) {
-  const invalid = () => new ApiProblem("VALIDATION_FAILED");
+  const tooLarge = () => new ApiProblem("VALIDATION_FAILED", {
+    detail: `Tệp CSV vượt quá giới hạn ${maxCsvKilobytes} KB.`,
+  });
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "text/csv" ||
-      Number(request.headers.get("content-length")) > maxCsvBytes || !request.body) throw invalid();
+      !request.body) throw new ApiProblem("VALIDATION_FAILED");
+  if (Number(request.headers.get("content-length")) > maxCsvBytes) throw tooLarge();
 
   const reader = request.body.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -215,12 +224,12 @@ async function readCsvBody(request: Request) {
       const { value, done } = await reader.read();
       if (done) return csv + decoder.decode();
       size += value.byteLength;
-      if (size > maxCsvBytes) throw invalid();
+      if (size > maxCsvBytes) throw tooLarge();
       csv += decoder.decode(value, { stream: true });
     }
-  } catch {
+  } catch (error) {
     await reader.cancel().catch(() => undefined);
-    throw invalid();
+    throw error instanceof ApiProblem ? error : new ApiProblem("VALIDATION_FAILED");
   } finally {
     reader.releaseLock();
   }
