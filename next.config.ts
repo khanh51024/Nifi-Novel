@@ -1,9 +1,5 @@
 import type { NextConfig } from "next";
-import {
-  contentSecurityPolicy,
-  cspReportOnlyHeader,
-  securityHeaders,
-} from "./src/server/security/headers";
+import { securityHeaders } from "./src/server/security/headers";
 
 // Public Storage buckets (covers, avatars) of the configured Supabase project only.
 function supabaseImagePatterns(): NonNullable<NextConfig["images"]>["remotePatterns"] {
@@ -20,6 +16,9 @@ function supabaseImagePatterns(): NonNullable<NextConfig["images"]>["remotePatte
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  experimental: {
+    sri: { algorithm: "sha256" },
+  },
   images: {
     remotePatterns: supabaseImagePatterns(),
     // Local Supabase runs on 127.0.0.1; Next blocks private IPs by default.
@@ -28,14 +27,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   poweredByHeader: false,
   async headers() {
-    return [
-      { source: "/:path*", headers: securityHeaders },
-      {
-        // The private and auth pages in the proxy matcher get a per-request policy.
-        source: "/((?!(?:me|studio|mod|admin|dang-nhap|dang-ky|quen-mat-khau|dat-lai-mat-khau|xac-minh-mfa)(?:/|$)).*)",
-        headers: [{ key: cspReportOnlyHeader, value: contentSecurityPolicy() }],
-      },
-    ];
+    return [{ source: "/:path*", headers: securityHeaders }];
   },
   turbopack: {
     rules: {

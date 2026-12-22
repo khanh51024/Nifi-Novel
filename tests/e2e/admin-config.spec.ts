@@ -743,8 +743,10 @@ test.describe("Comments real sticker image & fallback rendering", () => {
   test("renders sticker <img> with fixed dimensions when valid and falls back to sticker name on 400", async ({
     page,
   }, testInfo) => {
-    const validStickerUrl = "http://localhost:3000/_e2e/stickers/ok.png"
-    const brokenStickerUrl = "http://localhost:3000/_e2e/stickers/broken.png"
+    // Same origin as the app: the enforced CSP img-src blocks any other localhost port.
+    const { origin } = new URL(testInfo.project.use.baseURL ?? "http://localhost:3000")
+    const validStickerUrl = `${origin}/_e2e/stickers/ok.png`
+    const brokenStickerUrl = `${origin}/_e2e/stickers/broken.png`
 
     const runtime = trackScopedRuntimeErrors(page, {
       allow: [{ url: /\/_e2e\/stickers\/broken\.png/, status: 400 }],

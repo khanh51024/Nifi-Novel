@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { headers } from "next/headers"
 import {
   Be_Vietnam_Pro,
   JetBrains_Mono,
@@ -9,15 +10,13 @@ import {
 
 import { AppToaster } from "@/components/common/app-toaster"
 import { QueryProvider } from "@/components/common/query-provider"
-import {
-  THEME_INIT_SCRIPT,
-  ThemeProvider,
-} from "@/components/common/theme-provider"
+import { ThemeProvider } from "@/components/common/theme-provider"
 import { t } from "@/components/i18n/t"
 import { SiteFooter } from "@/components/layout/site-footer"
 import { SiteHeader } from "@/components/layout/site-header"
 import { SkipLink } from "@/components/layout/skip-link"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { THEME_INIT_SCRIPT } from "@/lib/security/inline-scripts"
 import "./globals.css"
 
 const uiSans = Be_Vietnam_Pro({
@@ -64,11 +63,16 @@ export const metadata: Metadata = {
   description: t("app.tagline"),
 }
 
-export default function RootLayout({
+// The whole document needs the request nonce, including the scripts in its shell.
+export const instant = false
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined
+
   return (
     <html
       lang="vi"
@@ -77,7 +81,7 @@ export default function RootLayout({
     >
       <head>
         {/* Static inline script to apply saved theme before first paint (no user/AI input). */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col bg-background text-foreground font-sans">
         <ThemeProvider>

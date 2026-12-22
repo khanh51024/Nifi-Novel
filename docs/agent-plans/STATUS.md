@@ -1,9 +1,9 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P6 — Hoàn thiện** · Cập nhật: 2026-12-22
-Việc kế tiếp: hàng Codex P6-02a → P6-04a; hàng Antigravity P6-08 → P6-03a → P6-04c; Claude P6-10 (chờ kết quả CI), P6-05a (gồm P6-01c).
+Việc kế tiếp: Codex P6-04a (đang làm) là task backend cuối; Antigravity P6-03a → P6-04c; Claude P6-10 (chờ kết quả CI), P6-05a (gồm P6-01c).
 Backlog P6 đã gộp vào task (xem bảng). Máy thiếu RAM khi chạy E2E Firefox 3 worker → dùng --workers=2 cho firefox. Còn lại: gỡ `next-themes` (P6-05a, hỏi trước); Lighthouse CI/Speed Insights cần package (hỏi người dùng).
-Đang chạy: P6-02a review gate (sau vòng sửa 1); P6-04a (Codex); P6-03a (Antigravity — kế hoạch đã duyệt, build sau khi P6-02a merge).
+Đang chạy: P6-04a (Codex); P6-03a (Antigravity — build).
 Câu hỏi chờ người dùng: dry-run staging migration P5 (đúng: 20261219000001, 02, 04, 05, 06, 07 — không có 03); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`).
 
 <!-- END-SUMMARY -->
@@ -74,7 +74,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P6-09 | G | done | main (merge ag/P6-09) | data-hydrated reader, abort unread-count, helper dismissToasts/waitForOverlaysSettled; orchestrator: regex WebKit pageerror '/localhost:…', Firefox bỏ axe (20/20 crash trong AxeBuilder). E2E_PROD chromium+mobile+webkit 0 failed ×2; firefox 63/65 (2 lỗi spec → P6-01b) |
 | P6-01a | X | done | main (merge codex/P6-01a) | 76 handler ghi quét CSRF/auth, XSS lưu trữ, prompt injection (thẻ ngẫu nhiên + log AI_INJECTION_SUSPECTED), IDOR+catalog pgTAP; sign-out không phiên → 401; migration 09 (xóa bình luận staff cần aal2), 10 (chữ ký glossary cũ staff=false), 11 (rating → pending khi kiểm duyệt lỗi). pgTAP 2580, unit 780, E2E_PROD 3 project 0 failed (4 webkit chập chờn khi chạy song song AG, --last-failed đạt) |
 | P6-01b | G | done | main (merge ag/P6-01b) | security.spec.ts (XSS/javascript: ở bình luận, đánh giá, Studio, bản dịch AI; header §9.4) + 2 ca Firefox cũ; orchestrator: cho phép script khởi động Turbopack (chỉ có ở bản build). E2E_PROD 3 project: 207 đạt, 9 ca security lỗi vì script này → sửa, chạy lại đạt. Lưu ý: spec tạo truyện dùng hạn mức 5 truyện/ngày của seed-author → chạy lặp cần DB mới |
-| P6-02a | X | doing | codex/P6-02a-csp-enforce | dep P6-07 · CSP chính thức: nonce riêng tư, SRI+hash công khai, style-src, emoji |
+| P6-02a | X | done | main (merge codex/P6-02a) | CSP chính thức có nonce + strict-dynamic cho MỌI trang (script RSC nội tuyến không băm được), SRI sha256, `CSP_REPORT_ONLY=1` để quay lui; Zod jitless ở client, bỏ upgrade-insecure chỉ khi APP_ORIGIN là localhost. Đánh đổi: HTML công khai no-store, mất khung PPR tĩnh → P6-03a đo. Unit 808; E2E_PROD 3 project đạt (1 spec ghi cứng cổng 3000 → sửa, chạy lại đạt); firefox csp/security/reader/glossary 18/18 |
 | P6-08 | G | done | main (merge ag/P6-08) | banner bảo trì trong AnnouncementBannerSlot (không thêm phần động), store cờ công khai (useSyncExternalStore, 60s), ẩn GIF theo cờ, toast MAINTENANCE, nextPath qua getSafeNextPath. Unit 780; E2E_PROD chromium 79 + mobile 74 + webkit 72 đạt, 0 lỗi; luồng thật: bật bảo trì → banner SSR + POST 503 → tắt lại |
 | P6-04a | X | doing | codex/P6-04a-monitoring | cảnh báo §11.3 (pg_cron, ops_alerts), log JSON, API /admin/alerts |
 | P6-03a | G | doing | ag/P6-03a-performance | ngân sách JS 150 KB, CWV lab, tối ưu |
@@ -108,3 +108,4 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 - 2026-12-09: Cookie phiên Secure ở production trừ khi `APP_ORIGIN` là `http://localhost|127.0.0.1` (bản build chạy E2E; WebKit bỏ cookie Secure qua http). Supabase local `sign_in_sign_ups` = 300.
 - 2026-12-09: P2 đóng. E2E_PROD: 3 worker, firefox retry 1; slug cũ redirect bằng stream (200 + meta refresh) — cân nhắc 301 thật ở P6.
 - 2026-12-09: E2E chuẩn chạy trên bản build: `E2E_PROD=1` (playwright webServer `pnpm build && next start`); dev server chỉ để phát triển.
+- 2026-12-22: CSP nonce áp dụng cho cả trang công khai (§9.4 cho phép khi SRI/hash không bao được script) → HTML không cache CDN; cache dữ liệu vẫn ở tầng service (`use cache`). Emoji tiếp tục tải từ jsDelivr (connect-src).
