@@ -3,8 +3,9 @@
 Giai đoạn hiện tại: **P6 — Hoàn thiện** · Cập nhật: 2026-12-22
 Việc kế tiếp: Antigravity P6-04c → P6-03b; Claude P6-10 (chờ kết quả CI), P6-05a (gồm P6-01c). Không còn task backend.
 Backlog P6 đã gộp vào task (xem bảng). Máy thiếu RAM khi chạy E2E Firefox 3 worker → dùng --workers=2 cho firefox. Còn lại: gỡ `next-themes` (P6-05a, hỏi trước); Lighthouse CI/Speed Insights cần package (hỏi người dùng).
-Đang chạy: P6-04c (Antigravity — build).
-Câu hỏi chờ người dùng: dry-run staging migration P5 (đúng: 20261219000001, 02, 04, 05, 06, 07 — không có 03); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`).
+Đang chạy: P6-04c (Antigravity — build, worktree ../nifinovel-ag, branch ag/P6-04c).
+Mở lại phiên: (1) gate P6-04c bằng `git merge --no-ff --no-commit ag/P6-04c` → `bash .agent-runs/gate/full-gate.sh` (file cục bộ: reset DB, lint/typecheck/build/test, E2E 3 project; server còn chạy ở :3200 sau khi xong) + luồng thật xác nhận một cảnh báo; (2) giao P6-03b; (3) xem CI E2E qua Chrome (P6-10); (4) P6-05a.
+Câu hỏi chờ người dùng: dry-run staging 20261219000001, 02, 04–12 (không có 03); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`); cài đặt sao lưu (`docs/ops/backup-restore.md`).
 
 <!-- END-SUMMARY -->
 
