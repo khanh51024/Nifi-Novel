@@ -3,6 +3,10 @@
 import * as React from "react"
 
 import { GuestHistorySyncOnce } from "@/features/library/guest-history-sync-once"
+import {
+  flushOfflineProgressQueue,
+  reconcileOfflineProgressUser,
+} from "@/features/offline/progress-queue"
 import { useReaderSessionStore } from "@/features/reader/reader-session-store"
 import { useReaderSettingsStore } from "@/features/reader/reader-settings-store"
 import type { Bookmark, ReaderSettings } from "@/lib/contracts/library"
@@ -39,6 +43,12 @@ export function ReaderPersonalBridge({
       bookmarks,
       serverParagraphIndex,
     })
+
+    reconcileOfflineProgressUser(isAuthenticated ? userId : null)
+
+    if (isAuthenticated && userId) {
+      void flushOfflineProgressQueue({ expectedUserId: userId })
+    }
 
     if (isAuthenticated && userId && serverSettings) {
       useReaderSettingsStore.persist.rehydrate()

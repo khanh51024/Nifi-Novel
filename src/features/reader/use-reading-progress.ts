@@ -3,6 +3,10 @@
 import * as React from "react"
 
 import { formatNumber, t } from "@/components/i18n/t"
+import {
+  clearOfflineProgressQueue,
+  enqueueOfflineProgress,
+} from "@/features/offline/progress-queue"
 import { useChapterSession } from "@/features/reader/reader-session-store"
 import type { ChapterPayload } from "@/lib/contracts/catalog"
 import type { ProgressInput, ReaderSettings } from "@/lib/contracts/library"
@@ -85,6 +89,7 @@ export function useReadingProgress({
   const {
     resolved: sessionReadyForChapter,
     isAuthenticated,
+    userId,
     serverParagraphIndex,
   } = useChapterSession(chapter.id)
 
@@ -199,8 +204,25 @@ export function useReadingProgress({
 
   const sendMemberProgress = React.useCallback(
     (useBeacon: boolean) => {
+      const payload = buildMemberPayload()
       const url = `/api/v1/me/progress/${encodeURIComponent(novel.id)}`
-      const body = JSON.stringify(buildMemberPayload())
+      const body = JSON.stringify(payload)
+      const isOffline =
+        typeof navigator !== "undefined" && navigator.onLine === false
+
+      lastMemberSentAtRef.current = Date.now()
+      memberDirtyRef.current = false
+
+      // sendBeacon returns true even when offline, so check navigator.onLine first.
+      if (isOffline) {
+        if (userId) {
+          enqueueOfflineProgress(userId, {
+            novelId: novel.id,
+            ...payload,
+          })
+        }
+        return
+      }
 
       if (
         useBeacon &&
@@ -209,17 +231,14 @@ export function useReadingProgress({
       ) {
         try {
           const blob = new Blob([body], { type: "text/plain" })
-          navigator.sendBeacon(url, blob)
-          lastMemberSentAtRef.current = Date.now()
-          memberDirtyRef.current = false
-          return
+          if (navigator.sendBeacon(url, blob)) {
+            return
+          }
         } catch {
           // Fall through to keepalive fetch silently if sendBeacon fails.
         }
       }
 
-      lastMemberSentAtRef.current = Date.now()
-      memberDirtyRef.current = false
       void fetch(url, {
         method: "POST",
         credentials: "same-origin",
@@ -228,11 +247,31 @@ export function useReadingProgress({
           "Content-Type": "text/plain;charset=UTF-8",
         },
         body,
-      }).catch(() => {
-        // Silent per P2-05 design: never interrupt reading on progress failure.
       })
+        .then((response) => {
+          if (response.ok) return
+          if (response.status === 401) {
+            clearOfflineProgressQueue()
+            return
+          }
+          if ((response.status === 429 || response.status >= 500) && userId) {
+            enqueueOfflineProgress(userId, {
+              novelId: novel.id,
+              ...payload,
+            })
+          }
+          // Other 4xx errors are dropped to prevent infinite retries.
+        })
+        .catch(() => {
+          if (userId) {
+            enqueueOfflineProgress(userId, {
+              novelId: novel.id,
+              ...payload,
+            })
+          }
+        })
     },
-    [buildMemberPayload, novel.id]
+    [buildMemberPayload, novel.id, userId]
   )
 
   // Scroll to saved / requested paragraph once session settles.
