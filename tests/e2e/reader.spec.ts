@@ -268,7 +268,6 @@ test.describe("Chapter reader UI (P2-05)", () => {
 
   test("handles 18+ MatureGate returnTo, guest bookmark prompt, redirect, and 404 chapters", async ({
     page,
-    browserName,
   }) => {
     // `chuong-abc` returns a real HTTP 404 document, which the browser logs as a failed resource.
     const runtime = await trackRuntimeErrors(page, { allowStatuses: [404] })
@@ -312,28 +311,11 @@ test.describe("Chapter reader UI (P2-05)", () => {
       page.getByRole("heading", { level: 1, name: "Không tìm thấy chương này" })
     ).toBeVisible()
 
-    // A streamed permanentRedirect can commit the old URL before the canonical document.
+    // Proxy issues an HTTP 301 for old novel slugs to the canonical chapter URL.
     const redirectedPath = `/truyen/${novelLifecycle.redirectTargetSlug}/chuong-${novelLifecycle.redirectTargetFirstChapter.number}`
-    try {
-      await page.goto(
-        `/truyen/${novelLifecycle.oldRedirectSlug}/chuong-${novelLifecycle.redirectTargetFirstChapter.number}`,
-        { waitUntil: "commit" }
-      )
-    } catch (error) {
-      // Firefox can abort the old document as the streamed redirect takes over.
-      if (!(error instanceof Error && error.message.includes("NS_BINDING_ABORTED"))) {
-        throw error
-      }
-    }
-    if (browserName === "firefox") {
-      // Firefox (Playwright) đôi khi không chạy meta refresh/redirect RSC của trang stream (200 + __next-page-redirect),
-      // dù HTML đúng. Kiểm đích redirect do server phát ra rồi tự đi tiếp. Theo dõi: chuyển slug cũ sang 301 thật (P6).
-      await expect(page.locator("meta#__next-page-redirect").first()).toHaveAttribute(
-        "content",
-        `0;url=${redirectedPath}`
-      )
-      if (new URL(page.url()).pathname !== redirectedPath) await page.goto(redirectedPath)
-    }
+    await page.goto(
+      `/truyen/${novelLifecycle.oldRedirectSlug}/chuong-${novelLifecycle.redirectTargetFirstChapter.number}`
+    )
     await expect(page).toHaveURL((url) => url.pathname === redirectedPath, {
       timeout: 10_000,
     })

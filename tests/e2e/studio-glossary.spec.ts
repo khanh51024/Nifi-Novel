@@ -298,9 +298,24 @@ test.describe("Studio glossary UI-17 & translation feedback UI-27 (P3-07)", () =
       await expect(
         page.getByText(/Đổi bảng thuật ngữ không tự động dịch lại các chương cũ/)
       ).toBeVisible()
+      // Let sibling Suspense boundaries (AnnouncementBannerBar) hydrate before Radix Dialog sets aria-hidden on body siblings.
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              window.sessionStorage.getItem("nifinovel:announcements-cache") !==
+              null
+          )
+        )
+        .toBe(true)
 
-      // Keyboard check on dialog trigger + Escape focus return.
-      const addButton = page.getByRole("button", { name: "Thêm thuật ngữ" })
+      // Keyboard check on header toolbar dialog trigger + Escape focus return.
+      const headerActions = page
+        .getByRole("button", { name: "Nhập CSV" })
+        .locator("xpath=..")
+      const addButton = headerActions.getByRole("button", {
+        name: "Thêm thuật ngữ",
+      })
       await addButton.focus()
       await page.keyboard.press("Enter")
       const formDialog = page.getByRole("dialog", { name: "Thêm thuật ngữ mới" })
