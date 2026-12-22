@@ -4,8 +4,19 @@ import { getPublicEnv } from "@/env";
 import { novelSlugSchema } from "@/lib/contracts/catalog";
 import { sessionCookieOptions } from "@/lib/supabase/cookie-options";
 import { accountPaths } from "@/lib/contracts/account";
-import { createNoncePolicy } from "@/server/security/csp";
-import { cspReportOnlyHeader } from "@/server/security/headers";
+import { createNoncePolicy, getCspResponseHeader } from "@/server/security/csp";
+import { cspHeader, cspReportOnlyHeader } from "@/server/security/headers";
+
+const sessionPath = /^\/(?:me|studio|mod|admin|dang-nhap|dang-ky|quen-mat-khau|dat-lai-mat-khau|xac-minh-mfa)(?:\/|$)/i;
+
+function nonceRequestHeaders(request: NextRequest, nonce: string, policy: string) {
+  const headers = new Headers(request.headers);
+  // Next reads the request CSP even when the browser receives Report-Only.
+  headers.set(cspHeader, policy);
+  headers.delete(cspReportOnlyHeader);
+  headers.set("x-nonce", nonce);
+  return headers;
+}
 
 const slugRedirectCache = new Map<string, { target: string | null; expiresAt: number }>();
 const slugCacheTtl = 5 * 60 * 1000;
@@ -55,14 +66,25 @@ export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   if (/^\/truyen\//i.test(pathname)) {
     const match = /^\/truyen\/([a-z0-9-]{1,120})(\/chuong-[1-9]\d*)?\/?$/i.exec(pathname);
-    if (!match || !novelSlugSchema.safeParse(match[1]).success) return NextResponse.next();
-    const target = await lookupPublicSlug(match[1]);
-    if (!target) return NextResponse.next();
-    const destination = request.nextUrl.clone();
-    destination.pathname = `/truyen/${target}${match[2] ?? ""}`;
-    return NextResponse.redirect(destination, 301);
+    if (match && novelSlugSchema.safeParse(match[1]).success) {
+      const target = await lookupPublicSlug(match[1]);
+      if (target) {
+        const destination = request.nextUrl.clone();
+        destination.pathname = `/truyen/${target}${match[2] ?? ""}`;
+        return NextResponse.redirect(destination, 301);
+      }
+    }
   }
+
   const { nonce, policy } = createNoncePolicy();
+  const policyHeader = getCspResponseHeader();
+  if (!sessionPath.test(pathname)) {
+    const response = NextResponse.next({ request: { headers: nonceRequestHeaders(request, nonce, policy) } });
+    response.headers.set(policyHeader, policy);
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
+
   const responseCookies: Parameters<SetAllCookies>[0] = [];
   const responseHeaders = new Headers({ "Cache-Control": "private, no-store" });
   const env = getPublicEnv();
@@ -91,33 +113,18 @@ export async function proxy(request: NextRequest) {
     destination?.searchParams.set("next", pathname + search);
   }
 
-  const requestHeaders = new Headers(request.headers);
-  // Next reads the request CSP to attach the nonce during dynamic rendering.
-  requestHeaders.set("Content-Security-Policy", policy);
-  requestHeaders.set("x-nonce", nonce);
-
   const response = destination
     ? NextResponse.redirect(destination)
-    : NextResponse.next({ request: { headers: requestHeaders } });
+    : NextResponse.next({ request: { headers: nonceRequestHeaders(request, nonce, policy) } });
   for (const { name, value, options } of responseCookies) response.cookies.set(name, value, options);
   responseHeaders.forEach((value, name) => response.headers.set(name, value));
-  response.headers.set(cspReportOnlyHeader, policy);
+  response.headers.set(policyHeader, policy);
   return response;
 }
 
 export const config = {
-  // Route groups are absent from the URL, so match each auth page by its public path.
+  // App Router documents, including 404s, contain executable inline Flight scripts.
   matcher: [
-    "/truyen/:slug",
-    "/truyen/:slug/:chapter",
-    "/me/:path*",
-    "/studio/:path*",
-    "/mod/:path*",
-    "/admin/:path*",
-    "/dang-nhap/:path*",
-    "/dang-ky/:path*",
-    "/quen-mat-khau/:path*",
-    "/dat-lai-mat-khau/:path*",
-    "/xac-minh-mfa/:path*",
+    "/((?!(?:api|auth|_next)(?:/|$)|(?:favicon\\.ico|file\\.svg|globe\\.svg|next\\.svg|vercel\\.svg|window\\.svg)$).*)",
   ],
 };
