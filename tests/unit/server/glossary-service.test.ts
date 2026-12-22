@@ -72,8 +72,10 @@ describe("glossary CSV", () => {
     expect(data.errors.map(({ line }) => line)).toEqual([2, 3]);
   });
 
-  it("rejects more than 1000 data records", () => {
-    expect(() => parseTermsCsv(`${header}\n${"a,b,,,,\n".repeat(1001)}`))
+  it("accepts exactly 2000 data records and rejects a 2001st record", () => {
+    const csv = `${header}\n${"a,b,,,,\n".repeat(2000)}`;
+    expect(parseTermsCsv(csv).rows).toHaveLength(2000);
+    expect(() => parseTermsCsv(csv + "c,d,,,,\n"))
       .toThrow(expect.objectContaining({ kind: "VALIDATION_FAILED" }));
   });
 });
