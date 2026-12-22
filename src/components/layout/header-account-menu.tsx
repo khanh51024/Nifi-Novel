@@ -16,16 +16,9 @@ import {
 
 import { notify } from "@/components/common/notify"
 import { t } from "@/components/i18n/t"
+import type { HeaderAccountDropdownProps } from "@/components/layout/header-account-dropdown"
 import { useCloseMobileMenu } from "@/components/layout/mobile-menu-context"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { authRequest, resolveAuthErrorMessage } from "@/features/auth/api"
 import { clearGuestHistorySyncSessionFlag } from "@/features/library/sync-guest-history"
 import { useUnreadCountStore } from "@/features/notifications/unread-count-store"
@@ -34,6 +27,24 @@ import {
   accountEndpoints,
   accountPaths,
 } from "@/lib/contracts/account"
+
+type AccountDropdownComponent = React.ComponentType<HeaderAccountDropdownProps>
+
+let accountDropdownLoader: Promise<AccountDropdownComponent> | null = null
+
+function loadAccountDropdown(): Promise<AccountDropdownComponent> {
+  if (!accountDropdownLoader) {
+    accountDropdownLoader = import(
+      "@/components/layout/header-account-dropdown"
+    )
+      .then((mod) => mod.HeaderAccountDropdown)
+      .catch((error) => {
+        accountDropdownLoader = null
+        throw error
+      })
+  }
+  return accountDropdownLoader
+}
 
 const ACCOUNT_MENU_ITEMS = [
   {
@@ -87,9 +98,51 @@ export function HeaderAccountMenu({
   variant: "desktop" | "mobile"
 }) {
   const closeMobileMenu = useCloseMobileMenu()
+  const triggerRef = React.useRef<HTMLButtonElement | null>(null)
   const [signingOut, setSigningOut] = React.useState(false)
+  const [menuOpen, setMenuOpen] = React.useState(false)
+  const [AccountDropdown, setAccountDropdown] =
+    React.useState<AccountDropdownComponent | null>(null)
 
-  const handleSignOut = async () => {
+  const preloadDropdown = React.useCallback(() => {
+    if (AccountDropdown) return
+    void loadAccountDropdown()
+      .then((Comp) => {
+        setAccountDropdown(() => Comp)
+      })
+      .catch(() => {
+        // Chunk load failed; loader was reset so the next interaction can retry.
+      })
+  }, [AccountDropdown])
+
+  const openOrToggleDropdown = React.useCallback(
+    (forceOpen = false) => {
+      if (AccountDropdown) {
+        setMenuOpen((prev) => (forceOpen ? true : !prev))
+        return
+      }
+      void loadAccountDropdown()
+        .then((Comp) => {
+          setAccountDropdown(() => Comp)
+          setMenuOpen(true)
+        })
+        .catch(() => {
+          // Keep trigger clickable for retry.
+        })
+    },
+    [AccountDropdown]
+  )
+
+  const handleTriggerKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>
+  ) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault()
+      openOrToggleDropdown(true)
+    }
+  }
+
+  const handleSignOut = React.useCallback(async () => {
     if (signingOut) return
     setSigningOut(true)
 
@@ -109,7 +162,7 @@ export function HeaderAccountMenu({
     // Tải lại toàn trang có chủ đích: xóa cache Router/TanStack Query của phiên vừa đăng xuất.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/")
-  }
+  }, [signingOut])
 
   if (variant === "mobile") {
     return (
@@ -148,49 +201,38 @@ export function HeaderAccountMenu({
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-label={t("nav.accountMenuLabel")}
-          className="hidden min-w-28 justify-between gap-1.5 sm:inline-flex"
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <UserIcon aria-hidden="true" className="size-4" />
-            <span>{t("nav.account")}</span>
-          </span>
-          <ChevronDownIcon aria-hidden="true" className="size-3.5 opacity-70" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel>{t("nav.accountNavLabel")}</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {ACCOUNT_MENU_ITEMS.map((item) => {
-          const Icon = item.icon
-          return (
-            <DropdownMenuItem key={item.href} asChild>
-              <Link href={item.href} className="cursor-pointer">
-                <Icon aria-hidden="true" className="size-4" />
-                <span>{t(item.labelKey)}</span>
-              </Link>
-            </DropdownMenuItem>
-          )
-        })}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          variant="destructive"
-          disabled={signingOut}
-          onSelect={(event) => {
-            event.preventDefault()
-            void handleSignOut()
-          }}
-        >
-          <LogOutIcon aria-hidden="true" className="size-4" />
-          <span>{signingOut ? t("nav.signingOut") : t("nav.signOut")}</span>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <span className="relative hidden sm:inline-flex">
+      <Button
+        ref={triggerRef}
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-label={t("nav.accountMenuLabel")}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        className="min-w-28 justify-between gap-1.5"
+        onPointerEnter={preloadDropdown}
+        onFocus={preloadDropdown}
+        onTouchStart={preloadDropdown}
+        onClick={() => openOrToggleDropdown(false)}
+        onKeyDown={handleTriggerKeyDown}
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <UserIcon aria-hidden="true" className="size-4" />
+          <span>{t("nav.account")}</span>
+        </span>
+        <ChevronDownIcon aria-hidden="true" className="size-3.5 opacity-70" />
+      </Button>
+      {AccountDropdown ? (
+        <AccountDropdown
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+          items={ACCOUNT_MENU_ITEMS}
+          signingOut={signingOut}
+          onSignOut={() => void handleSignOut()}
+          returnFocusToRef={triggerRef}
+        />
+      ) : null}
+    </span>
   )
 }

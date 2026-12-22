@@ -1,3 +1,5 @@
+import "@/components/i18n/register-mod"
+
 import { formatDate, t } from "@/components/i18n/t"
 import type { ReportReason, TargetType } from "@/lib/contracts/community"
 import type {

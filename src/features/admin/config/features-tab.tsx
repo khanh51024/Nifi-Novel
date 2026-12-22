@@ -1,5 +1,7 @@
 "use client"
 
+import "@/components/i18n/register-admin"
+
 import * as React from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { AlertTriangleIcon, ImagePlayIcon, RefreshCwIcon } from "lucide-react"

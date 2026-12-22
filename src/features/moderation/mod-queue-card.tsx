@@ -1,5 +1,7 @@
 "use client"
 
+import "@/components/i18n/register-mod"
+
 import {
   AlertTriangleIcon,
   BotIcon,

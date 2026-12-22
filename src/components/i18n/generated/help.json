@@ -1,0 +1,120 @@
+{
+  "help": {
+    "metaTitle": "Trợ giúp & Câu hỏi thường gặp",
+    "metaDescription": "Giải đáp tĩnh các câu hỏi thường gặp về tài khoản, đọc truyện, dịch AI, nghe giọng đọc TTS, kiểm duyệt và bản quyền trên Nifi Novel.",
+    "badge": "Trợ giúp tĩnh · Không dùng AI",
+    "title": "Trung tâm trợ giúp",
+    "subtitle": "Tra cứu hướng dẫn sử dụng các tính năng chính và giải thích trạng thái nội dung trên Nifi Novel.",
+    "staticNoticeTitle": "Câu hỏi thường gặp dạng văn bản tĩnh",
+    "staticNoticeDesc": "Trang này chỉ hiển thị tài liệu hướng dẫn có sẵn, không gửi câu hỏi tới dịch vụ AI và không sử dụng hạn mức dịch của bạn.",
+    "searchLabel": "Lọc câu hỏi thường gặp",
+    "searchPlaceholder": "Tìm câu hỏi theo từ khóa (ví dụ: dịch AI, giọng đọc, mật khẩu, 18+)…",
+    "searchResultCount": "Tìm thấy {count} câu hỏi phù hợp.",
+    "emptyTitle": "Không có câu hỏi khớp từ khóa",
+    "emptyDesc": "Không tìm thấy mục trợ giúp phù hợp với \"{query}\". Bạn có thể thử từ khóa khác hoặc xóa bộ lọc.",
+    "allCategoriesTab": "Tất cả chủ đề",
+    "faqSectionTitle": "Câu hỏi thường gặp",
+    "legalLinksTitle": "Chính sách và quy định liên quan",
+    "legalLinksDesc": "Nếu bạn cần xem khung quy định sử dụng, quyền riêng tư hoặc bản quyền, hãy mở các tài liệu dưới đây.",
+    "categories": {
+      "account": {
+        "label": "Tài khoản & bảo mật",
+        "items": {
+          "register": {
+            "question": "Làm sao để đăng ký và đăng nhập tài khoản?",
+            "answer": "Bạn có thể đăng ký bằng email và mật khẩu hoặc tiếp tục với tài khoản Google tại trang Đăng nhập / Đăng ký. Sau khi đăng ký bằng email, hãy mở liên kết xác minh trong hộp thư (kiểm tra cả mục Thư rác) để kích hoạt tài khoản."
+          },
+          "forgotPassword": {
+            "question": "Quên mật khẩu thì khôi phục như thế nào?",
+            "answer": "Chọn \"Quên mật khẩu?\" tại trang đăng nhập và nhập email đã đăng ký. Hệ thống sẽ gửi liên kết đặt lại mật khẩu nếu email hợp lệ. Sau khi đổi mật khẩu, các phiên đăng nhập khác sẽ được đăng xuất để bảo vệ tài khoản."
+          },
+          "mfaSecurity": {
+            "question": "Xác thực hai lớp (MFA/TOTP) dùng khi nào?",
+            "answer": "Bạn có thể thiết lập ứng dụng xác thực 6 chữ số (TOTP) trong trang Bảo mật tài khoản (/me/bao-mat) và quản lý các phiên đăng nhập. Với vai trò kiểm duyệt viên hoặc quản trị viên, xác minh MFA là bắt buộc trước khi vào khu vực quản lý."
+          }
+        }
+      },
+      "reading": {
+        "label": "Đọc truyện & hiển thị",
+        "items": {
+          "modes": {
+            "question": "Tôi có thể chuyển giữa bản gốc, bản dịch và song ngữ không?",
+            "answer": "Có. Với truyện tiếng Anh hoặc tiếng Trung, trang đọc hỗ trợ chuyển nhanh giữa bản dịch tiếng Việt, bản gốc hoặc chế độ song ngữ ghép từng đoạn tương ứng. Truyện gốc tiếng Việt hiển thị trực tiếp nguyên tác."
+          },
+          "shortcuts": {
+            "question": "Trang đọc hỗ trợ các phím tắt nào?",
+            "answer": "Bạn có thể dùng phím mũi tên trái/phải để chuyển chương (chế độ cuộn) hoặc lật trang (chế độ lật trang), nhấn phím B để thêm dấu trang. Phím cách chỉ điều khiển phát/tạm dừng khi trình phát giọng đọc đang mở."
+          },
+          "themesAndProgress": {
+            "question": "Tùy chỉnh màu nền và tiến độ đọc có được lưu không?",
+            "answer": "Chủ đề màu (Sáng, Tối, Giấy cũ Sepia) và tùy chỉnh hiển thị được lưu trên trình duyệt để áp dụng ngay khi tải trang; khi đăng nhập, tiến độ đọc và cài đặt sẽ được đồng bộ với tài khoản của bạn."
+          }
+        }
+      },
+      "translation": {
+        "label": "Dịch AI & thuật ngữ",
+        "items": {
+          "howToTranslate": {
+            "question": "Khi nào chương được dịch AI và khách có dịch được không?",
+            "answer": "Khách chưa đăng nhập vẫn đọc được các bản dịch đã hoàn thành sẵn có. Thành viên đăng nhập có thể bấm \"Dịch sang tiếng Việt\" cho chương tiếng Anh hoặc tiếng Trung chưa có bản dịch; bản dịch hoàn tất sẽ được lưu lại cho người đọc sau."
+          },
+          "quotaReset": {
+            "question": "Hạn mức dịch AI được tính và làm mới khi nào?",
+            "answer": "Hạn mức dịch theo ngày phụ thuộc vào vai trò tài khoản và cấu hình hệ thống (TODO: cập nhật con số chi tiết theo cấu hình vận hành chính thức). Khi hết lượt trong ngày, hạn mức được làm mới lúc 00:00 giờ Việt Nam. Nếu chương đã có bản dịch hợp lệ hoặc nhà cung cấp gặp lỗi trước khi dịch được đoạn nào, hệ thống không trừ oan hạn mức của bạn."
+          },
+          "glossaryAndPartial": {
+            "question": "Vì sao thấy nhãn \"Bản dịch AI\", \"Chưa dịch xong\" hoặc \"Có thể cập nhật thuật ngữ\"?",
+            "answer": "Mọi bản dịch máy đều gắn nhãn \"Bản dịch AI\" để minh bạch nguồn tạo. Nếu quá trình dịch bị gián đoạn giữa chừng, các đoạn đã dịch vẫn hiển thị kèm nhãn \"Chưa dịch xong\" và nút \"Dịch tiếp\". Khi bảng thuật ngữ thay đổi sau lúc chương đã dịch, hệ thống báo \"Có thể cập nhật thuật ngữ\" và chỉ chủ truyện hoặc kiểm duyệt viên mới kích hoạt dịch lại."
+          }
+        }
+      },
+      "tts": {
+        "label": "Nghe truyện (TTS)",
+        "items": {
+          "howTtsWorks": {
+            "question": "Tính năng nghe truyện hoạt động như thế nào?",
+            "answer": "Trình phát sử dụng Web Speech API ngay trên trình duyệt để đọc từng câu theo ngôn ngữ của đoạn đang hiển thị (bản dịch đọc giọng tiếng Việt; chế độ song ngữ đọc phần tiếng Việt). Trình phát hỗ trợ hẹn giờ tắt 15, 30, 60 phút hoặc hết chương và tự chuyển sang chương tiếp theo nếu đã có bản dịch."
+          },
+          "missingVoice": {
+            "question": "Vì sao máy không có giọng đọc tiếng Việt hoặc không thấy nút Nghe?",
+            "answer": "Giọng đọc phụ thuộc vào gói ngôn ngữ cài sẵn trên hệ điều hành (Windows, macOS, Android, iOS) và trình duyệt đang dùng. Nếu thiết bị chưa cài giọng cho ngôn ngữ cần đọc, trình phát sẽ gợi ý hướng dẫn bật giọng; trình duyệt không hỗ trợ Web Speech API sẽ ẩn nút Nghe."
+          },
+          "mobileLockScreen": {
+            "question": "Nghe trên điện thoại khi tắt màn hình có bị dừng không?",
+            "answer": "Trên một số trình duyệt di động, hệ điều hành có thể tạm dừng giọng đọc Web Speech API khi khóa màn hình hoặc chuyển sang ứng dụng khác. Điều khiển từ màn hình khóa chỉ hoạt động khi trình duyệt vẫn được giữ chạy."
+          }
+        }
+      },
+      "moderation": {
+        "label": "Kiểm duyệt & trạng thái",
+        "items": {
+          "whyHidden": {
+            "question": "Vì sao truyện, chương hoặc bình luận của tôi không hiển thị công khai?",
+            "answer": "Nội dung có thể đang ở trạng thái Nháp, Chờ duyệt, Đã bị từ chối/gỡ, Tạm ẩn bởi tác giả, Đã xóa, hoặc truyện chưa có chương nào được duyệt. Trong Studio và khu vực bình luận của mình, chủ nội dung có thể bấm \"Vì sao không hiển thị?\" để xem danh sách lý do cụ thể và hành động tiếp theo."
+          },
+          "notVisibleToOthers": {
+            "question": "Tại sao người khác chỉ thấy thông báo \"Không tìm thấy nội dung này\"?",
+            "answer": "Để bảo mật và tránh lộ thông tin kiểm duyệt, hệ thống không phân biệt giữa nội dung chưa duyệt, bị ẩn, bị xóa hay không tồn tại đối với người không phải chủ nội dung hoặc kiểm duyệt viên."
+          },
+          "appealProcess": {
+            "question": "Khi nội dung bị từ chối, tôi có thể sửa hoặc kháng nghị không?",
+            "answer": "Có. Chủ nội dung thấy lý do từ chối từ kiểm duyệt viên kèm hướng dẫn sửa để gửi lại hoặc gửi kháng nghị (khi còn lượt kháng nghị hợp lệ theo quy định)."
+          }
+        }
+      },
+      "copyright": {
+        "label": "Bản quyền & báo cáo",
+        "items": {
+          "matureContent": {
+            "question": "Vì sao tôi không thấy truyện gắn nhãn 18+ trong danh sách?",
+            "answer": "Truyện có nhãn 18+ được ẩn mặc định đối với khách chưa đăng nhập và thành viên chưa bật tùy chọn xem nội dung trưởng thành trong phần cài đặt."
+          },
+          "reportAndTakedown": {
+            "question": "Tôi muốn báo cáo bình luận xấu hoặc gửi yêu cầu gỡ vi phạm bản quyền thì làm thế nào?",
+            "answer": "Với bình luận hoặc nội dung vi phạm hướng dẫn cộng đồng, thành viên có thể dùng chức năng Báo cáo trực tiếp trên nội dung đó. Với yêu cầu gỡ nội dung vi phạm bản quyền của chủ sở hữu quyền, xem thêm khung quy định tại trang Chính sách bản quyền (biểu mẫu gửi yêu cầu gỡ công khai sẽ được mở ở giai đoạn tiếp theo)."
+          }
+        }
+      }
+    }
+  }
+}

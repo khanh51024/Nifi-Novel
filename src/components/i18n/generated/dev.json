@@ -1,0 +1,133 @@
+{
+  "dev": {
+    "title": "Hệ thống Design System & Component dùng chung",
+    "subtitle": "Trang kiểm thử nội bộ chỉ dùng trong môi trường phát triển (/dev/components).",
+    "sections": {
+      "themeAndFonts": "1. Chủ đề màu & Kiểu chữ (Tiếng Việt + Chữ Hán)",
+      "actions": "2. Nút hành động (Button & IconButton)",
+      "inputs": "3. Ô nhập liệu (FormField, TextInput, Textarea, SearchInput, Select, Switch, Checkbox, RadioGroup, Slider, FileDrop)",
+      "notifications": "4. Thông báo (Toast, InlineAlert, Banner, ModerationNotice)",
+      "overlays": "5. Lớp phủ (Dialog, ConfirmDialog, Sheet, Popover, DropdownMenu, Tooltip)",
+      "statesAndDisplay": "6. Trạng thái & Hiển thị (LoadingState, EmptyState, ErrorState, StatusBadge, ProgressBar, Avatar, Tabs)"
+    },
+    "sample": {
+      "viHeading": "Tiếng Việt có dấu chuẩn xác — Ă Â Đ Ê Ô Ơ Ư · Huyền sắc hỏi ngã nặng",
+      "viBody": "Trên đỉnh núi Côn Lôn sương mù bảng lảng, ánh trăng dịu nhẹ phản chiếu qua từng trang sách cũ.",
+      "zhBody": "昆仑山巅云雾缭绕，月色清冷地洒在古老的书页之上，字句间透出淡淡墨香。",
+      "monoCode": "GET /api/v1/novels?cursor=2026-12-08T00:00:00Z -> 200 OK",
+      "bannerTitle": "Thông báo hệ thống",
+      "bannerMessage": "Hệ thống đang chạy ở chế độ phát triển cục bộ. Mọi thay đổi chỉ hiển thị trên máy này.",
+      "inlineAiTitle": "Bản dịch AI",
+      "inlineAiDesc": "Chương này được dịch tự động từ nguyên tác tiếng Trung. Bạn có thể đóng góp sửa thuật ngữ.",
+      "inlineMatureTitle": "Nội dung 18+",
+      "inlineMatureDesc": "Tác phẩm có yếu tố dành cho độc giả trưởng thành.",
+      "fieldTitleLabel": "Tên truyện",
+      "fieldTitleHint": "Tên tiếng Việt từ 1 đến 300 ký tự",
+      "fieldTitlePlaceholder": "Ví dụ: Ánh Trăng Trên Đỉnh Côn Lôn",
+      "fieldTitleError": "Tên truyện cần từ 1 đến 300 ký tự.",
+      "fieldBioLabel": "Giới thiệu ngắn",
+      "fieldBioHint": "Tùy chọn, tối đa 120 ký tự (bộ đếm hiện khi còn dưới 20%)",
+      "fieldBioPlaceholder": "Nhập tóm tắt nội dung…",
+      "fieldBioInitial": "Câu chuyện tu tiên nhẹ nhàng về hành trình khám phá cổ tích phương Đông và những trang sách cũ đầy bí ẩn.",
+      "selectGenreLabel": "Thể loại chính",
+      "selectGenrePlaceholder": "Chọn thể loại",
+      "genres": {
+        "xianxia": "Tiên hiệp",
+        "fantasy": "Huyền huyễn",
+        "urban": "Đô thị",
+        "scifi": "Khoa huyễn"
+      },
+      "switchLabel": "Bật hiển thị nội dung 18+",
+      "checkboxLabel": "Tôi cam kết tác phẩm tuân thủ hướng dẫn cộng đồng",
+      "radioLabel": "Ngôn ngữ hiển thị mặc định",
+      "radioOptions": {
+        "translated": "Bản dịch tiếng Việt",
+        "original": "Bản gốc",
+        "bilingual": "Song ngữ đối chiếu"
+      },
+      "sliderLabel": "Cỡ chữ đọc truyện ({size} px)",
+      "fileDropLabel": "Tải tệp chương (.txt)",
+      "toastButtons": {
+        "success": "Toast Thành công",
+        "info": "Toast Thông tin",
+        "warning": "Toast Cảnh báo",
+        "error": "Toast Lỗi + Thử lại",
+        "problem": "Toast Lỗi API (INTERNAL)"
+      },
+      "toastMessages": {
+        "success": "Đã lưu cài đặt.",
+        "info": "Chương đang được người khác dịch, kết quả sẽ hiện khi xong.",
+        "warning": "Bạn còn 10% lượt dịch hôm nay.",
+        "error": "Chưa gửi được bình luận."
+      },
+      "dialogTrigger": "Mở hộp thoại thường",
+      "dialogTitle": "Xem trước thông tin truyện",
+      "dialogDesc": "Nhấn Esc hoặc bấm ra ngoài để đóng hộp thoại thông thường.",
+      "confirmTrigger": "Mở ConfirmDialog xóa chương",
+      "confirmTitle": "Xóa chương 12: Thức tỉnh?",
+      "confirmDesc": "Chương sẽ bị ẩn khỏi mục lục. Bạn có thể khôi phục trong 30 ngày.",
+      "confirmButton": "Xóa chương",
+      "dangerConfirmTrigger": "Mở ConfirmDialog xóa vĩnh viễn",
+      "dangerConfirmTitle": "Xóa truyện \"Hành Trình Vô Tận\"?",
+      "dangerConfirmDesc": "Hành động này sẽ xóa toàn bộ chương và bình luận, không thể hoàn tác.",
+      "dangerConfirmExpected": "Hành Trình Vô Tận",
+      "dangerConfirmButton": "Xóa truyện",
+      "sheetTrigger": "Mở bảng tùy chỉnh (Sheet)",
+      "sheetTitle": "Tùy chỉnh giao diện đọc",
+      "sheetDesc": "Hiển thị từ cạnh dưới trên di động và cạnh phải trên máy tính.",
+      "popoverTrigger": "Mở Popover",
+      "popoverBody": "Khung chọn nhanh biểu cảm hoặc chú thích thuật ngữ.",
+      "dropdownTrigger": "Menu thao tác",
+      "dropdownItems": {
+        "edit": "Chỉnh sửa",
+        "copy": "Sao chép liên kết",
+        "report": "Báo cáo vi phạm"
+      },
+      "loadingStageLabel": "Mô phỏng giai đoạn tải:",
+      "loadingStages": {
+        "instant": "< 100 ms (Ẩn)",
+        "spinner": "100 ms – 1 s (Spinner)",
+        "skeleton": "> 1 s (Skeleton)"
+      },
+      "emptyTitle": "Bạn chưa có truyện yêu thích.",
+      "emptyDesc": "Hãy đánh dấu những truyện bạn quan tâm để theo dõi chương mới nhanh hơn.",
+      "progressLabel": "Tiến độ dịch chương",
+      "tabs": {
+        "overview": "Tổng quan",
+        "chapters": "Mục lục",
+        "comments": "Bình luận"
+      },
+      "tabsOverview": "Nội dung tab Tổng quan được điều khiển bằng phím mũi tên trái/phải.",
+      "tabsChapters": "Danh sách chương mẫu sẽ dùng VirtualList khi vượt quá 200 chương.",
+      "tabsComments": "Khu vực bình luận hỗ trợ emoji, nhãn dán và báo cáo.",
+      "toggleErrorDemo": "Bật/tắt lỗi demo",
+      "toggleLoadingDemo": "Thử nút đang gửi",
+      "searchResultLabel": "Từ khóa đã tìm (debounce 300 ms): {query}",
+      "searchEmptyResult": "(chưa nhập đủ 2 ký tự)",
+      "formatDemoLabel": "Định dạng Intl (vi-VN):",
+      "moderationRejectReason": "Mô tả chứa liên kết quảng cáo ngoài.",
+      "moderationFeedbackToast": "Đã kích hoạt hành động kiểm duyệt mẫu.",
+      "retryFeedbackToast": "Đang thử lại tác vụ…",
+      "confirmFeedbackToast": "Đã xác nhận thao tác mẫu.",
+      "buttonPrimary": "Chính (Primary)",
+      "buttonSecondary": "Phụ (Secondary)",
+      "buttonOutline": "Viền (Outline)",
+      "buttonGhost": "Trong suốt (Ghost)",
+      "buttonDestructive": "Nguy hiểm (Destructive)",
+      "buttonLink": "Liên kết (Link)",
+      "tooltipSampleTitle": "Chú thích nhanh bằng Tooltip",
+      "tooltipSampleTrigger": "Rê hoặc focus vào đây",
+      "iconBookmarkLabel": "Đánh dấu trang",
+      "iconPlayLabel": "Nghe chương",
+      "iconSearchLabel": "Tìm kiếm nhanh",
+      "swatchLabels": {
+        "background": "Nền chính",
+        "card": "Thẻ nội dung",
+        "primary": "Màu nhấn chính",
+        "secondary": "Màu phụ",
+        "muted": "Nền dịu",
+        "destructive": "Cảnh báo nguy hiểm"
+      }
+    }
+  }
+}

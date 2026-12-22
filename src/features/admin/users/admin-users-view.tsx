@@ -1,5 +1,7 @@
 "use client"
 
+import "@/components/i18n/register-admin"
+
 import * as React from "react"
 import { UserCheckIcon, UsersIcon } from "lucide-react"
 

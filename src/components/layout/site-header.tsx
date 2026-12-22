@@ -24,9 +24,7 @@ export function SiteHeader() {
           </Suspense>
         }
       />
-      <Suspense fallback={null}>
-        <AnnouncementBannerSlot />
-      </Suspense>
+      <AnnouncementBannerSlot />
     </>
   )
 }

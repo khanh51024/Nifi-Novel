@@ -1,6 +1,8 @@
 * text=auto
 *.sh text eol=lf
 *.mjs text eol=lf
+# Sinh bởi scripts/i18n/split-messages.mjs, test so khớp từng byte.
+src/components/i18n/generated/*.json text eol=lf
 *.rules text eol=lf
 *.toml text eol=lf
 *.pdf binary

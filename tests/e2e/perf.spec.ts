@@ -10,8 +10,10 @@ const LCP_BUDGET_MS = 2_500
 const CLS_BUDGET = 0.1
 const INP_BUDGET_MS = 200
 
-// CDP Fast 4G profile + 4x CPU slowdown (mid-tier mobile lab simulation).
-const CDP_CPU_RATE = 4
+// CDP Fast 4G profile + configurable CPU slowdown (default 4x; supports PERF_CPU_RATE=12).
+const parsedCpuRate = Number(process.env.PERF_CPU_RATE ?? "4")
+const CDP_CPU_RATE =
+  Number.isFinite(parsedCpuRate) && parsedCpuRate >= 1 ? parsedCpuRate : 4
 const CDP_NETWORK_FAST_4G = {
   offline: false,
   latency: 40,
@@ -19,10 +21,23 @@ const CDP_NETWORK_FAST_4G = {
   uploadThroughput: Math.floor((3 * 1024 * 1024) / 8),
 }
 
+interface LayoutShiftSourceInfo {
+  node: string
+  previousRect: { x: number; y: number; width: number; height: number }
+  currentRect: { x: number; y: number; width: number; height: number }
+}
+
+interface LayoutShiftEntryInfo {
+  startTime: number
+  value: number
+  sources: LayoutShiftSourceInfo[]
+}
+
 interface LabSample {
   ttfbMs: number
   lcpMs: number
   cls: number
+  clsEntries: LayoutShiftEntryInfo[]
   firstLoadJsGzipBytes: number
   firstLoadJsCount: number
   inpApproxMs: number | null
@@ -39,19 +54,71 @@ function median(values: number[]): number {
 
 async function installWebVitalsObservers(page: Page) {
   await page.addInitScript(() => {
+    interface ShiftRect {
+      x: number
+      y: number
+      width: number
+      height: number
+    }
+
+    interface ShiftSource {
+      node: string
+      previousRect: ShiftRect
+      currentRect: ShiftRect
+    }
+
+    interface ShiftRecord {
+      startTime: number
+      value: number
+      sources: ShiftSource[]
+    }
+
     interface PerfBag {
       lcpMs: number
       cls: number
+      clsEntries: ShiftRecord[]
       eventDurations: number[]
     }
 
     const bag: PerfBag = {
       lcpMs: 0,
       cls: 0,
+      clsEntries: [],
       eventDurations: [],
     }
 
     ;(window as unknown as { __perfBag?: PerfBag }).__perfBag = bag
+
+    function describeNode(node: Node | null): string {
+      if (!node) return "(detached)"
+      if (node.nodeType !== Node.ELEMENT_NODE) {
+        return node.nodeName.toLowerCase()
+      }
+      const el = node as HTMLElement
+      const tag = el.tagName.toLowerCase()
+      const id = el.id ? `#${el.id}` : ""
+      const testId = el.getAttribute("data-testid")
+        ? `[data-testid="${el.getAttribute("data-testid")}"]`
+        : ""
+      const role = el.getAttribute("role")
+        ? `[role="${el.getAttribute("role")}"]`
+        : ""
+      const classes =
+        typeof el.className === "string" && el.className.trim().length > 0
+          ? `.${el.className.trim().split(/\s+/).slice(0, 3).join(".")}`
+          : ""
+      return `${tag}${id}${testId}${role}${classes}`
+    }
+
+    function pickRect(rect?: DOMRectReadOnly): ShiftRect {
+      if (!rect) return { x: 0, y: 0, width: 0, height: 0 }
+      return {
+        x: Math.round(rect.x),
+        y: Math.round(rect.y),
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+      }
+    }
 
     try {
       const lcpObserver = new PerformanceObserver((list) => {
@@ -74,8 +141,24 @@ async function installWebVitalsObservers(page: Page) {
           const entry = rawEntry as PerformanceEntry & {
             value?: number
             hadRecentInput?: boolean
+            sources?: Array<{
+              node?: Node | null
+              previousRect?: DOMRectReadOnly
+              currentRect?: DOMRectReadOnly
+            }>
           }
           if (entry.hadRecentInput || typeof entry.value !== "number") continue
+
+          const sources: ShiftSource[] = (entry.sources ?? []).map((src) => ({
+            node: describeNode(src.node ?? null),
+            previousRect: pickRect(src.previousRect),
+            currentRect: pickRect(src.currentRect),
+          }))
+          bag.clsEntries.push({
+            startTime: Math.round(entry.startTime),
+            value: Number(entry.value.toFixed(4)),
+            sources,
+          })
 
           const first = sessionEntries[0]
           const last = sessionEntries[sessionEntries.length - 1]
@@ -193,13 +276,19 @@ async function measureSingleRun(options: {
       const ttfbMs = nav ? Math.max(0, nav.responseStart - nav.requestStart) : 0
       const bag = (
         window as unknown as {
-          __perfBag?: { lcpMs: number; cls: number; eventDurations: number[] }
+          __perfBag?: {
+            lcpMs: number
+            cls: number
+            clsEntries: LayoutShiftEntryInfo[]
+            eventDurations: number[]
+          }
         }
       ).__perfBag
       return {
         ttfbMs,
         lcpMs: bag?.lcpMs ?? 0,
         cls: bag?.cls ?? 0,
+        clsEntries: bag?.clsEntries ?? [],
       }
     })
 
@@ -258,6 +347,7 @@ async function measureSingleRun(options: {
       ttfbMs: initialMetrics.ttfbMs,
       lcpMs: initialMetrics.lcpMs,
       cls: initialMetrics.cls,
+      clsEntries: initialMetrics.clsEntries,
       firstLoadJsGzipBytes,
       firstLoadJsCount: seenJsUrls.size,
       inpApproxMs,
@@ -322,15 +412,19 @@ test.describe("Performance & Core Web Vitals lab @perf", () => {
     for (const target of targets) {
       const samples: LabSample[] = []
       for (let i = 0; i < RUNS_PER_ROUTE; i += 1) {
-        samples.push(
-          await measureSingleRun({
-            browser,
-            baseURL: resolvedBaseURL,
-            projectUse,
-            routePath: target.routePath,
-            mode: target.mode,
-          })
-        )
+        const sample = await measureSingleRun({
+          browser,
+          baseURL: resolvedBaseURL,
+          projectUse,
+          routePath: target.routePath,
+          mode: target.mode,
+        })
+        if (sample.cls > CLS_BUDGET) {
+          console.log(
+            `[perf:${testInfo.project.name}:cls-sources] ${target.label} run #${i + 1} (cpu=${CDP_CPU_RATE}x) CLS=${sample.cls.toFixed(4)}:\n${JSON.stringify(sample.clsEntries, null, 2)}`
+          )
+        }
+        samples.push(sample)
       }
 
       const inpSamples = samples
@@ -342,6 +436,7 @@ test.describe("Performance & Core Web Vitals lab @perf", () => {
         ttfbMs: Math.round(median(samples.map((s) => s.ttfbMs))),
         lcpMs: Math.round(median(samples.map((s) => s.lcpMs))),
         cls: Number(median(samples.map((s) => s.cls)).toFixed(4)),
+        maxCls: Number(Math.max(...samples.map((s) => s.cls)).toFixed(4)),
         jsGzipBytes: Math.round(
           median(samples.map((s) => s.firstLoadJsGzipBytes))
         ),
@@ -352,7 +447,7 @@ test.describe("Performance & Core Web Vitals lab @perf", () => {
       summaries.push(summary)
 
       console.log(
-        `[perf:${testInfo.project.name}] ${summary.label} | TTFB=${summary.ttfbMs}ms | LCP=${summary.lcpMs}ms | CLS=${summary.cls} | INP~=${summary.inpApproxMs === null ? "n/a" : `${summary.inpApproxMs}ms`} | JS=${(summary.jsGzipBytes / 1000).toFixed(2)}KB gzip (${summary.jsGzipBytes} B, ${summary.jsCount} files)`
+        `[perf:${testInfo.project.name}:cpu${CDP_CPU_RATE}x] ${summary.label} | TTFB=${summary.ttfbMs}ms | LCP=${summary.lcpMs}ms | CLS=${summary.cls} (max=${summary.maxCls}) | INP~=${summary.inpApproxMs === null ? "n/a" : `${summary.inpApproxMs}ms`} | JS=${(summary.jsGzipBytes / 1000).toFixed(2)}KB gzip (${summary.jsGzipBytes} B, ${summary.jsCount} files)`
       )
     }
 

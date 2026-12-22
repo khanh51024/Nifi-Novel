@@ -1,5 +1,7 @@
 "use client"
 
+import "@/components/i18n/register-dev"
+
 import * as React from "react"
 import { notFound } from "next/navigation"
 import {

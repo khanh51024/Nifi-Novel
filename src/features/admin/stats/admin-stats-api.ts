@@ -1,5 +1,7 @@
 "use client"
 
+import "@/components/i18n/register-admin"
+
 import { formatNumber, t } from "@/components/i18n/t"
 import {
   AdminApiError,

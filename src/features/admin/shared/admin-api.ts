@@ -1,5 +1,7 @@
 "use client"
 
+import "@/components/i18n/register-admin"
+
 import { z } from "zod"
 
 import { t } from "@/components/i18n/t"

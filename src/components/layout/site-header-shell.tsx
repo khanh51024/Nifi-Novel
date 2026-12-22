@@ -9,15 +9,24 @@ import { BookOpenIcon, MenuIcon } from "lucide-react"
 import { SearchInput } from "@/components/common/search-input"
 import { ThemeToggle } from "@/components/common/theme-provider"
 import { t } from "@/components/i18n/t"
-import { MobileMenuProvider } from "@/components/layout/mobile-menu-context"
+import type { MobileNavSheetProps } from "@/components/layout/mobile-nav-sheet"
 import { Button } from "@/components/ui/button"
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet"
+
+type MobileNavSheetComponent = React.ComponentType<MobileNavSheetProps>
+
+let mobileSheetLoader: Promise<MobileNavSheetComponent> | null = null
+
+function loadMobileNavSheet(): Promise<MobileNavSheetComponent> {
+  if (!mobileSheetLoader) {
+    mobileSheetLoader = import("@/components/layout/mobile-nav-sheet")
+      .then((mod) => mod.MobileNavSheet)
+      .catch((error) => {
+        mobileSheetLoader = null
+        throw error
+      })
+  }
+  return mobileSheetLoader
+}
 
 const NAV_ITEMS = [
   { href: "/", labelKey: "nav.home" as const },
@@ -115,12 +124,48 @@ export function SiteHeaderShell({
   mobileAuth,
 }: SiteHeaderShellProps) {
   const router = useRouter()
+  const menuTriggerRef = React.useRef<HTMLButtonElement | null>(null)
   const [mobileOpen, setMobileOpen] = React.useState(false)
+  const [MobileSheet, setMobileSheet] =
+    React.useState<MobileNavSheetComponent | null>(null)
   const [searchValue, setSearchValue] = React.useState("")
+
+  const preloadMobileMenu = React.useCallback(() => {
+    if (MobileSheet) return
+    void loadMobileNavSheet()
+      .then((Comp) => {
+        setMobileSheet(() => Comp)
+      })
+      .catch(() => {
+        // Chunk load failed; loader was reset so the next click can retry.
+      })
+  }, [MobileSheet])
+
+  const openMobileMenu = React.useCallback(() => {
+    if (MobileSheet) {
+      setMobileOpen(true)
+      return
+    }
+    void loadMobileNavSheet()
+      .then((Comp) => {
+        setMobileSheet(() => Comp)
+        setMobileOpen(true)
+      })
+      .catch(() => {
+        // Keep button interactive for retry.
+      })
+  }, [MobileSheet])
 
   const closeMobileMenu = React.useCallback(() => {
     setMobileOpen(false)
   }, [])
+
+  const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault()
+      openMobileMenu()
+    }
+  }
 
   const handleSearchSubmit = (query: string) => {
     const trimmed = query.trim()
@@ -162,53 +207,48 @@ export function SiteHeaderShell({
 
           {desktopAuth}
 
-          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <SheetTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t("nav.menuOpen")}
-                className="md:hidden"
-              >
-                <MenuIcon aria-hidden="true" className="size-5" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-[min(85vw,20rem)]">
-              <SheetHeader>
-                <SheetTitle>{t("app.name")}</SheetTitle>
-              </SheetHeader>
-              <div className="flex flex-col gap-4 px-4 pb-6">
-                <SearchInput
-                  value={searchValue}
-                  onValueChange={setSearchValue}
-                  onSubmitQuery={handleSearchSubmit}
-                />
+          <Button
+            ref={menuTriggerRef}
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t("nav.menuOpen")}
+            aria-expanded={mobileOpen}
+            aria-haspopup="dialog"
+            className="md:hidden"
+            onPointerEnter={preloadMobileMenu}
+            onFocus={preloadMobileMenu}
+            onTouchStart={preloadMobileMenu}
+            onClick={openMobileMenu}
+            onKeyDown={handleMenuKeyDown}
+          >
+            <MenuIcon aria-hidden="true" className="size-5" />
+          </Button>
 
-                <div className="flex flex-col gap-1">
-                  <React.Suspense
-                    fallback={
-                      <HeaderNavFallback
-                        variant="mobile"
-                        onNavigate={closeMobileMenu}
-                      />
-                    }
-                  >
-                    <HeaderNav
+          {MobileSheet ? (
+            <MobileSheet
+              open={mobileOpen}
+              onOpenChange={setMobileOpen}
+              searchValue={searchValue}
+              onSearchValueChange={setSearchValue}
+              onSearchSubmit={handleSearchSubmit}
+              navContent={
+                <React.Suspense
+                  fallback={
+                    <HeaderNavFallback
                       variant="mobile"
                       onNavigate={closeMobileMenu}
                     />
-                  </React.Suspense>
-                </div>
-
-                <div className="border-t border-border pt-3">
-                  <MobileMenuProvider onClose={closeMobileMenu}>
-                    {mobileAuth}
-                  </MobileMenuProvider>
-                </div>
-              </div>
-            </SheetContent>
-          </Sheet>
+                  }
+                >
+                  <HeaderNav variant="mobile" onNavigate={closeMobileMenu} />
+                </React.Suspense>
+              }
+              mobileAuth={mobileAuth}
+              onCloseMenu={closeMobileMenu}
+              returnFocusToRef={menuTriggerRef}
+            />
+          ) : null}
         </div>
       </div>
     </header>
