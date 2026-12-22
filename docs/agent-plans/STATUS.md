@@ -1,10 +1,10 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P6 — Hoàn thiện** · Cập nhật: 2026-12-22
-Việc kế tiếp: Antigravity P6-04c → P6-03b; Claude P6-10 (chờ kết quả CI), P6-05a (gồm P6-01c). Không còn task backend.
+Việc kế tiếp: Antigravity P6-03b; Claude P6-10 (chờ CI xanh), P6-05a (gồm P6-01c). Không còn task backend.
 Backlog P6 đã gộp vào task (xem bảng). Máy thiếu RAM khi chạy E2E Firefox 3 worker → dùng --workers=2 cho firefox. Còn lại: gỡ `next-themes` (P6-05a, hỏi trước); Lighthouse CI/Speed Insights cần package (hỏi người dùng).
-Đang chạy: không có. P6-04c đã code xong (ag/P6-04c, a85f985), CHỜ GATE: E2E admin-alerts/admin-config chưa kiểm được ở worktree AG (lệch TOTP), cần DB mới.
-Mở lại phiên: (1) gate P6-04c bằng `git merge --no-ff --no-commit ag/P6-04c` → `bash .agent-runs/gate/full-gate.sh` (file cục bộ: reset DB, lint/typecheck/build/test, E2E 3 project; server còn chạy ở :3200 sau khi xong) + luồng thật xác nhận một cảnh báo; (2) giao P6-03b; (3) xem CI E2E qua Chrome (P6-10); (4) P6-05a.
+Đang chạy: P6-03b (Antigravity, bước --plan).
+Mở lại phiên: (1) P6-03b: duyệt kế hoạch → --build → gate `bash .agent-runs/gate/full-gate.sh perf` (file cục bộ: reset DB, lint/typecheck/build/test, E2E 3 project; server còn chạy ở :3200 sau khi xong); (2) xem CI qua Chrome (P6-10); (3) P6-05a, gồm kiểm tra build khi DB rỗng (generateStaticParams đọc DB).
 Câu hỏi chờ người dùng: dry-run staging 20261219000001, 02, 04–12 (không có 03); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`); cài đặt sao lưu (`docs/ops/backup-restore.md`).
 
 <!-- END-SUMMARY -->
@@ -79,9 +79,9 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P6-08 | G | done | main (merge ag/P6-08) | banner bảo trì trong AnnouncementBannerSlot (không thêm phần động), store cờ công khai (useSyncExternalStore, 60s), ẩn GIF theo cờ, toast MAINTENANCE, nextPath qua getSafeNextPath. Unit 780; E2E_PROD chromium 79 + mobile 74 + webkit 72 đạt, 0 lỗi; luồng thật: bật bảo trì → banner SSR + POST 503 → tắt lại |
 | P6-04a | X | done | main (merge codex/P6-04a) | migration 20261219000012: ops_alerts + cron 15 phút (dung lượng DB, hạn mức dịch, hàng chờ thủ công, quá 48 giờ, đổi vai trò), im 24 giờ sau xác nhận; GET/PATCH /admin/alerts; log JSON `writeServerLog` (route theo nhóm, băm userId); pgTAP 2637, E2E 249, luồng thật đạt |
 | P6-03a | G | done | main (merge ag/P6-03a) | JS trang đọc 390→350 KB gzip (**chưa đạt 150 KB**, nền chung 330 KB → P6-03b); LCP/INP/CLS lab đạt, có 1 lượt CLS 0,55 chưa tái hiện; dialog + bình luận tải chậm (orchestrator: giữ nguyên node section, tải khi bấm Tab); E2E 252 |
-| P6-04c | G | doing | ag/P6-04c-admin-alerts | dep P6-04a · UI cảnh báo /admin |
-| P6-03b | G | todo | ag/P6-03b | dep P6-03a, P6-04c · giảm JS nền chung: tách từ điển, Zod core, RootLayout |
-| P6-10 | C | doing | main | backup + restore-check xong; job CI `e2e` (matrix chromium/mobile/webkit, mỗi project một runner) đã viết — chờ lượt CI đầu tiên xanh |
+| P6-04c | G | done | main (merge ag/P6-04c) | Cảnh báo vận hành ở /admin/thong-ke + huy hiệu menu; orchestrator sửa lệch hydrate (React #418) do hai Suspense dùng chung cache; unit 821, E2E 3 project đạt, luồng thật đạt |
+| P6-03b | G | doing | ag/P6-03b | dep P6-03a, P6-04c · giảm JS nền chung: tách từ điển, Zod core, RootLayout |
+| P6-10 | C | doing | main | backup + restore-check xong; CI: bỏ build không có DB, sửa test chập chờn (axe giữa transition, banner dưới header dính, hết 60 giây) — chờ lượt CI xanh |
 | P6-05a | C+U | todo | main | dep tất cả · checklist §11.4, /security-review (P6-01c), TTS iOS/Android |
 
 ## Nhật ký quyết định
