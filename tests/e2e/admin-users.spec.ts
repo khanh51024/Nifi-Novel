@@ -25,6 +25,7 @@ import {
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
+  stubEmptyOpsAlerts,
   trackRuntimeErrors,
 } from "./helpers/runtime"
 
@@ -194,6 +195,10 @@ test.describe("Admin access control (guest, reader, moderator)", () => {
 test.describe.serial("Admin UI-20 & UI-30 (seed-admin aal2)", () => {
   let adminCookies: Cookie[] = []
   let skipReason: string | null = null
+
+  test.beforeEach(async ({ page }) => {
+    await stubEmptyOpsAlerts(page)
+  })
 
   test.beforeAll(async ({ browser, baseURL }) => {
     const session = await getStaffCookies(

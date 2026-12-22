@@ -23,6 +23,7 @@ import {
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
+  stubEmptyOpsAlerts,
   trackRuntimeErrors,
 } from "./helpers/runtime"
 
@@ -187,6 +188,10 @@ test.describe.serial("Admin UI-21 & UI-22 (seed-admin aal2)", () => {
   let adminCookies: Cookie[] = []
   let skipReason: string | null = null
 
+  test.beforeEach(async ({ page }) => {
+    await stubEmptyOpsAlerts(page)
+  })
+
   test.beforeAll(async ({ browser, baseURL }) => {
     const session = await getStaffCookies(
       browser,
@@ -349,6 +354,8 @@ test.describe.serial("Admin UI-21 & UI-22 (seed-admin aal2)", () => {
 
       await dismissToasts(page)
       await assertNoHorizontalOverflow(page)
+      // Về đầu trang: đang cuộn dở thì nút của banner nằm một phần dưới header dính, axe báo sai target-size.
+      await page.evaluate(() => window.scrollTo(0, 0))
       await assertAccessible(page, /Cấu hình hệ thống/, { settleLayout: true })
 
       // 2. Tab Tính năng: ConfirmDialog when turning ON maintenance + toggle giphy (stubbed PUT)

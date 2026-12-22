@@ -944,7 +944,7 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
   test("member handles optimistic create, 422 reason, 403 mutedUntil, emoji retry, GIPHY & fallback to stickers, replies, reactions, edit, delete, appeal, reports, and hash scroll", async ({
     page,
   }, testInfo) => {
-    test.setTimeout(60_000)
+    test.setTimeout(120_000)
 
     const auth = await signInCommentsMember(
       page,

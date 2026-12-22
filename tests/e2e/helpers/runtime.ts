@@ -114,6 +114,44 @@ export async function waitForOverlaysSettled(
     })
 }
 
+/** Chờ transition/animation hữu hạn đang chạy trên cả trang (nút vừa đổi disabled, thanh vừa hiện…); bỏ qua hiệu ứng lặp vô hạn. */
+async function waitForFiniteAnimations(page: Page) {
+  await page.evaluate(async () => {
+    // Hai khung hình để thay đổi trạng thái vừa render kịp khởi động transition.
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    })
+    const finite = document.getAnimations().filter((animation) => {
+      const endTime = animation.effect?.getComputedTiming().endTime
+      return (
+        animation.playState === "running" &&
+        typeof endTime === "number" &&
+        Number.isFinite(endTime)
+      )
+    })
+    await Promise.race([
+      Promise.all(
+        finite.map((animation) => animation.finished.catch(() => undefined))
+      ),
+      new Promise((resolve) => setTimeout(resolve, 2_000)),
+    ])
+  })
+}
+
+/**
+ * Menu quản trị tải số cảnh báo vận hành ở mọi trang /admin. Test không kiểm tra cảnh báo thì stub rỗng: các project
+ * chạy song song dùng chung một admin sẽ vượt hạn mức đọc 120 lượt/phút (429).
+ */
+export async function stubEmptyOpsAlerts(page: Page) {
+  await page.route("**/api/v1/admin/alerts**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items: [] }),
+    })
+  )
+}
+
 export async function assertNoHorizontalOverflow(page: Page) {
   const hasOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth
@@ -150,6 +188,9 @@ export async function assertAccessible(
     // Chỉ Firefox bỏ bước axe; phần chức năng + tiêu đề vẫn chạy, axe đầy đủ chạy trên chromium/webkit/mobile.
     return
   }
+
+  // Axe đo màu tức thời: đo giữa transition cho ra tương phản sai.
+  await waitForFiniteAnimations(page)
 
   const results = await new AxeBuilder({ page })
     .withTags([...WCAG_AXE_TAGS])
