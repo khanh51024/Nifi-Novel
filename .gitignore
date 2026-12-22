@@ -56,3 +56,6 @@ supabase/.branches/
 /test-results/
 # Secret TOTP của tài khoản seed staff trong E2E local (tests/e2e/fixtures/staff-session.ts)
 /.playwright-auth/
+
+# Chromium/Playwright ghi ra thư mục hiện tại trên Windows
+debug.log

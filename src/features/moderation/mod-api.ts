@@ -190,6 +190,9 @@ export function formatModProblem(
     }
     return t("mod.errors.rateLimited")
   }
+  if (problem.code === "MAINTENANCE") {
+    return t("errors.MAINTENANCE")
+  }
   return problem.detail ?? fallbackMessage
 }
 
@@ -202,8 +205,8 @@ export function shouldRetryModQuery(
 ): boolean {
   if (failureCount >= 1) return false
   if (error instanceof ModApiError) {
-    const { status } = error.problem
-    return status === 0 || status === 503
+    const { status, code } = error.problem
+    return status === 0 || (status === 503 && code !== "MAINTENANCE")
   }
   return false
 }

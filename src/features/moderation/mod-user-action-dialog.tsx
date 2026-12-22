@@ -20,6 +20,7 @@ import {
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Textarea } from "@/components/ui/textarea"
+import { getSafeNextPath } from "@/features/auth/api"
 import { ModApiError } from "@/features/moderation/mod-api"
 import {
   ADMIN_BAN_DAY_OPTIONS,
@@ -46,6 +47,7 @@ export interface ModUserActionDialogProps {
   userId: string
   displayName: string
   isAdmin: boolean
+  nextPath?: string
   isSubmitting: boolean
   error: ModApiError | Error | null
   onOpenChange: (open: boolean) => void
@@ -57,6 +59,7 @@ function ModUserActionForm({
   userId,
   displayName,
   isAdmin,
+  nextPath,
   isSubmitting,
   error,
   onCancel,
@@ -66,6 +69,7 @@ function ModUserActionForm({
   userId: string
   displayName: string
   isAdmin: boolean
+  nextPath?: string
   isSubmitting: boolean
   error: ModApiError | Error | null
   onCancel: () => void
@@ -83,7 +87,8 @@ function ModUserActionForm({
   const charCount = [...trimmed].length
   const isOverLimit = charCount > MAX_REASON_LENGTH
   const isMfaError = error instanceof ModApiError && error.isMfaRequired
-  const mfaHref = `/xac-minh-mfa?next=${encodeURIComponent(`/mod/nguoi-dung/${userId}`)}`
+  const safeNextPath = getSafeNextPath(nextPath, `/mod/nguoi-dung/${userId}`)
+  const mfaHref = `/xac-minh-mfa?next=${encodeURIComponent(safeNextPath)}`
 
   const durationOptions: Array<{ value: string; label: string }> =
     kind === "mute"
@@ -303,6 +308,7 @@ export function ModUserActionDialog({
   userId,
   displayName,
   isAdmin,
+  nextPath,
   isSubmitting,
   error,
   onOpenChange,
@@ -346,6 +352,7 @@ export function ModUserActionDialog({
             userId={userId}
             displayName={displayName}
             isAdmin={isAdmin}
+            nextPath={nextPath}
             isSubmitting={isSubmitting}
             error={error}
             onCancel={() => onOpenChange(false)}

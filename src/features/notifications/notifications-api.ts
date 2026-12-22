@@ -55,11 +55,15 @@ export async function parseNotificationProblem(
   let requestId = headerRequestId
   let retryAfter = headerRetryAfter
   let detail: string | undefined
+  let code: string | undefined
 
   try {
     const raw: unknown = await response.json()
     if (raw && typeof raw === "object") {
       const record = raw as Record<string, unknown>
+      if (typeof record.code === "string" && record.code.length > 0) {
+        code = record.code
+      }
       if (typeof record.requestId === "string") {
         requestId = record.requestId
       }
@@ -72,6 +76,18 @@ export async function parseNotificationProblem(
     }
   } catch {
     // Non-JSON response falls back to HTTP status mapping.
+  }
+
+  if (code === "MAINTENANCE") {
+    return {
+      problem: {
+        status: response.status,
+        code: "MAINTENANCE",
+        detail,
+        requestId,
+      },
+      message: t("errors.MAINTENANCE"),
+    }
   }
 
   // Map strictly by HTTP status (404 uses FORBIDDEN code and 409 uses VALIDATION_FAILED code in errors.ts).
@@ -175,7 +191,10 @@ export function shouldRetryNotificationQuery(
 ): boolean {
   if (failureCount >= 1) return false
   if (error instanceof NotificationsApiError) {
-    return error.problem.status === 0 || error.problem.status === 503
+    return (
+      error.problem.status === 0 ||
+      (error.problem.status === 503 && error.problem.code !== "MAINTENANCE")
+    )
   }
   return false
 }
