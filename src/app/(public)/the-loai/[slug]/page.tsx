@@ -18,11 +18,15 @@ import {
   parseSearchQueryParams,
 } from "@/features/catalog/search-params"
 import type { Genre } from "@/lib/contracts/catalog"
+import { PLACEHOLDER_SLUG, withStaticParamsFallback } from "@/lib/utils/static-params"
 import { getGenre, listGenres, searchNovels } from "@/server/services/catalog"
 
 export async function generateStaticParams() {
   const genres = await listGenres()
-  return genres.map((genre) => ({ slug: genre.slug }))
+  return withStaticParamsFallback(
+    genres.map((genre) => ({ slug: genre.slug })),
+    { slug: PLACEHOLDER_SLUG }
+  )
 }
 
 export async function generateMetadata({

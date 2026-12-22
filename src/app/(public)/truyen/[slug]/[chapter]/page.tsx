@@ -18,6 +18,7 @@ import { ReaderShell } from "@/features/reader/reader-shell"
 import { ReaderPageSkeleton } from "@/features/reader/reader-skeleton"
 import { ChapterReportProvider } from "@/features/reports/chapter-report-context"
 import { chapterNumberSchema, type ChapterPayload } from "@/lib/contracts/catalog"
+import { PLACEHOLDER_SLUG, withStaticParamsFallback } from "@/lib/utils/static-params"
 import { getActor } from "@/server/auth/get-actor"
 import {
   getChapter,
@@ -42,13 +43,12 @@ export async function generateStaticParams() {
     limit: 20,
     viOnly: false,
   })
-  return items
-    .filter((novel) => novel.chapterCount > 0)
-    .slice(0, 20)
-    .map((novel) => ({
-      slug: novel.slug,
-      chapter: "chuong-1",
-    }))
+  return withStaticParamsFallback(
+    items
+      .filter((novel) => novel.chapterCount > 0)
+      .map((novel) => ({ slug: novel.slug, chapter: "chuong-1" })),
+    { slug: PLACEHOLDER_SLUG, chapter: "chuong-1" }
+  )
 }
 
 export async function generateMetadata({

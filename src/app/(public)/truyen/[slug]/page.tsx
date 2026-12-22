@@ -25,6 +25,7 @@ import {
   RatingsSectionSkeleton,
 } from "@/features/ratings/ratings-section-loader"
 import type { NovelDetail, TocItem, TocRange } from "@/lib/contracts/catalog"
+import { PLACEHOLDER_SLUG, withStaticParamsFallback } from "@/lib/utils/static-params"
 import { getActor } from "@/server/auth/get-actor"
 import {
   getNovel,
@@ -44,7 +45,10 @@ export async function generateStaticParams() {
     limit: 20,
     viOnly: false,
   })
-  return items.map((novel) => ({ slug: novel.slug }))
+  return withStaticParamsFallback(
+    items.map((novel) => ({ slug: novel.slug })),
+    { slug: PLACEHOLDER_SLUG }
+  )
 }
 
 export async function generateMetadata({
