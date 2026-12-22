@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { appRoleSchema, bannedTermLevelSchema, configKeySchema, trustLevelSchema } from "../schemas/admin";
+import { uuidSchema } from "../schemas/common";
 import { genreSchema } from "./catalog";
 import { publicUserSchema, stickerSchema } from "./community";
 import { modUserProfileSchema } from "./moderation";
@@ -58,6 +59,53 @@ export const adminStatsSchema = z.object({
   db: z.object({ sizeBytes: countSchema, limitBytes: z.int().positive() }),
 });
 
+export const opsAlertsQuerySchema = z.strictObject({
+  status: z.enum(["open", "all"]).default("open"),
+});
+export const acknowledgeOpsAlertInputSchema = z.strictObject({ acknowledged: z.literal(true) });
+
+const opsAlertBaseSchema = z.object({
+  id: uuidSchema,
+  severity: z.literal("warning"),
+  firstSeen: timestampSchema,
+  lastSeen: timestampSchema,
+  count: z.int().positive(),
+  acknowledgedBy: uuidSchema.nullable(),
+  acknowledgedAt: timestampSchema.nullable(),
+});
+export const opsAlertSchema = z.discriminatedUnion("kind", [
+  opsAlertBaseSchema.extend({
+    kind: z.literal("db_capacity"),
+    details: z.object({ sizeBytes: countSchema, limitBytes: z.int().positive() }),
+  }),
+  opsAlertBaseSchema.extend({
+    kind: z.literal("daily_translation_budget"),
+    details: z.object({ date: z.iso.date(), usedChars: countSchema, limitChars: z.int().positive() }),
+  }),
+  opsAlertBaseSchema.extend({
+    kind: z.literal("manual_queue_backlog"),
+    details: z.object({ pendingCount: countSchema, limit: countSchema }),
+  }),
+  opsAlertBaseSchema.extend({
+    kind: z.literal("moderation_queue_overdue"),
+    details: z.object({ overdueCount: countSchema, oldestPendingAt: timestampSchema }),
+  }),
+  opsAlertBaseSchema.extend({
+    kind: z.literal("role_changed"),
+    details: z.object({
+      auditId: z.string().regex(/^[1-9]\d*$/),
+      action: z.enum(["INSERT", "UPDATE", "DELETE"]),
+      role: appRoleSchema,
+      userId: uuidSchema,
+      actorId: uuidSchema.nullable(),
+      changedAt: timestampSchema,
+    }),
+  }),
+]);
+export const opsAlertsSchema = z.object({ items: z.array(opsAlertSchema) });
+
+export type OpsAlert = z.infer<typeof opsAlertSchema>;
+export type OpsAlertsQuery = z.infer<typeof opsAlertsQuerySchema>;
 export type AdminUser = z.infer<typeof adminUserSchema>;
 export type AdminUserPage = z.infer<typeof adminUserPageSchema>;
 export type AdminAuthorRequest = z.infer<typeof adminAuthorRequestSchema>;

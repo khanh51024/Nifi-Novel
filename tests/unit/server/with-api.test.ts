@@ -107,7 +107,23 @@ describe("withApi", () => {
     });
     expect(body).not.toMatch(/raw SQL|private data|stack/);
     if (status === 429) expect(response.headers.get("retry-after")).toBe("60");
-    if (status === 500) expect(log).toHaveBeenCalledWith("API request failed", { requestId, code: "INTERNAL" });
+    if (status === 500) expect(log).toHaveBeenCalledWith(JSON.stringify({
+      level: "error", event: "api_error", code: "INTERNAL", route: "/api/v1/health",
+      status: 500, requestId, userIdHash: null,
+    }));
+  });
+
+  it("logs a returned error without including path parameters, query strings, or response data", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const handler = withApi(() => Response.json({ code: "private-code", detail: "private-detail" }, {
+      status: 429, headers: { "Content-Type": "application/problem+json" },
+    }));
+    const response = await handler(new NextRequest("https://nifi.example/api/v1/novels/private-slug?key=private-value"), {});
+    expect(await response.json()).toMatchObject({ code: "private-code" });
+    expect(warn).toHaveBeenCalledExactlyOnceWith(JSON.stringify({
+      level: "warn", event: "api_error", code: "HTTP_429", route: "/api/v1/novels",
+      status: 429, requestId: response.headers.get("x-request-id"), userIdHash: null,
+    }));
   });
 
   it("uses the database delay for rate limiting when supplied in seconds", async () => {

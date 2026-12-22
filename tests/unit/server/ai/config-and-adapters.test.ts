@@ -109,9 +109,11 @@ describe("adapters without external network calls", () => {
     const events = createOpenRouterAdapter("dummy").streamText({ ...request, model: "group/model:free" }, new AbortController().signal);
     await expect(events.next()).rejects.toMatchObject({ kind: "rate_limited", provider: "openrouter", retryAfterMs: 2_000 });
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledExactlyOnceWith({
-      provider: "openrouter", model: "group/model:free", statusCode: 429, kind: "rate_limited", code: "AI_PROVIDER_ERROR",
-    });
+    expect(warn).toHaveBeenCalledExactlyOnceWith(JSON.stringify({
+      level: "warn", event: "ai_provider_error", code: "AI_PROVIDER_ERROR",
+      route: null, status: null, requestId: null, userIdHash: null,
+      diagnostics: { provider: "openrouter", model: "group/model:free", statusCode: 429, kind: "rate_limited" },
+    }));
   });
 
   it("rejects structured Gemma requests before invoking fetch", async () => {
@@ -122,9 +124,11 @@ describe("adapters without external network calls", () => {
     await expect(createGeminiAdapter("dummy").generateObject({ ...request, model }, z.string(), new AbortController().signal))
       .rejects.toMatchObject({ kind: "config", provider: "gemini" });
     expect(fetch).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledExactlyOnceWith({
-      provider: "gemini", model, statusCode: null, kind: "config", code: "AI_PROVIDER_ERROR",
-    });
+    expect(warn).toHaveBeenCalledExactlyOnceWith(JSON.stringify({
+      level: "warn", event: "ai_provider_error", code: "AI_PROVIDER_ERROR",
+      route: null, status: null, requestId: null, userIdHash: null,
+      diagnostics: { provider: "gemini", model, statusCode: null, kind: "config" },
+    }));
   });
 
   it.each([
@@ -135,9 +139,11 @@ describe("adapters without external network calls", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const adapter = createSdkAdapter("gemini", () => { throw error; });
     await expect(adapter.streamText(request, new AbortController().signal).next()).rejects.toMatchObject({ kind });
-    expect(warn).toHaveBeenCalledExactlyOnceWith({
-      provider: "gemini", model: request.model, statusCode: null, kind, code: "AI_PROVIDER_ERROR",
-    });
+    expect(warn).toHaveBeenCalledExactlyOnceWith(JSON.stringify({
+      level: "warn", event: "ai_provider_error", code: "AI_PROVIDER_ERROR",
+      route: null, status: null, requestId: null, userIdHash: null,
+      diagnostics: { provider: "gemini", model: request.model, statusCode: null, kind },
+    }));
   });
 
   it("logs a gateway timeout and stays silent for a canceled request", async () => {
@@ -147,9 +153,11 @@ describe("adapters without external network calls", () => {
     expect(warn).not.toHaveBeenCalled();
     await expect(adapter.streamText(request, AbortSignal.abort(new AiError("timeout"))).next())
       .rejects.toMatchObject({ kind: "timeout" });
-    expect(warn).toHaveBeenCalledExactlyOnceWith({
-      provider: "gemini", model: request.model, statusCode: null, kind: "timeout", code: "AI_PROVIDER_ERROR",
-    });
+    expect(warn).toHaveBeenCalledExactlyOnceWith(JSON.stringify({
+      level: "warn", event: "ai_provider_error", code: "AI_PROVIDER_ERROR",
+      route: null, status: null, requestId: null, userIdHash: null,
+      diagnostics: { provider: "gemini", model: request.model, statusCode: null, kind: "timeout" },
+    }));
   });
 
   it("returns a deterministic mock rate limit", async () => {

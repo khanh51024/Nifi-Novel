@@ -3,6 +3,7 @@ import "server-only";
 import { APICallError, generateText, NoObjectGeneratedError, NoOutputGeneratedError, Output, streamText, zodSchema,
   type LanguageModel, type LanguageModelUsage, type ModelMessage } from "ai";
 import type { z } from "zod";
+import { writeServerLog } from "@/server/log/logger";
 import { readRetryAfter, throwIfAborted } from "../retry";
 import { AiError, imageParts, type AiCompletion, type AiContent, type AiMessage, type AiProvider, type AiProviderAdapter, type AiRequest } from "../types";
 
@@ -59,7 +60,11 @@ function normalizeError(error: unknown, provider: AiProvider, signal: AbortSigna
   const failure = classifyError(error, provider, model);
   if (failure.kind !== "aborted") {
     const statusCode = APICallError.isInstance(error) ? error.statusCode ?? null : null;
-    console.warn({ provider, model, statusCode, kind: failure.kind, code: "AI_PROVIDER_ERROR" });
+    writeServerLog({
+      level: "warn", event: "ai_provider_error", code: "AI_PROVIDER_ERROR",
+      route: null, status: null, requestId: null, userId: null,
+      diagnostics: { provider, model, statusCode, kind: failure.kind },
+    });
   }
   return failure;
 }

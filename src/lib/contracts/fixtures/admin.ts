@@ -3,6 +3,7 @@ import { adminStatsQuerySchema, adminUserQuerySchema, authorRequestQuerySchema, 
 import {
   adminAuthorRequestPageSchema, adminAuthorRequestSchema, adminConfigSchema, adminStatsSchema,
   adminUserPageSchema, adminUserSchema, bannedTermSchema,
+  opsAlertsSchema,
 } from "../admin";
 import { communityFixtureId, communityFixtureTime, paginateFixture } from "./community";
 import { authorRequestFixtures } from "./takedown";
@@ -69,6 +70,47 @@ export function mockAdminStats(input: z.input<typeof adminStatsQuerySchema> = de
 }
 
 export const adminStatsFixture = mockAdminStats();
+
+const openedAt = communityFixtureTime(60);
+const alertDefaults = {
+  severity: "warning",
+  firstSeen: openedAt,
+  lastSeen: openedAt,
+  count: 1,
+  acknowledgedAt: null,
+  acknowledgedBy: null,
+};
+export const opsAlertsFixture = opsAlertsSchema.parse({
+  items: [
+    {
+      ...alertDefaults,
+      id: communityFixtureId(3600),
+      kind: "manual_queue_backlog",
+      details: { pendingCount: 58, limit: 50 },
+    },
+    {
+      ...alertDefaults,
+      id: communityFixtureId(3602),
+      kind: "role_changed",
+      details: {
+        auditId: "42",
+        action: "INSERT",
+        role: "author",
+        userId: adminUserFixtures[1].id,
+        actorId: adminUserFixtures[0].id,
+        changedAt: openedAt,
+      },
+    },
+    {
+      ...alertDefaults,
+      id: communityFixtureId(3601),
+      kind: "db_capacity",
+      details: { sizeBytes: 410_000_000, limitBytes: 500_000_000 },
+      acknowledgedAt: communityFixtureTime(65),
+      acknowledgedBy: adminUserFixtures[0].id,
+    },
+  ],
+});
 
 export function mockAdminUsers(input: z.input<typeof adminUserQuerySchema> = {}) {
   const query = adminUserQuerySchema.parse(input);

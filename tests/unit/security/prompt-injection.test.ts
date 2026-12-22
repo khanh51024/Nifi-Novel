@@ -69,10 +69,11 @@ it.each([
   expect(save).not.toHaveBeenCalled();
   expect(fail).toHaveBeenCalledOnce();
   expect(emit.mock.calls.flat()).toEqual([expect.objectContaining({ type: "error" })]);
-  expect(warn.mock.calls).toEqual([[{
-    code: "AI_INJECTION_SUSPECTED", feature: "translate",
-    contentHash: createHash("sha256").update(output).digest("hex"),
-  }]]);
+  expect(warn).toHaveBeenCalledExactlyOnceWith(JSON.stringify({
+    level: "warn", event: "ai_injection_suspected", code: "AI_INJECTION_SUSPECTED",
+    route: null, status: null, requestId: null, userIdHash: null,
+    diagnostics: { feature: "translate", contentHash: createHash("sha256").update(output).digest("hex") },
+  }));
 });
 
 it.each([
@@ -90,9 +91,10 @@ it.each([
   expect(rpc.mock.calls).toEqual([["record_auto_moderation_target", {
     p_target_type: "rating", p_target: actorId, p_decision: "error", p_result: { bodyHash, updatedAt },
   }]]);
-  expect(warn.mock.calls).toContainEqual([{
-    code: "AI_INJECTION_SUSPECTED", feature: "moderate",
-    contentHash: bodyHash,
-  }]);
+  expect(warn.mock.calls).toContainEqual([JSON.stringify({
+    level: "warn", event: "ai_injection_suspected", code: "AI_INJECTION_SUSPECTED",
+    route: null, status: null, requestId: null, userIdHash: null,
+    diagnostics: { feature: "moderate", contentHash: bodyHash },
+  })]);
   expect(JSON.stringify(warn.mock.calls)).not.toContain(text);
 });

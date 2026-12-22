@@ -106,9 +106,11 @@ describe("gateway routing and usage", () => {
     expect(record.mock.calls.map(([{ provider, model, status }]) => [provider, model, status])).toEqual([
       ["gemini", "gemini-3.5-flash-lite", "error"], ["gemini", "gemma-4-31b-it", "ok"],
     ]);
-    expect(warn).toHaveBeenCalledExactlyOnceWith({
-      provider: "gemini", model: "gemini-3.5-flash-lite", statusCode: 404, kind: "config", code: "AI_PROVIDER_ERROR",
-    });
+    expect(warn).toHaveBeenCalledExactlyOnceWith(JSON.stringify({
+      level: "warn", event: "ai_provider_error", code: "AI_PROVIDER_ERROR",
+      route: null, status: null, requestId: null, userIdHash: null,
+      diagnostics: { provider: "gemini", model: "gemini-3.5-flash-lite", statusCode: 404, kind: "config" },
+    }));
     expect(JSON.stringify(warn.mock.calls)).not.toContain(detail);
 
     const next = await collect(gateway.stream(options));
