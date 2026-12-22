@@ -38,7 +38,7 @@ Bản nháp 2026-12-22 — chốt ở P6-05a, sau khi P6-03a, P6-04a, P6-04c và
 - [ ] Đặt giới hạn chi tiêu ở nhà cung cấp AI (Gemini, OpenRouter, Grok nếu dùng).
 - [ ] Khóa GIPHY production.
 - [ ] Sao lưu: environment `backup` + 2 secret + `BACKUP_ENABLED=true`, duyệt `actions/upload-artifact` (`docs/ops/backup-restore.md`); chạy tay một lần và xem bước thử khôi phục.
-- [ ] CI: ba job **E2E** xanh trên GitHub Actions.
+- [x] CI: ba job **E2E** xanh trên GitHub Actions (#119, 2026-12-22).
 
 ## 3. Nghe đọc (TTS) trên thiết bị thật 👤
 
@@ -60,5 +60,4 @@ Chạy trên **iOS Safari** và **Android Chrome** với một chương dài. Gh
 
 ## 4. Quyết định đang chờ
 
-- Gỡ `next-themes` khỏi `package.json` (không còn nơi nào import).
 - Lighthouse CI hoặc Vercel Speed Insights để có số đo thật từ người dùng (cần thêm package).
