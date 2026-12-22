@@ -22,6 +22,7 @@ it.each([false, true])("distinguishes isSourceOutdated=%s on stale chapter trans
         paragraphs: translation.paragraphs,
         totalParagraphs: translation.totalParagraphs,
         status: translation.status,
+        provider: "human",
       },
       prev: prevNumber,
       next: nextNumber,

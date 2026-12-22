@@ -112,6 +112,8 @@ export const chapterPayloadSchema = z.object({
     paragraphs: z.array(z.string()),
   }),
   translation: translationSchema.nullable(),
+  // false: bản dịch AI chưa được người hiệu đính, trang đặt noindex và sitemap bỏ qua.
+  isIndexable: z.boolean(),
   prevNumber: chapterNumberSchema.nullable(),
   nextNumber: chapterNumberSchema.nullable(),
 });

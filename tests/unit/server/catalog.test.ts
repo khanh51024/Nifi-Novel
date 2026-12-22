@@ -155,7 +155,7 @@ describe("catalog public reads", () => {
       chapter: { id: chapterId, novelId: id, number: 2, title: "A chapter", label: null, volume: null,
         publishedAt: date, charCount: 18, content: "First.\r\n \r\nSecond." },
       translation: { id: translationId, title: null, paragraphs: { 1: "Đoạn hai." },
-        status: "processing", totalParagraphs: 2 },
+        status: "processing", totalParagraphs: 2, provider: "gemini" },
       prev: 1, next: 5,
     }, null, null);
     expect(await getChapter("truyen-mau", 2)).toMatchObject({

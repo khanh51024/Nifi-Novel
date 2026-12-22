@@ -21,6 +21,7 @@ import { splitParagraphs } from "@/lib/utils/paragraphs";
 import { createPublicClient, getCatalogViewer } from "@/server/db/public-client";
 import { getServiceClient } from "@/server/db/service-client";
 import { ApiProblem } from "@/server/http/errors";
+import { shouldIndexChapter } from "./seo-indexing";
 
 export const CATALOG_CACHE_TAGS = {
   novel: (id: string) => `novel:${id}`,
@@ -84,7 +85,7 @@ const chapterRpcSchema = z.object({
   novel: chapterPayloadSchema.shape.novel.omit({ coverUrl: true }).extend({ coverPath: z.string().nullable() }),
   chapter: chapterPayloadSchema.shape.chapter.omit({ paragraphs: true }).extend({ content: z.string() }),
   translation: z.object(chapterPayloadSchema.shape.translation.unwrap().shape)
-    .omit({ isStale: true, isSourceOutdated: true }).nullable(),
+    .omit({ isStale: true, isSourceOutdated: true }).extend({ provider: z.string().nullable() }).nullable(),
   prev: chapterPayloadSchema.shape.prevNumber,
   next: chapterPayloadSchema.shape.nextNumber,
 }).nullable();
@@ -158,10 +159,17 @@ function publicChapters(client: CatalogClient, novelId: string) {
     .eq("chapter_translations.is_canonical", true).eq("chapter_translations.status", "done");
 }
 
-function publicNovels<Columns extends string>(client: CatalogClient, columns: Columns, includeMature: boolean) {
-  const query = client.from("novels").select(columns)
+interface NovelFilter {
+  eq(column: string, value: string | boolean): NovelFilter;
+  is(column: string, value: null): NovelFilter;
+}
+
+// Kiểu trả về ghi rõ và ép kiểu bên trong: để TypeScript tự suy hoặc so khớp kiểu truy vấn
+// Supabase ở hàm generic được export làm `tsc` incremental tràn bộ nhớ.
+export function onlyPublicNovels<Query extends object>(query: Query, includeMature: boolean): Query {
+  const visible = (query as unknown as NovelFilter)
     .eq("moderation_status", "approved").is("deleted_at", null).eq("author_hidden", false);
-  return includeMature ? query : query.eq("is_mature", false);
+  return (includeMature ? visible : visible.eq("is_mature", false)) as unknown as Query;
 }
 
 function tagCards(rows: { id: string }[]) {
@@ -170,7 +178,7 @@ function tagCards(rows: { id: string }[]) {
 
 async function cardsById(client: CatalogClient, ids: string[], includeMature: boolean): Promise<NovelCard[]> {
   if (ids.length === 0) return [];
-  const rows = await read(publicNovels(client, cardColumns, includeMature).in("id", ids)
+  const rows = await read(onlyPublicNovels(client.from("novels").select(cardColumns), includeMature).in("id", ids)
     .overrideTypes<NovelRow[], { merge: false }>());
   const byId = new Map(rows.map((row) => [row.id, mapCard(client, row)]));
   return ids.flatMap((id) => byId.get(id) ?? []);
@@ -253,7 +261,7 @@ async function getPublicNovel(slug: string): Promise<NovelResult> {
 async function readNovel(client: CatalogClient, slug: string, includeMature: boolean): Promise<NovelResult> {
   const columns = `${cardColumns},description,author_name,published_at,
     uploader:profiles!novels_uploader_id_fkey(id,username,display_name)`;
-  const row = await read(publicNovels(client, columns, includeMature)
+  const row = await read(onlyPublicNovels(client.from("novels").select(columns), includeMature)
     .eq("slug", slug).maybeSingle().overrideTypes<DetailRow | null, { merge: false }>());
 
   if (!row) {
@@ -305,7 +313,7 @@ async function getPublicToc(slug: string, from: number, to: number) {
 
 async function readToc(client: CatalogClient, slug: string, from: number, to: number,
   includeMature: boolean): Promise<TocRange | null> {
-  const novel = await read(publicNovels(client, "id,novel_stats!inner(chapter_count)", includeMature)
+  const novel = await read(onlyPublicNovels(client.from("novels").select("id,novel_stats!inner(chapter_count)"), includeMature)
     .eq("slug", slug).maybeSingle()
     .overrideTypes<{ id: string; novel_stats: { chapter_count: number } } | null, { merge: false }>());
   if (!novel) return null;
@@ -353,6 +361,7 @@ async function readChapter(client: CatalogClient, slug: string, number: number,
     novel: { ...novel, coverUrl: coverUrl(client, coverPath) },
     chapter: { ...chapter, paragraphs: splitParagraphs(content) },
     translation,
+    isIndexable: shouldIndexChapter(row.novel.sourceLang, row.translation),
     prevNumber: row.prev,
     nextNumber: row.next,
   };
@@ -390,7 +399,7 @@ async function readRankings(type: RankingType, limit: number, includeMature: boo
   }
 
   const client = includeMature ? await createServerSupabaseClient() : createPublicClient();
-  const rows = await read(publicNovels(client, cardColumns, includeMature)
+  const rows = await read(onlyPublicNovels(client.from("novels").select(cardColumns), includeMature)
     .gt("featured_until", new Date().toISOString()).order("featured_until", { ascending: false })
     .order("id", { ascending: false }).limit(limit).overrideTypes<NovelRow[], { merge: false }>());
   if (!includeMature) tagCards(rows);
@@ -411,7 +420,7 @@ async function getPublicSimilar(slug: string, limit: number) {
 
 async function readSimilar(client: CatalogClient, slug: string, limit: number,
   includeMature: boolean): Promise<NovelCard[]> {
-  const novel = await read(publicNovels(client, "id", includeMature).eq("slug", slug).maybeSingle());
+  const novel = await read(onlyPublicNovels(client.from("novels").select("id"), includeMature).eq("slug", slug).maybeSingle());
   if (!novel) return [];
   if (!includeMature) cacheTag(CATALOG_CACHE_TAGS.novel(novel.id));
   const result = await read(client.rpc("get_similar_novels", {

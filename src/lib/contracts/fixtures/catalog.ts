@@ -132,6 +132,7 @@ export const chapterFixtures: ChapterPayload[] = novelCardFixtures.flatMap(
         novel: { id, slug, title, coverUrl, sourceLang, isMature },
         chapter: { ...entry, novelId: id, charCount: [...content].length, paragraphs },
         translation,
+        isIndexable: true,
         prevNumber: toc[chapterIndex - 1]?.number ?? null,
         nextNumber: toc[chapterIndex + 1]?.number ?? null,
       };

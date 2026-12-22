@@ -119,6 +119,8 @@ export async function generateMetadata({
     alternates: {
       canonical: `/truyen/${payload.novel.slug}/chuong-${payload.chapter.number}`,
     },
+    // Bản dịch AI chưa hiệu đính: không lập chỉ mục, vẫn cho đi theo liên kết.
+    ...(payload.isIndexable ? {} : { robots: { index: false, follow: true } }),
   }
 }
 
