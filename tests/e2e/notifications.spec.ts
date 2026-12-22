@@ -56,6 +56,8 @@ async function dismissToasts(page: Page) {
       .click()
       .catch(() => {})
   }
+  // Axe đo màu sai khi toast còn đang mờ dần, nên chờ toast biến mất hẳn.
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0)
 }
 
 function createNotificationStubState(options?: {
@@ -507,6 +509,10 @@ test.describe("Notifications, Bell, Settings Tab & System Banners (P4-08)", () =
         "Thông báo, chưa có thông báo mới"
       )
 
+      // Toast có thể hiện sau khi chuông đổi số; chờ nó xuất hiện rồi mới đóng.
+      await expect(
+        page.getByText("Đã đánh dấu tất cả thông báo là đã đọc.")
+      ).toBeVisible()
       await dismissToasts(page)
       await assertNoHorizontalOverflow(page)
       if (browserName !== "firefox") {

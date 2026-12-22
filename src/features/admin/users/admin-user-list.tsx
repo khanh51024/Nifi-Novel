@@ -195,6 +195,8 @@ export function AdminUserList({ currentUserId }: { currentUserId: string }) {
         error instanceof Error ? error : new Error(t("admin.errors.updateRole"))
       setActionAlert(err)
       notify.error(err.message)
+      // Mất kết nối sau khi máy chủ đã ghi: tải lại để vai trò hiển thị đúng thực tế.
+      void queryClient.invalidateQueries({ queryKey: ["admin", "users"] })
     },
   })
 

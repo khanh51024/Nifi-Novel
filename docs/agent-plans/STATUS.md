@@ -83,11 +83,11 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P6-10 | C | done | main | backup + restore-check xong; CI #119 xanh cả 6 job lần đầu (E2E chromium 91, mobile 86, webkit 84, không chập chờn); workflow backup chờ người dùng đặt secret |
 | P6-11 | X | done | main (merge codex/P6-11) | sitemap.xml theo từng truyện + robots.txt; bản dịch AI chưa hiệu đính: noindex và không vào sitemap (bật bằng `SEO_INDEX_AI_TRANSLATIONS`); sửa tsc incremental tràn bộ nhớ; E2E 263 trên Next 16.5.3 |
 | P6-05a | C+U | review | main | phần trong repo xong (pgTAP 2637, audit sạch, rà soát bảo mật P6-01c); chờ người dùng: cloud + TTS iOS/Android |
-| P7-00 | C | done | main | ngân sách JS 320 KB + kiểm trong CI; hạn mức đọc thuật ngữ 90/phút/tài khoản; Speed Insights chỉ bật trên Vercel, lọc URL riêng tư |
-| P7-01 | X | todo | codex/P7-01-storage | dọn bản dịch cũ, nén, chỉ mục; CSV 2.000 dòng |
+| P7-00 | C | done | main | WebKit: 2 bài hỏng ở gate, chạy lại đạt (toast: lỗi bài test, đã sửa; admin-users: máy chủ ghi 200 nhưng UI không nhận phản hồi, KHÔNG tái hiện được 9/9, đã cho tải lại khi lỗi) · ngân sách JS 320 KB + kiểm trong CI; hạn mức đọc thuật ngữ 90/phút/tài khoản; Speed Insights chỉ bật trên Vercel, lọc URL riêng tư |
+| P7-01 | X | doing | codex/P7-01-storage | dọn bản dịch cũ, nén, chỉ mục; CSV 2.000 dòng |
 | P7-02 | X | todo | codex/P7-02-translation-profile | chờ P7-01 |
 | P7-03 | X | todo | codex/P7-03-private-translation | chờ P7-02 |
-| P7-04 | G | todo | ag/P7-04-offline | |
+| P7-04 | G | doing | ag/P7-04-offline | |
 | P7-05 | G | todo | ag/P7-05-long-chapter-worker | chờ P7-04 |
 | P7-06 | G | todo | ag/P7-06-translation-profile-ui | chờ P7-03, P7-05 |
 
