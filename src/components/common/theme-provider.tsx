@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { THEME_STORAGE_KEY } from "@/server/security/headers"
+import { THEME_STORAGE_KEY } from "@/lib/security/inline-scripts"
 
 export type ThemePreference = "system" | "light" | "dark" | "sepia"
 export type ResolvedTheme = "light" | "dark" | "sepia"

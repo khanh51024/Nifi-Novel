@@ -16,7 +16,7 @@ import { SiteFooter } from "@/components/layout/site-footer"
 import { SiteHeader } from "@/components/layout/site-header"
 import { SkipLink } from "@/components/layout/skip-link"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { THEME_INIT_SCRIPT } from "@/server/security/headers"
+import { THEME_INIT_SCRIPT } from "@/lib/security/inline-scripts"
 import "./globals.css"
 
 const uiSans = Be_Vietnam_Pro({

@@ -7,6 +7,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import nextConfig from "../../../next.config";
 import { config, proxy } from "@/proxy";
+import { cspHeader, cspReportOnlyHeader } from "@/server/security/headers";
 
 const { createServerClient, getClaims } = vi.hoisted(() => {
   const getClaims = vi.fn();
@@ -20,10 +21,10 @@ const { createServerClient, getClaims } = vi.hoisted(() => {
 vi.mock("@supabase/ssr", () => ({ createServerClient }));
 
 const origin = "https://nifi.example";
-const reportOnly = "Content-Security-Policy-Report-Only";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("CSP_REPORT_ONLY", undefined);
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "mock-publishable-key");
   getClaims.mockResolvedValue({ data: { claims: { sub: "user-id", aal: "aal2" } }, error: null });
@@ -35,11 +36,18 @@ afterEach(() => {
 });
 
 describe("security headers and route matching", () => {
-  it.each(["/", "/truyen/mau", "/truyen/mau/chuong-1", "/moderation", "/api/v1/health", "/_next/static/app.js"])(
+  it.each([
+    ["/", true],
+    ["/truyen/mau", true],
+    ["/truyen/mau/chuong-1", true],
+    ["/moderation", true],
+    ["/api/v1/health", false],
+    ["/_next/static/app.js", false],
+  ])(
     "serves static security headers on %s",
-    async (path) => {
+    async (path, matches) => {
       const url = origin + path;
-      expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(path.startsWith("/truyen/"));
+      expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(matches);
 
       const { headers } = await unstable_getResponseFromNextConfig({ nextConfig, url });
       expect(nextConfig.poweredByHeader).toBe(false);
@@ -49,10 +57,8 @@ describe("security headers and route matching", () => {
       expect(headers.get("Permissions-Policy")).toBe("camera=(), microphone=(), geolocation=()");
       expect(headers.get("Cross-Origin-Opener-Policy")).toBe("same-origin");
       expect(headers.get("X-Frame-Options")).toBe("DENY");
-      expect(headers.get(reportOnly)).toContain("script-src 'self'");
-      expect(headers.get(reportOnly)).toContain("http://127.0.0.1:54321");
-      expect(headers.get(reportOnly)).not.toMatch(/'nonce-|'unsafe-inline'/);
-      expect(headers.has("Content-Security-Policy")).toBe(false);
+      expect(headers.has(cspHeader)).toBe(false);
+      expect(headers.has(cspReportOnlyHeader)).toBe(false);
       expect(headers.has("Cache-Control")).toBe(false);
     },
   );
@@ -64,7 +70,8 @@ describe("security headers and route matching", () => {
     const url = origin + path;
     expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(true);
     const { headers } = await unstable_getResponseFromNextConfig({ nextConfig, url });
-    expect(headers.has(reportOnly)).toBe(false);
+    expect(headers.has(cspHeader)).toBe(false);
+    expect(headers.has(cspReportOnlyHeader)).toBe(false);
     expect(headers.get("X-Frame-Options")).toBe("DENY");
   });
 });
@@ -83,6 +90,8 @@ describe("public novel slug redirects", () => {
       .toEqual([["/rest/v1/novels", "eq.slug-cu"], ["/rest/v1/novel_slug_history", "eq.slug-cu"]]);
     expect(fetch.mock.calls[0][1].headers).toEqual({ apikey: "mock-publishable-key" });
     expect(response.headers.has("cache-control")).toBe(false);
+    expect(response.headers.has(cspHeader)).toBe(false);
+    expect(response.headers.has(cspReportOnlyHeader)).toBe(false);
     expect(getClaims).not.toHaveBeenCalled();
   });
 
@@ -94,8 +103,10 @@ describe("public novel slug redirects", () => {
     const request = new NextRequest(origin + "/truyen/slug-khong-co");
     const first = await proxy(request);
     expect(first.headers.get("x-middleware-next")).toBe("1");
-    expect(first.headers.has("x-middleware-request-x-nonce")).toBe(false);
-    expect(first.headers.has("cache-control")).toBe(false);
+    const nonce = first.headers.get("x-middleware-request-x-nonce");
+    expect(nonce).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+    expect(first.headers.get(cspHeader)).toContain(`'nonce-${nonce}' 'strict-dynamic'`);
+    expect(first.headers.get("cache-control")).toBe("private, no-store");
     await proxy(request);
     expect(fetch).toHaveBeenCalledTimes(2);
     now.mockReturnValue(310_000);
@@ -124,18 +135,36 @@ describe("proxy", () => {
         headers: { "x-nonce": "client-value", "Content-Security-Policy": "default-src *" },
       }));
       const nonce = response.headers.get("x-middleware-request-x-nonce");
-      const policy = response.headers.get(reportOnly);
+      const policy = response.headers.get(cspHeader);
 
       expect(nonce).toMatch(/^[A-Za-z0-9+/]{22}==$/);
       expect(policy).toContain(`script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`);
       expect(policy).toContain(`style-src 'self' 'nonce-${nonce}'`);
       expect(response.headers.get("x-middleware-request-content-security-policy")).toBe(policy);
-      expect(response.headers.has("Content-Security-Policy")).toBe(false);
+      expect(response.headers.has(cspReportOnlyHeader)).toBe(false);
       expect(response.headers.get("Cache-Control")).toBe("private, no-store");
       return nonce;
     }
 
     expect(await nonceForRequest()).not.toBe(await nonceForRequest());
+  });
+
+  it.each([
+    [undefined, cspHeader, cspReportOnlyHeader],
+    ["1", cspReportOnlyHeader, cspHeader],
+  ])("sets the public document's CSP with CSP_REPORT_ONLY=%j", async (mode, active, inactive) => {
+    vi.stubEnv("CSP_REPORT_ONLY", mode);
+    const response = await proxy(new NextRequest(origin + "/"));
+    const nonce = response.headers.get("x-middleware-request-x-nonce");
+    const policy = response.headers.get(active);
+
+    expect(nonce).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+    expect(policy).toContain(`script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`);
+    expect(policy).toContain("http://127.0.0.1:54321");
+    expect(response.headers.get("x-middleware-request-content-security-policy")).toBe(policy);
+    expect(response.headers.has(inactive)).toBe(false);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(getClaims).not.toHaveBeenCalled();
   });
 
   it("redirects an unauthenticated request to sign-in with a relative return path", async () => {

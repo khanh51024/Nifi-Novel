@@ -8,7 +8,7 @@ import {
   type ReaderSettings,
 } from "@/lib/contracts/library"
 import { readerSettingsSchema } from "@/lib/schemas/library"
-import { READER_SETTINGS_STORAGE_KEY } from "@/server/security/headers"
+import { READER_SETTINGS_STORAGE_KEY } from "@/lib/security/inline-scripts"
 
 export { READER_SETTINGS_STORAGE_KEY }
 

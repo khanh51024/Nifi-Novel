@@ -151,7 +151,7 @@ test.describe("CSP production", () => {
     await expect(page).toHaveTitle(/Studio|Truyện của tôi/i)
     // There is no index page for /me.
     await openDocument(page, "/me/lich-su")
-    await expect(page.getByRole("heading", { name: "Lịch sử đọc" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Lịch sử đọc", exact: true })).toBeVisible()
   })
 
   for (const { path, email, heading } of [
