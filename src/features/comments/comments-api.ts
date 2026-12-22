@@ -88,8 +88,8 @@ export function shouldRetryCommunityQuery(
 ): boolean {
   if (failureCount >= 2) return false
   if (error instanceof CommunityApiError) {
-    const { status } = error.problem
-    return status === 0 || status === 503
+    const { status, code } = error.problem
+    return status === 0 || (status === 503 && code !== "MAINTENANCE")
   }
   return false
 }

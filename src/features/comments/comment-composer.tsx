@@ -16,6 +16,7 @@ import { cn } from "cn"
 import { InlineAlert } from "@/components/common/inline-alert"
 import { notify } from "@/components/common/notify"
 import { Spinner } from "@/components/common/spinner"
+import { usePublicFeatureFlags } from "@/components/common/use-public-feature-flags"
 import { formatNumber, t } from "@/components/i18n/t"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -172,8 +173,10 @@ export function CommentComposer({
   const [mediaTab, setMediaTab] = React.useState<"gif" | "sticker">("sticker")
   const [giphyBlocked, setGiphyBlocked] = React.useState(false)
 
+  const { giphy: giphyEnabled } = usePublicFeatureFlags()
   const hasGiphyKey = isGiphyConfigured()
-  const gifAvailable = hasGiphyKey && !giphyBlocked
+  const gifAvailable = hasGiphyKey && giphyEnabled && !giphyBlocked
+  const effectiveMediaTab = gifAvailable ? mediaTab : "sticker"
 
   // Track Idempotency-Key per unique content payload; reuse only when retrying the exact same payload.
   const idempotencyRef = React.useRef<{
@@ -382,12 +385,18 @@ export function CommentComposer({
       onCreateError(tempId)
       if (error instanceof CommunityApiError) {
         setSubmitError(error.message)
-        if (error.problem.code === "NETWORK" || error.problem.status >= 500) {
+        if (
+          error.problem.code === "RATE_LIMITED" ||
+          error.problem.code === "MAINTENANCE"
+        ) {
+          notify.fromProblem(error.problem)
+        } else if (
+          error.problem.code === "NETWORK" ||
+          error.problem.status >= 500
+        ) {
           notify.fromProblem(error.problem, () => {
             void submitCurrentComment()
           })
-        } else if (error.problem.code === "RATE_LIMITED") {
-          notify.fromProblem(error.problem)
         }
       } else {
         const fallback = t("comments.errors.create")
@@ -580,10 +589,10 @@ export function CommentComposer({
                   size="sm"
                   aria-label={t("comments.sticker.buttonLabel")}
                   aria-haspopup="dialog"
-                  aria-expanded={mediaOpen && mediaTab === "sticker"}
+                  aria-expanded={mediaOpen && effectiveMediaTab === "sticker"}
                   onClick={(event) => {
                     activeMediaTriggerRef.current = event.currentTarget
-                    if (mediaOpen && mediaTab === "sticker") {
+                    if (mediaOpen && effectiveMediaTab === "sticker") {
                       setMediaOpen(false)
                       return
                     }
@@ -618,7 +627,7 @@ export function CommentComposer({
               className="w-[19.5rem] p-3 data-closed:animate-none data-open:animate-none sm:w-[21.5rem]"
             >
               <MediaPickerPanel
-                activeTab={mediaTab}
+                activeTab={effectiveMediaTab}
                 onTabChange={setMediaTab}
                 gifAvailable={gifAvailable}
                 onGiphyUnavailable={handleGiphyUnavailable}

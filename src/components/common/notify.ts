@@ -52,6 +52,8 @@ export function getProblemMessage(problem: ApiProblem): string {
       return t("errors.TRANSLATION_IN_PROGRESS")
     case "AI_UNAVAILABLE":
       return t("errors.AI_UNAVAILABLE")
+    case "MAINTENANCE":
+      return t("errors.MAINTENANCE")
     case "INTERNAL":
       return problem.requestId
         ? t("errors.INTERNAL", { requestId: problem.requestId })
@@ -111,7 +113,10 @@ export const notify = {
       id: problem.code,
       requestId: problem.code === "INTERNAL" ? undefined : problem.requestId,
       action:
-        retry && problem.code !== "FORBIDDEN" && problem.code !== "UNAUTHENTICATED"
+        retry &&
+        problem.code !== "FORBIDDEN" &&
+        problem.code !== "UNAUTHENTICATED" &&
+        problem.code !== "MAINTENANCE"
           ? {
               label: t("common.actions.retry"),
               onClick: retry,

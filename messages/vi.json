@@ -122,6 +122,10 @@
     "NETWORK": "Không có kết nối mạng. Thay đổi sẽ được gửi khi có mạng lại.",
     "UNKNOWN": "Đã có lỗi không xác định. Vui lòng thử lại."
   },
+  "maintenance": {
+    "bannerTitle": "Hệ thống đang bảo trì",
+    "bannerMessage": "Bạn vẫn có thể đọc truyện bình thường; các thao tác gửi dữ liệu tạm thời bị khóa."
+  },
   "auth": {
     "meta": {
       "signInTitle": "Đăng nhập",

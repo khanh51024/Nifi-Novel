@@ -217,7 +217,10 @@ export function CommentItem({
     } catch (error) {
       if (error instanceof CommunityApiError) {
         setEditError(error.message)
-        if (error.problem.code === "RATE_LIMITED") {
+        if (
+          error.problem.code === "RATE_LIMITED" ||
+          error.problem.code === "MAINTENANCE"
+        ) {
           notify.fromProblem(error.problem)
         }
       } else {

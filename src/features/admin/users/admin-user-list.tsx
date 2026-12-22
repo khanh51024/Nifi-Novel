@@ -261,6 +261,11 @@ export function AdminUserList({ currentUserId }: { currentUserId: string }) {
       setBanError(err)
       if (error instanceof ModApiError && error.isRateLimited) {
         notify.warning(err.message)
+      } else if (
+        error instanceof ModApiError &&
+        error.problem.code === "MAINTENANCE"
+      ) {
+        notify.fromProblem(error.problem)
       }
     },
   })
@@ -831,6 +836,7 @@ export function AdminUserList({ currentUserId }: { currentUserId: string }) {
         userId={banTarget?.id ?? ""}
         displayName={banTarget?.displayName ?? ""}
         isAdmin={true}
+        nextPath={USERS_NEXT_PATH}
         isSubmitting={banMutation.isPending}
         error={banError}
         onOpenChange={(open) => {

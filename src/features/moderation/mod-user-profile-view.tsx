@@ -148,6 +148,11 @@ export function ModUserProfileView({
       }
       if (error instanceof ModApiError && error.isRateLimited) {
         notify.warning(error.message)
+      } else if (
+        error instanceof ModApiError &&
+        error.problem.code === "MAINTENANCE"
+      ) {
+        notify.fromProblem(error.problem)
       }
       setActionError(
         error instanceof Error ? error : new Error(t("mod.errors.userAction"))
@@ -603,6 +608,7 @@ export function ModUserProfileView({
         userId={userId}
         displayName={user.displayName}
         isAdmin={isAdmin}
+        nextPath={nextPath}
         isSubmitting={userActionMutation.isPending}
         error={actionError}
         onOpenChange={(open) => {
