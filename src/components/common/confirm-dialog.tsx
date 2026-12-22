@@ -28,6 +28,7 @@ export interface ConfirmDialogProps {
   destructive?: boolean
   requireTyping?: string
   loading?: boolean
+  returnFocusToRef?: React.RefObject<HTMLElement | null>
   onConfirm: () => unknown
 }
 
@@ -42,6 +43,7 @@ export function ConfirmDialog({
   destructive = false,
   requireTyping,
   loading = false,
+  returnFocusToRef,
   onConfirm,
 }: ConfirmDialogProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false)
@@ -81,6 +83,13 @@ export function ConfirmDialog({
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           cancelRef.current?.focus()
+        }}
+        onCloseAutoFocus={(event) => {
+          const trigger = returnFocusToRef?.current
+          if (trigger && trigger.isConnected) {
+            event.preventDefault()
+            trigger.focus()
+          }
         }}
       >
         <AlertDialogHeader>

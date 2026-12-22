@@ -577,6 +577,7 @@ export interface DisplaySettingsPanelProps {
   onOpenChange: (open: boolean) => void
   sourceLang: ChapterPayload["novel"]["sourceLang"]
   hasTranslation: boolean
+  returnFocusToRef?: React.RefObject<HTMLElement | null>
 }
 
 export function DisplaySettingsPanel({
@@ -584,6 +585,7 @@ export function DisplaySettingsPanel({
   onOpenChange,
   sourceLang,
   hasTranslation,
+  returnFocusToRef,
 }: DisplaySettingsPanelProps) {
   const [isMobile, setIsMobile] = React.useState(false)
   React.useEffect(() => {
@@ -599,6 +601,13 @@ export function DisplaySettingsPanel({
       <SheetContent
         side={isMobile ? "bottom" : "right"}
         className="max-h-[85vh] overflow-y-auto sm:max-h-screen sm:w-96 sm:max-w-sm"
+        onCloseAutoFocus={(event) => {
+          const trigger = returnFocusToRef?.current
+          if (trigger && trigger.isConnected) {
+            event.preventDefault()
+            trigger.focus()
+          }
+        }}
       >
         <SheetHeader className="border-b border-border pb-3">
           <SheetTitle>{t("reader.settingsTitle")}</SheetTitle>

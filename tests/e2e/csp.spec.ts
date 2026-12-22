@@ -141,6 +141,8 @@ test.describe("CSP production", () => {
       })
     })
     await openDocument(page, novelPath)
+    // The comments bundle loads when the section comes near the viewport.
+    await page.locator("#comments-section").scrollIntoViewIfNeeded()
     await page.getByRole("button", { name: "Chèn emoji" }).first().click()
     await expect(page.getByRole("gridcell", { name: /mặt cười toe toét/i })).toBeVisible()
   })

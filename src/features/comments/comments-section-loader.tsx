@@ -1,9 +1,7 @@
-import { getActor } from "@/server/auth/get-actor"
-import {
-  CommentsListSkeleton,
-  CommentsSection,
-} from "@/features/comments/comments-section"
+import { CommentSkeleton } from "@/components/common/skeletons"
 import { Skeleton } from "@/components/ui/skeleton"
+import { CommentsLazyMount } from "@/features/comments/comments-lazy-mount"
+import { getActor } from "@/server/auth/get-actor"
 
 export function CommentsSectionSkeleton({ className }: { className?: string }) {
   return (
@@ -19,7 +17,11 @@ export function CommentsSectionSkeleton({ className }: { className?: string }) {
         <Skeleton className="h-8 w-36 rounded-lg" />
       </div>
       <Skeleton className="h-28 w-full rounded-xl" />
-      <CommentsListSkeleton />
+      <div className="space-y-3">
+        <CommentSkeleton />
+        <CommentSkeleton />
+        <CommentSkeleton />
+      </div>
     </div>
   )
 }
@@ -42,7 +44,7 @@ export async function CommentsSectionLoader({
   const actor = await getActor()
 
   return (
-    <CommentsSection
+    <CommentsLazyMount
       key={`${novelId}:${chapterId ?? "novel"}`}
       novelId={novelId}
       chapterId={chapterId}

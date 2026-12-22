@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import {
   ArrowLeftIcon,
@@ -15,10 +16,13 @@ import { formatNumber, t } from "@/components/i18n/t"
 import { Button } from "@/components/ui/button"
 import { BookmarkButton } from "@/features/reader/bookmark-button"
 import { useChapterSession } from "@/features/reader/reader-session-store"
-import {
-  ReportDialog,
-  useOptionalChapterReportContext,
-} from "@/features/reports"
+import { useOptionalChapterReportContext } from "@/features/reports/chapter-report-context"
+
+const ReportDialog = dynamic(
+  () =>
+    import("@/features/reports/report-dialog").then((mod) => mod.ReportDialog),
+  { ssr: false }
+)
 
 export interface ReaderToolbarProps {
   novelSlug: string
@@ -51,6 +55,7 @@ export function ReaderToolbar({
   const reportContext = useOptionalChapterReportContext()
   const chapterSession = useChapterSession(reportContext?.chapterId ?? "")
   const [reportOpen, setReportOpen] = React.useState(false)
+  const [reportMounted, setReportMounted] = React.useState(false)
   const reportTriggerRef = React.useRef<HTMLButtonElement>(null)
 
   return (
@@ -133,7 +138,10 @@ export function ReaderToolbar({
               className="min-h-9 min-w-9 text-current hover:bg-current/10"
               onClick={() => {
                 onRevealBars()
-                setReportOpen(true)
+                React.startTransition(() => {
+                  setReportMounted(true)
+                  setReportOpen(true)
+                })
               }}
             />
           ) : null}
@@ -176,7 +184,7 @@ export function ReaderToolbar({
         />
       </div>
 
-      {reportContext ? (
+      {reportContext && reportMounted ? (
         <ReportDialog
           open={reportOpen}
           onOpenChange={setReportOpen}

@@ -16,7 +16,7 @@ import {
 import { ReaderPersonalSync } from "@/features/reader/reader-personal-sync"
 import { ReaderShell } from "@/features/reader/reader-shell"
 import { ReaderPageSkeleton } from "@/features/reader/reader-skeleton"
-import { ChapterReportProvider } from "@/features/reports"
+import { ChapterReportProvider } from "@/features/reports/chapter-report-context"
 import { chapterNumberSchema, type ChapterPayload } from "@/lib/contracts/catalog"
 import { getActor } from "@/server/auth/get-actor"
 import {

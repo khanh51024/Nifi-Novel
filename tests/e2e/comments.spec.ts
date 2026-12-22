@@ -1538,4 +1538,29 @@ test.describe("Comments, media pickers & violation reports (P4-02)", () => {
         .catch(() => {})
     }
   })
+
+  test("Tab navigation loads the deferred comments section without scrolling", async ({
+    page,
+  }) => {
+    const { featuredNovel } = CATALOG_E2E_DATA
+    await page.setViewportSize({ width: 390, height: 320 })
+    await page.goto(
+      `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.firstChapter.number}`
+    )
+    // The short viewport keeps the section off screen at first load.
+    const focusable = page.locator(
+      "#comments-section :is(a[href], button, textarea)"
+    )
+    await expect(page.locator("#comments-section")).toBeAttached()
+    await expect(page.locator("#comments-section")).not.toBeInViewport()
+    await expect(focusable).toHaveCount(0)
+    const section = await page.locator("#comments-section").elementHandle()
+
+    await expect(async () => {
+      await page.keyboard.press("Tab")
+      await expect(focusable.first()).toBeAttached({ timeout: 1_000 })
+    }).toPass({ timeout: 15_000 })
+    // Swapping the content must keep the section node, or scrolling to it can fail.
+    expect(await section?.evaluate((node) => node.isConnected)).toBe(true)
+  })
 })
