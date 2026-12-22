@@ -20,8 +20,10 @@ Bản nháp 2026-12-22 — chốt ở P6-05a, sau khi P6-03a, P6-04a, P6-04c và
 | Chế độ bảo trì | ✅ | P6-08: banner + 503 cho thao tác ghi, thử thật trên local 2026-12-22 |
 | Sao lưu + thử khôi phục | 🟡 | `scripts/ops/restore-check.sh` đạt cục bộ (81 bảng, 526 hàng); workflow chưa chạy trên cloud: mục 2 |
 | Core Web Vitals | 🟡 | Đo lab ở P6-03a (`docs/perf/P6-03.md`) |
-| Cảnh báo vận hành §11.3 | 🟡 | P6-04a/P6-04c |
-| `pnpm audit` mức cao, Next bản vá mới nhất | 🟡 | Job `audit` trong CI; Next hiện 16.5.1 — cần tra bản mới nhất |
+| Cảnh báo vận hành §11.3 | ✅ | P6-04a, P6-04c; thử thật trên local 2026-12-22: cảnh báo sinh ra, admin xác nhận, có audit log |
+| Build khi DB chưa có truyện (lần triển khai đầu) | ✅ | `generateStaticParams` có tham số giữ chỗ; build và chạy thử trên DB rỗng 2026-12-22 |
+| `sitemap.xml`, `robots.txt` §6.6 | 🟡 | P6-11 đang làm |
+| `pnpm audit` mức cao, Next bản vá mới nhất | 🟡 **chặn phát hành** | `pnpm audit --prod` sạch (2026-12-22) nhưng Next đang 16.5.1; 16.5.2 vá 5 lỗ hổng mức cao, 3 mức trung bình (audit chưa có dữ liệu). Cần lên 16.5.3 cùng `eslint-config-next` |
 | `/security-review` toàn bộ P6 (P6-01c) | 🟡 | Chạy sau khi mọi task P6 đã merge |
 
 ## 2. Người dùng làm trên cloud 👤
