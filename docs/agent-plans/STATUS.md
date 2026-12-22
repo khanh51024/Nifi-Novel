@@ -79,7 +79,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P6-04a | X | todo | codex/P6-04a-monitoring | cảnh báo §11.3 (pg_cron, ops_alerts), log JSON, API /admin/alerts |
 | P6-03a | G | todo | ag/P6-03a-performance | ngân sách JS 150 KB, CWV lab, tối ưu |
 | P6-04c | G | todo | ag/P6-04c-admin-alerts | dep P6-04a · UI cảnh báo /admin |
-| P6-10 | C | todo | main | dep P6-09 · CI E2E + backup pg_dump + thử khôi phục (P6-04b) |
+| P6-10 | C | doing | main | backup + restore-check xong; job CI `e2e` (matrix chromium/mobile/webkit, mỗi project một runner) đã viết — chờ lượt CI đầu tiên xanh |
 | P6-05a | C+U | todo | main | dep tất cả · checklist §11.4, /security-review (P6-01c), TTS iOS/Android |
 
 ## Nhật ký quyết định

@@ -91,3 +91,58 @@ jobs:
       - name: Stop Supabase
         if: always()
         run: pnpm exec supabase stop --no-backup
+
+  e2e:
+    # Mỗi project một runner (song song, DB riêng) — nhanh hơn và không tranh CPU/RAM như chạy chung.
+    # Firefox không chạy ở CI: axe làm crash renderer (P6-09); chạy cục bộ với --workers=2.
+    name: E2E (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: chromium, browser: chromium }
+          - { project: mobile, browser: chromium }
+          - { project: webkit, browser: webkit }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start Supabase local (db, auth, rest, storage, kong)
+        run: |
+          set -o pipefail
+          pnpm exec supabase start -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > supabase-start.log 2>&1
+          pnpm exec supabase db reset >> supabase-start.log 2>&1
+      - name: Lấy khóa Supabase local (sinh trong runner, không phải secret thật)
+        run: |
+          set -euo pipefail
+          eval "$(pnpm exec supabase status -o env 2>/dev/null | grep -E '^(API_URL|PUBLISHABLE_KEY|SECRET_KEY)=')"
+          echo "::add-mask::$SECRET_KEY"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
+            echo "SUPABASE_SECRET_KEY=$SECRET_KEY"
+          } >> "$GITHUB_ENV"
+      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - name: Playwright trên bản build (reporter "github" → annotation khi lỗi)
+        run: pnpm exec playwright test --project=${{ matrix.project }}
+        env:
+          E2E_PROD: "1"
+      - name: Tóm tắt lỗi Supabase thành annotation
+        if: failure()
+        run: |
+          {
+            printf '::error title=supabase::'
+            tail -n 40 supabase-start.log | grep -viE 'key|secret|jwt|password' | tr -d '\r' \
+              | awk 'BEGIN{ORS="%0A"} {gsub(/%/,"%25"); print}'
+            echo
+          } || true
+          docker ps -a --format '{{.Names}} {{.Status}}' | sed 's/^/::warning title=container::/'
+      - name: Stop Supabase
+        if: always()
+        run: pnpm exec supabase stop --no-backup
