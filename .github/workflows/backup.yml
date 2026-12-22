@@ -25,11 +25,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: backup
-    env:
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    # Secret chỉ đặt ở bước cần dùng: action bên ngoài và script cài package không đọc được.
     steps:
       - name: Kiểm tra secret
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           [ -n "$SUPABASE_DB_URL" ] || { echo "::error::Thiếu secret SUPABASE_DB_URL"; exit 1; }
           [ -n "$BACKUP_PASSPHRASE" ] || { echo "::error::Thiếu secret BACKUP_PASSPHRASE"; exit 1; }
@@ -42,6 +43,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Dump roles, schema, data
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
           mkdir -p backup
@@ -57,6 +60,8 @@ jobs:
           DUMP_FILE=backup/data.sql bash scripts/ops/restore-check.sh
 
       - name: Mã hóa
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           set -euo pipefail
           stamp="$(date -u +%Y%m%dT%H%MZ)"
