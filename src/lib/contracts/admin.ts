@@ -96,6 +96,8 @@ export const opsAlertSchema = z.discriminatedUnion("kind", [
       auditId: z.string().regex(/^[1-9]\d*$/),
       action: z.enum(["INSERT", "UPDATE", "DELETE"]),
       role: appRoleSchema,
+      userId: uuidSchema,
+      actorId: uuidSchema.nullable(),
       changedAt: timestampSchema,
     }),
   }),

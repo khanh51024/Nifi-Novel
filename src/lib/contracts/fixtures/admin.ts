@@ -90,6 +90,19 @@ export const opsAlertsFixture = opsAlertsSchema.parse({
     },
     {
       ...alertDefaults,
+      id: communityFixtureId(3602),
+      kind: "role_changed",
+      details: {
+        auditId: "42",
+        action: "INSERT",
+        role: "author",
+        userId: adminUserFixtures[1].id,
+        actorId: adminUserFixtures[0].id,
+        changedAt: openedAt,
+      },
+    },
+    {
+      ...alertDefaults,
       id: communityFixtureId(3601),
       kind: "db_capacity",
       details: { sizeBytes: 410_000_000, limitBytes: 500_000_000 },

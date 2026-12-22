@@ -19,6 +19,8 @@ revoke all on private.ops_alerts from public, anon, authenticated, service_role;
 
 create unique index ops_alerts_open_dedupe_idx on private.ops_alerts (dedupe_key)
   where acknowledged_at is null;
+create index ops_alerts_acknowledged_dedupe_idx on private.ops_alerts (dedupe_key, acknowledged_at)
+  where acknowledged_at is not null and kind <> 'role_changed';
 -- A role change is a discrete audit event, even if a later scan sees it again after acknowledgment.
 create unique index ops_alerts_role_event_idx on private.ops_alerts (dedupe_key)
   where kind = 'role_changed';
@@ -44,6 +46,7 @@ declare
   v_overdue_count bigint;
   v_oldest_at timestamptz;
   v_cutoff timestamptz := v_now - interval '48 hours';
+  v_role_cutoff timestamptz := v_now - interval '1 hour';
 begin
   select greatest(coalesce((
     select (c.value #>> '{}')::bigint from public.app_config c where c.key = 'db.limit_bytes'
@@ -64,6 +67,9 @@ begin
   into v_manual_count, v_overdue_count, v_oldest_at
   from public.moderation_queue q where q.status = 'pending';
 
+  -- Serialize the scan with acknowledgments so the cooldown sees committed changes.
+  lock table private.ops_alerts in exclusive mode;
+
   insert into private.ops_alerts as a (kind, dedupe_key, details, first_seen, last_seen)
   select observation.kind, observation.dedupe_key, observation.details, v_now, v_now
   from (values
@@ -77,6 +83,12 @@ begin
       jsonb_build_object('overdueCount', v_overdue_count, 'oldestPendingAt', v_oldest_at))
   ) as observation(kind, dedupe_key, exceeded, details)
   where observation.exceeded
+    and not exists (
+      select 1 from private.ops_alerts acknowledged
+      where acknowledged.dedupe_key = observation.dedupe_key
+        and acknowledged.kind <> 'role_changed'
+        and acknowledged.acknowledged_at >= v_now - interval '24 hours'
+    )
   on conflict (dedupe_key) where acknowledged_at is null do update
   set count = a.count + 1,
       last_seen = greatest(a.last_seen, excluded.last_seen),
@@ -88,17 +100,23 @@ begin
     'auditId', a.id::text,
     'action', a.action,
     'role', coalesce(a.new_data ->> 'role', a.old_data ->> 'role'),
+    'userId', coalesce(a.new_data ->> 'user_id', a.old_data ->> 'user_id'),
+    'actorId', a.actor_id,
     'changedAt', a.created_at
   ), v_now, v_now
   from private.audit_log a
   where a.table_name = 'user_roles' and a.action in ('INSERT', 'UPDATE', 'DELETE')
-    and a.created_at > v_now - interval '15 minutes' and a.created_at <= v_now
+    and a.created_at > v_role_cutoff and a.created_at <= v_now
     -- A default reader row created during signup is provisioning, rather than a role change.
     and not (a.actor_id is null and a.action = 'INSERT' and a.new_data ->> 'role' = 'reader')
     and (a.action <> 'UPDATE'
       or a.old_data ->> 'role' is distinct from a.new_data ->> 'role'
       or a.old_data ->> 'user_id' is distinct from a.new_data ->> 'user_id')
   on conflict do nothing;
+
+  delete from private.ops_alerts a
+  where a.acknowledged_at < v_now - interval '90 days'
+    and (a.kind <> 'role_changed' or (a.details ->> 'changedAt')::timestamptz <= v_role_cutoff);
 end $$;
 
 create function private.ops_alert_json(a private.ops_alerts) returns jsonb
@@ -123,9 +141,16 @@ begin
 
   return (
     select jsonb_build_object(
-      'items', coalesce(jsonb_agg(private.ops_alert_json(a) order by a.last_seen desc, a.id desc), '[]'::jsonb)
+      'items', coalesce(jsonb_agg(private.ops_alert_json(page.alert)
+        order by (page.acknowledged_at is null) desc, page.last_seen desc, page.id desc), '[]'::jsonb)
     )
-    from private.ops_alerts a where p_status = 'all' or a.acknowledged_at is null
+    from (
+      select a as alert, a.acknowledged_at, a.last_seen, a.id
+      from private.ops_alerts a
+      where p_status = 'all' or a.acknowledged_at is null
+      order by (a.acknowledged_at is null) desc, a.last_seen desc, a.id desc
+      limit 200
+    ) page
   );
 end $$;
 
