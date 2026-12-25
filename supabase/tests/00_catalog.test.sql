@@ -24,6 +24,7 @@ where n.nspname = 'api' and p.prokind = 'f';
 
 select cmp_ok((select count(*) from public_tables), '>=', 33::bigint, 'public table inventory is present');
 select cmp_ok((select count(*) from api_functions), '>=', 58::bigint, 'API function inventory is present');
+select has_function('api', 'get_translation_quota', array['uuid']::name[], 'translation quota RPC is in the API catalog');
 
 select ok(relrowsecurity, format('RLS enabled on public.%I', relname))
 from public_tables order by relname;
