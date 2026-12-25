@@ -4,7 +4,6 @@ import { t } from "@/components/i18n/t"
 import { sanitizeCommentText } from "@/lib/schemas/community"
 
 export const CHAPTER_DRAFT_STORAGE_PREFIX = "nifinovel:studio:chapter-draft:"
-export const LOCAL_IMPORT_THRESHOLD_BYTES = 1 * 1024 * 1024
 
 export interface LocalChapterDraft {
   title: string

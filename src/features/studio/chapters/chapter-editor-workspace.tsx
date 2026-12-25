@@ -40,7 +40,12 @@ import {
   CHAPTER_CONTENT_MAX,
   type ChapterUpdateInput,
 } from "@/lib/schemas/studio"
-import { splitChapters } from "@/lib/studio/split-chapters"
+import {
+  InvalidUtf8Error,
+  isWorkerAbortError,
+  WorkerTimeoutError,
+} from "@/lib/workers/run-worker-task"
+import { splitChaptersFile } from "@/lib/workers/split-chapters-client"
 
 import {
   ChapterDuplicateBadge,
@@ -63,6 +68,7 @@ import {
   deleteStudioChapter,
   formatStudioDateTime,
   getStudioChapterDetail,
+  importStudioChaptersFile,
   studioChaptersQueryKeys,
   StudioNovelsApiError,
   studioNovelsQueryKeys,
@@ -181,8 +187,27 @@ export function ChapterEditorWorkspace({
 
   const [isSaving, setIsSaving] = React.useState(false)
   const [busyAction, setBusyAction] = React.useState<string | null>(null)
+  const [isImportingTxt, setIsImportingTxt] = React.useState(false)
+  const [importTimeoutFile, setImportTimeoutFile] = React.useState<File | null>(
+    null
+  )
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false)
   const [leaveDialogOpen, setLeaveDialogOpen] = React.useState(false)
+
+  const importAbortRef = React.useRef<AbortController | null>(null)
+  const importRunIdRef = React.useRef(0)
+
+  const cancelPendingImportTxt = React.useCallback(() => {
+    importRunIdRef.current += 1
+    importAbortRef.current?.abort()
+    importAbortRef.current = null
+  }, [])
+
+  React.useEffect(() => {
+    return () => {
+      cancelPendingImportTxt()
+    }
+  }, [cancelPendingImportTxt])
 
   const [serverAlert, setServerAlert] = React.useState<{
     variant: "error" | "warning"
@@ -355,6 +380,74 @@ export function ChapterEditorWorkspace({
     setAutoSavedAt(null)
   }
 
+  const runImportSingleTxt = React.useCallback(
+    async (file: File) => {
+      cancelPendingImportTxt()
+      const controller = new AbortController()
+      importAbortRef.current = controller
+      const runId = importRunIdRef.current
+
+      setImportTimeoutFile(null)
+      setIsImportingTxt(true)
+
+      try {
+        const outcome = await splitChaptersFile(file, {
+          maxChapters: 1,
+          includeRawTextOnFallback: true,
+          signal: controller.signal,
+          serverFallback: novelId
+            ? (fallbackFile, fallbackSignal) =>
+                importStudioChaptersFile(novelId, fallbackFile, fallbackSignal)
+            : undefined,
+        })
+
+        if (importRunIdRef.current !== runId) return
+
+        const parsed = outcome.result
+        const first = parsed.chapters[0]
+        if (first && parsed.chapters.length === 1 && !parsed.truncated) {
+          setFormValues((prev) => ({
+            ...prev,
+            title: prev.title.trim() ? prev.title : (first.title ?? ""),
+            content: first.content,
+          }))
+        } else {
+          const fallbackRaw =
+            outcome.rawText ??
+            (await decodeUtf8TextFile(file)).replace(/^\uFEFF/u, "")
+          if (importRunIdRef.current !== runId) return
+          setFormValues((prev) => ({
+            ...prev,
+            content: fallbackRaw,
+          }))
+        }
+        setServerAlert(null)
+        notify.success(
+          t("studio.chapters.editor.importTxtSuccess", { name: file.name })
+        )
+      } catch (error) {
+        if (isWorkerAbortError(error) || importRunIdRef.current !== runId) {
+          return
+        }
+        if (error instanceof WorkerTimeoutError) {
+          setImportTimeoutFile(file)
+          notify.error(t("studio.chapters.import.parseTimeout"))
+        } else if (error instanceof InvalidUtf8Error) {
+          notify.error(t("studio.chapters.editor.importTxtError"))
+        } else if (error instanceof StudioNovelsApiError) {
+          notify.error(error.message)
+        } else {
+          notify.error(t("studio.chapters.editor.importTxtError"))
+        }
+      } finally {
+        if (importRunIdRef.current === runId) {
+          setIsImportingTxt(false)
+        }
+      }
+    },
+    [cancelPendingImportTxt, novelId, setFormValues]
+  )
+
   const handleImportSingleTxt = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
@@ -371,29 +464,7 @@ export function ChapterEditorWorkspace({
       return
     }
 
-    try {
-      const rawText = await decodeUtf8TextFile(file)
-      const parsed = splitChapters(rawText, { maxChapters: 1 })
-      const first = parsed.chapters[0]
-      if (first && parsed.chapters.length === 1 && !parsed.truncated) {
-        setFormValues((prev) => ({
-          ...prev,
-          title: prev.title.trim() ? prev.title : (first.title ?? ""),
-          content: first.content,
-        }))
-      } else {
-        setFormValues((prev) => ({
-          ...prev,
-          content: rawText.replace(/^\uFEFF/u, ""),
-        }))
-      }
-      setServerAlert(null)
-      notify.success(
-        t("studio.chapters.editor.importTxtSuccess", { name: file.name })
-      )
-    } catch {
-      notify.error(t("studio.chapters.editor.importTxtError"))
-    }
+    await runImportSingleTxt(file)
   }
 
   const validateForm = (): {
@@ -1120,9 +1191,15 @@ export function ChapterEditorWorkspace({
                         disabled={!isClient || isSaving}
                         onClick={() => fileInputRef.current?.click()}
                       >
-                        <FileUpIcon aria-hidden="true" className="size-3.5" />
+                        {isImportingTxt ? (
+                          <Spinner size="sm" />
+                        ) : (
+                          <FileUpIcon aria-hidden="true" className="size-3.5" />
+                        )}
                         <span>
-                          {t("studio.chapters.editor.importTxtButton")}
+                          {isImportingTxt
+                            ? t("studio.chapters.import.parsingLocal")
+                            : t("studio.chapters.editor.importTxtButton")}
                         </span>
                       </Button>
                     </>
@@ -1143,6 +1220,24 @@ export function ChapterEditorWorkspace({
                   </span>
                 </div>
               </div>
+
+              {importTimeoutFile && !isImportingTxt ? (
+                <InlineAlert
+                  variant="error"
+                  description={t("studio.chapters.import.parseTimeout")}
+                  action={
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void runImportSingleTxt(importTimeoutFile)}
+                    >
+                      <RefreshCwIcon aria-hidden="true" className="size-3.5" />
+                      <span>{t("studio.chapters.import.retryParseButton")}</span>
+                    </Button>
+                  }
+                />
+              ) : null}
 
               <TabsContent value="write" className="space-y-2">
                 <FormField

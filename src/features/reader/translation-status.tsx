@@ -1,6 +1,6 @@
 "use client"
 
-import type * as React from "react"
+import * as React from "react"
 import { BookOpenIcon, FlagIcon, SparklesIcon } from "lucide-react"
 
 import { EmptyState } from "@/components/common/empty-state"
@@ -13,6 +13,7 @@ import { formatChapterHeading } from "@/features/reader/chapter-heading"
 import { useChapterSession } from "@/features/reader/reader-session-store"
 import { TranslateButton } from "@/features/reader/translate-button"
 import {
+  useReaderChapterData,
   useReaderTranslationActions,
   useTranslationStreamStore,
 } from "@/features/reader/use-translation-stream"
@@ -24,7 +25,7 @@ export interface TranslationStatusProps {
   chapterNumber: number
   sourceLang: ChapterPayload["novel"]["sourceLang"]
   totalParagraphs: number
-  initialTranslation: ChapterPayload["translation"]
+  initialTranslation?: ChapterPayload["translation"]
 }
 
 /**
@@ -37,11 +38,16 @@ export function TranslationStatus({
   chapterNumber,
   sourceLang,
   totalParagraphs,
-  initialTranslation,
+  initialTranslation: initialTranslationProp,
 }: TranslationStatusProps) {
   const { isAuthenticated, canRetranslate } = useChapterSession(chapterId)
+  const chapterData = useReaderChapterData()
   const actions = useReaderTranslationActions()
   const stream = useTranslationStreamStore()
+  const initialTranslation =
+    initialTranslationProp !== undefined
+      ? initialTranslationProp
+      : chapterData.initialTranslation
 
   if (sourceLang === "vi") {
     return null
@@ -388,32 +394,71 @@ export function ChapterHeadingSlot({
 export interface ChapterProseSlotProps {
   chapterId: string
   sourceLang: ChapterPayload["novel"]["sourceLang"]
-  originalParagraphs: readonly string[]
-  children: React.ReactNode
 }
 
+interface ReaderParagraphGroupProps {
+  index: number
+  original: string
+  translated: string | undefined
+  sourceLang: ChapterPayload["novel"]["sourceLang"]
+  isStreaming: boolean
+}
+
+const ReaderParagraphGroup = React.memo(function ReaderParagraphGroup({
+  index,
+  original,
+  translated,
+  sourceLang,
+  isStreaming,
+}: ReaderParagraphGroupProps) {
+  const hasTranslatedParagraph =
+    typeof translated === "string" && translated.length > 0
+
+  return (
+    <div className="reader-paragraph-group">
+      <p
+        data-paragraph-index={index}
+        data-reader-part="original"
+        data-fallback-original={!hasTranslatedParagraph ? "true" : undefined}
+        lang={sourceLang}
+        className="reader-paragraph"
+      >
+        {original}
+      </p>
+      {hasTranslatedParagraph ? (
+        <p
+          data-paragraph-index={index}
+          data-reader-part="translation"
+          lang="vi"
+          className="reader-paragraph"
+        >
+          {translated}
+        </p>
+      ) : isStreaming ? (
+        <div
+          aria-hidden="true"
+          data-reader-part="translation-placeholder"
+          className="reader-translation-placeholder mt-1.5 h-5 w-4/5 rounded bg-current/10 motion-safe:animate-pulse"
+        />
+      ) : null}
+    </div>
+  )
+})
+
 /**
- * Preserves pure Server Component prose when a translation already exists or hasn't started;
- * swaps to frame-batched live prose with dimmed original placeholders during streaming.
+ * Renders chapter paragraphs from ReaderChapterDataContext (single RSC copy on ReaderShell)
+ * for SSR and initial hydration, and switches seamlessly to frame-batched live prose
+ * during streaming without remounting existing paragraph nodes.
  */
-export function ChapterProseSlot({
+export const ChapterProseSlot = React.memo(function ChapterProseSlot({
   chapterId,
   sourceLang,
-  originalParagraphs,
-  children,
 }: ChapterProseSlotProps) {
+  const { originalParagraphs, initialTranslation } = useReaderChapterData()
   const streamChapterId = useTranslationStreamStore((s) => s.chapterId)
   const hasLiveProse = useTranslationStreamStore((s) => s.hasLiveProse)
-  const paragraphs = useTranslationStreamStore((s) => s.paragraphs)
+  const streamParagraphs = useTranslationStreamStore((s) => s.paragraphs)
   const phase = useTranslationStreamStore((s) => s.phase)
-
-  if (
-    sourceLang === "vi" ||
-    streamChapterId !== chapterId ||
-    !hasLiveProse
-  ) {
-    return <>{children}</>
-  }
 
   if (originalParagraphs.length === 0) {
     return (
@@ -425,46 +470,29 @@ export function ChapterProseSlot({
     )
   }
 
-  const isStreaming = phase === "streaming" || phase === "busy"
+  const isLiveForChapter =
+    sourceLang !== "vi" && streamChapterId === chapterId && hasLiveProse
+  const activeTranslatedParagraphs =
+    sourceLang === "vi"
+      ? null
+      : isLiveForChapter
+        ? streamParagraphs
+        : (initialTranslation?.paragraphs ?? null)
+  const isStreaming =
+    isLiveForChapter && (phase === "streaming" || phase === "busy")
 
   return (
     <div className="reader-prose">
-      {originalParagraphs.map((paragraph, index) => {
-        const translatedParagraph = paragraphs[String(index)]
-        const hasTranslatedParagraph =
-          typeof translatedParagraph === "string" &&
-          translatedParagraph.length > 0
-
-        return (
-          <div key={index} className="reader-paragraph-group">
-            <p
-              data-paragraph-index={index}
-              data-reader-part="original"
-              data-fallback-original={!hasTranslatedParagraph ? "true" : undefined}
-              lang={sourceLang}
-              className="reader-paragraph"
-            >
-              {paragraph}
-            </p>
-            {hasTranslatedParagraph ? (
-              <p
-                data-paragraph-index={index}
-                data-reader-part="translation"
-                lang="vi"
-                className="reader-paragraph"
-              >
-                {translatedParagraph}
-              </p>
-            ) : isStreaming ? (
-              <div
-                aria-hidden="true"
-                data-reader-part="translation-placeholder"
-                className="reader-translation-placeholder mt-1.5 h-5 w-4/5 rounded bg-current/10 motion-safe:animate-pulse"
-              />
-            ) : null}
-          </div>
-        )
-      })}
+      {originalParagraphs.map((paragraph, index) => (
+        <ReaderParagraphGroup
+          key={index}
+          index={index}
+          original={paragraph}
+          translated={activeTranslatedParagraphs?.[String(index)]}
+          sourceLang={sourceLang}
+          isStreaming={isStreaming}
+        />
+      ))}
     </div>
   )
-}
+})

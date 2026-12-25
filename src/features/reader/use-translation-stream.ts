@@ -159,6 +159,24 @@ export interface UseTranslationStreamResult {
   cancelTranslation: () => void
 }
 
+export interface ReaderChapterDataContextValue {
+  originalParagraphs: readonly string[]
+  initialTranslation: ChapterPayload["translation"]
+}
+
+export const ReaderChapterDataContext =
+  React.createContext<ReaderChapterDataContextValue | null>(null)
+
+export function useReaderChapterData(): ReaderChapterDataContextValue {
+  const ctx = React.useContext(ReaderChapterDataContext)
+  if (!ctx) {
+    throw new Error(
+      "useReaderChapterData must be used within ReaderChapterDataContext"
+    )
+  }
+  return ctx
+}
+
 export interface ReaderTranslationContextValue {
   startTranslation: (options?: {
     translationId?: string | null

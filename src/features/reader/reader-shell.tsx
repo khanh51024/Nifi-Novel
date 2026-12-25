@@ -22,6 +22,7 @@ import {
 import { ReaderToolbar } from "@/features/reader/reader-toolbar"
 import { useReadingProgress } from "@/features/reader/use-reading-progress"
 import {
+  ReaderChapterDataContext,
   ReaderTranslationContext,
   useTranslationStream,
 } from "@/features/reader/use-translation-stream"
@@ -402,7 +403,7 @@ export function ReaderShell({
     }
   }, [settings.keepAwake])
 
-  // Highlight bookmarked & selected paragraphs on DOM without clientizing ChapterContent.
+  // Highlight bookmarked & selected paragraphs on DOM without re-rendering prose on selection changes.
   React.useEffect(() => {
     const container = contentRef.current
     if (!container) return
@@ -431,7 +432,13 @@ export function ReaderShell({
         node.removeAttribute("data-selected-paragraph")
       }
     }
-  }, [bookmarkOpen, bookmarks, proseRevision, selectedParagraphIndex])
+  }, [
+    bookmarkOpen,
+    bookmarks,
+    liveTranslatedCount,
+    proseRevision,
+    selectedParagraphIndex,
+  ])
 
   const getParagraphText = React.useCallback(
     (index: number): string => {
@@ -693,6 +700,14 @@ export function ReaderShell({
       item.paragraphIndex === (selectedParagraphIndex ?? activeParagraphIndex)
   )
 
+  const chapterDataValue = React.useMemo(
+    () => ({
+      originalParagraphs: chapter.paragraphs,
+      initialTranslation,
+    }),
+    [chapter.paragraphs, initialTranslation]
+  )
+
   const translationActions = React.useMemo(
     () => ({
       startTranslation,
@@ -759,7 +774,8 @@ export function ReaderShell({
       : undefined
 
   return (
-    <ReaderTranslationContext.Provider value={translationActions}>
+    <ReaderChapterDataContext.Provider value={chapterDataValue}>
+      <ReaderTranslationContext.Provider value={translationActions}>
       <div
         ref={rootRef}
         data-reader-root="true"
@@ -902,6 +918,7 @@ export function ReaderShell({
           />
         ) : null}
       </div>
-    </ReaderTranslationContext.Provider>
+      </ReaderTranslationContext.Provider>
+    </ReaderChapterDataContext.Provider>
   )
 }

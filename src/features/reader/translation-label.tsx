@@ -7,7 +7,6 @@ export interface TranslationLabelProps {
   chapterNumber: number
   sourceLang: ChapterPayload["novel"]["sourceLang"]
   totalParagraphs: number
-  translation: ChapterPayload["translation"]
 }
 
 export function TranslationLabel({
@@ -16,7 +15,6 @@ export function TranslationLabel({
   chapterNumber,
   sourceLang,
   totalParagraphs,
-  translation,
 }: TranslationLabelProps) {
   if (sourceLang === "vi") {
     return null
@@ -29,7 +27,6 @@ export function TranslationLabel({
       chapterNumber={chapterNumber}
       sourceLang={sourceLang}
       totalParagraphs={totalParagraphs}
-      initialTranslation={translation}
     />
   )
 }

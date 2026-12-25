@@ -3,11 +3,12 @@
 import "@/components/i18n/register-studio"
 
 import * as React from "react"
-import { DownloadIcon } from "lucide-react"
+import { DownloadIcon, RefreshCwIcon } from "lucide-react"
 
 import { FileDrop } from "@/components/common/file-drop"
 import { InlineAlert } from "@/components/common/inline-alert"
 import { notify } from "@/components/common/notify"
+import { Spinner } from "@/components/common/spinner"
 import { formatNumber, t } from "@/components/i18n/t"
 import { Button } from "@/components/ui/button"
 import {
@@ -21,7 +22,6 @@ import {
 import {
   createSampleCsvContent,
   CSV_MAX_BYTES,
-  parseCsvPreview,
   type CsvPreviewResult,
 } from "@/features/studio/glossary/csv-preview"
 import {
@@ -32,6 +32,12 @@ import {
   termImportResultSchema,
   type TermImportResult,
 } from "@/lib/contracts/glossary"
+import { parseCsvPreviewFile } from "@/lib/workers/csv-preview-client"
+import {
+  InvalidUtf8Error,
+  isWorkerAbortError,
+  WorkerTimeoutError,
+} from "@/lib/workers/run-worker-task"
 
 export interface CsvImportDialogProps {
   open: boolean
@@ -50,21 +56,82 @@ export function CsvImportDialog({
 }: CsvImportDialogProps) {
   const [file, setFile] = React.useState<File | null>(null)
   const [preview, setPreview] = React.useState<CsvPreviewResult | null>(null)
+  const [isParsingPreview, setIsParsingPreview] = React.useState(false)
+  const [previewError, setPreviewError] = React.useState<string | null>(null)
+  const [previewTimedOut, setPreviewTimedOut] = React.useState(false)
   const [importResult, setImportResult] = React.useState<TermImportResult | null>(null)
   const [submitError, setSubmitError] = React.useState<string | null>(null)
   const [isPending, setIsPending] = React.useState(false)
 
+  const previewAbortRef = React.useRef<AbortController | null>(null)
+  const previewRunIdRef = React.useRef(0)
+
+  const cancelPendingPreview = React.useCallback(() => {
+    previewRunIdRef.current += 1
+    previewAbortRef.current?.abort()
+    previewAbortRef.current = null
+  }, [])
+
+  React.useEffect(() => {
+    return () => {
+      cancelPendingPreview()
+    }
+  }, [cancelPendingPreview])
+
   const handleOpenChange = React.useCallback(
     (nextOpen: boolean) => {
       if (!nextOpen) {
+        cancelPendingPreview()
         setFile(null)
         setPreview(null)
+        setIsParsingPreview(false)
+        setPreviewError(null)
+        setPreviewTimedOut(false)
         setImportResult(null)
         setSubmitError(null)
       }
       onOpenChange(nextOpen)
     },
-    [onOpenChange]
+    [cancelPendingPreview, onOpenChange]
+  )
+
+  const runPreviewParse = React.useCallback(
+    async (nextFile: File) => {
+      cancelPendingPreview()
+      const controller = new AbortController()
+      previewAbortRef.current = controller
+      const runId = previewRunIdRef.current
+
+      setPreview(null)
+      setPreviewError(null)
+      setPreviewTimedOut(false)
+      setIsParsingPreview(true)
+
+      try {
+        const outcome = await parseCsvPreviewFile(nextFile, {
+          signal: controller.signal,
+        })
+        if (previewRunIdRef.current !== runId) return
+        setPreview(outcome.result)
+      } catch (error) {
+        if (isWorkerAbortError(error) || previewRunIdRef.current !== runId) {
+          return
+        }
+        if (error instanceof WorkerTimeoutError) {
+          setPreviewTimedOut(true)
+          setPreviewError(t("studio.glossary.csv.parseTimeout"))
+        } else if (error instanceof InvalidUtf8Error) {
+          setPreviewError(t("studio.glossary.csv.invalidUtf8"))
+        } else {
+          setPreviewError(t("studio.glossary.csv.invalidUtf8"))
+        }
+      } finally {
+        if (previewRunIdRef.current === runId) {
+          setIsParsingPreview(false)
+        }
+      }
+    },
+    [cancelPendingPreview]
   )
 
   const handleFileSelect = (nextFile: File | null) => {
@@ -72,12 +139,14 @@ export function CsvImportDialog({
     setImportResult(null)
     setSubmitError(null)
     if (!nextFile) {
+      cancelPendingPreview()
       setPreview(null)
+      setIsParsingPreview(false)
+      setPreviewError(null)
+      setPreviewTimedOut(false)
       return
     }
-    void nextFile.text().then((text) => {
-      setPreview(parseCsvPreview(text))
-    })
+    void runPreviewParse(nextFile)
   }
 
   const handleDownloadSample = () => {
@@ -181,6 +250,37 @@ export function CsvImportDialog({
             onFileSelect={handleFileSelect}
             disabled={!glossaryId || isPending}
           />
+
+          {isParsingPreview ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
+            >
+              <Spinner size="sm" />
+              <span>{t("studio.glossary.csv.parsingPreview")}</span>
+            </div>
+          ) : null}
+
+          {previewError && !isParsingPreview ? (
+            <InlineAlert
+              variant="error"
+              description={previewError}
+              action={
+                previewTimedOut && file ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void runPreviewParse(file)}
+                  >
+                    <RefreshCwIcon aria-hidden="true" className="size-3.5" />
+                    <span>{t("studio.glossary.csv.retryParseButton")}</span>
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : null}
 
           {preview ? (
             <div className="space-y-2">
@@ -290,7 +390,7 @@ export function CsvImportDialog({
             type="button"
             variant="primary"
             loading={isPending}
-            disabled={!glossaryId || !file || isPending}
+            disabled={!glossaryId || !file || isPending || isParsingPreview}
             onClick={() => void handleSubmit()}
           >
             {t("studio.glossary.csv.submitButton")}

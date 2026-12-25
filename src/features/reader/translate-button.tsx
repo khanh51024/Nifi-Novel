@@ -49,7 +49,7 @@ export function TranslateButton({
     )}`
     return (
       <Button asChild size="sm" variant="primary">
-        <Link href={signInHref}>
+        <Link href={signInHref} prefetch={false}>
           <LogInIcon aria-hidden="true" className="size-4" />
           <span>{t("reader.translate.guestSignInAction")}</span>
         </Link>

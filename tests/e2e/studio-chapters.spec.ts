@@ -774,4 +774,110 @@ test.describe("Studio chapters — UI-15 & UI-16 (P5-09)", () => {
     await assertNoHorizontalOverflow(page)
     runtime.assertClean()
   })
+
+  test("UI-15 (P7-05): imports 5 MB .txt in Web Worker without server upload, cancels stale file switch, and creates drafts", async ({
+    page,
+    baseURL,
+  }) => {
+    test.setTimeout(60_000)
+    const auth = await signInSeedUser(page, baseURL, "seed-author@example.test")
+    test.skip(!auth.ok, "Local Supabase auth is not running")
+
+    const tracker = await setupChapterStubs(page)
+    const runtime = await trackRuntimeErrors(page)
+
+    let serverImportCalls = 0
+    await page.route(
+      `**/api/v1/novels/${APPROVED_NOVEL.id}/chapters/import`,
+      async (route) => {
+        serverImportCalls += 1
+        await route.fulfill({
+          status: 500,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            code: "INTERNAL",
+            detail: "Unexpected server import call when Web Worker is available",
+          }),
+        })
+      }
+    )
+
+    let workerSpawnedCount = 0
+    page.on("worker", () => {
+      workerSpawnedCount += 1
+    })
+
+    await page.setViewportSize({ width: 1280, height: 820 })
+    await page.goto(`/studio/truyen/${APPROVED_NOVEL.id}/chuong`)
+
+    await expect(
+      page.getByRole("heading", { name: "Quản lý chương", level: 1 })
+    ).toBeVisible()
+
+    await page.getByRole("button", { name: "Nhập từ tệp .txt" }).click()
+    const dialog = page.getByRole("dialog")
+    await expect(dialog).toBeVisible()
+
+    // Build a ~4.95 MB UTF-8 .txt (60 chapters × ~82 KB each, under 5 MB total and 100k chars/chapter).
+    const chapterParagraph =
+      "Gió đêm thổi dọc bờ sông, ánh đèn ga tàu hắt xuống mặt nước phẳng lặng tạo nên vệt sáng dài.\n\n".repeat(
+        680
+      )
+    const chapters5Mb = Array.from(
+      { length: 60 },
+      (_, idx) => `Chương ${idx + 1}: Bản thảo lớn ${idx + 1}\n${chapterParagraph}`
+    ).join("\n")
+    const buffer5Mb = Buffer.from(chapters5Mb, "utf-8")
+    expect(buffer5Mb.byteLength).toBeGreaterThan(4.5 * 1024 * 1024)
+    expect(buffer5Mb.byteLength).toBeLessThanOrEqual(5 * 1024 * 1024)
+
+    const fileInput = dialog.locator('input[type="file"]')
+    await fileInput.setInputFiles({
+      name: "ban-thao-5mb.txt",
+      mimeType: "text/plain",
+      buffer: buffer5Mb,
+    })
+
+    // Worker parses 5 MB locally without invoking /chapters/import.
+    await expect(dialog.getByText("Xem trước 60 chương")).toBeVisible({
+      timeout: 15_000,
+    })
+    expect(workerSpawnedCount).toBeGreaterThanOrEqual(1)
+    expect(serverImportCalls).toBe(0)
+
+    // Selecting a new file immediately replaces/cancels previous parse result.
+    const secondTxt = [
+      `Chương 1: Thay thế nhanh\n${"Đoạn thay thế.\n\n".repeat(5500)}`,
+      "Chương 2: Chương cuối thay thế\nNội dung chương cuối sau khi đổi tệp.",
+    ].join("\n")
+    const secondBuffer = Buffer.from(secondTxt, "utf-8")
+    expect(secondBuffer.byteLength).toBeGreaterThanOrEqual(100 * 1024)
+
+    await fileInput.setInputFiles({
+      name: "ban-thao-thay-the.txt",
+      mimeType: "text/plain",
+      buffer: secondBuffer,
+    })
+    await expect(dialog.getByText("Xem trước 2 chương")).toBeVisible({
+      timeout: 15_000,
+    })
+    await expect(dialog.getByText("Xem trước 60 chương")).toBeHidden()
+    expect(serverImportCalls).toBe(0)
+
+    // Create the 2 drafts parsed by the worker.
+    await dialog.getByRole("button", { name: "Tạo 2 chương nháp" }).click()
+    await expect(dialog).toBeHidden()
+
+    expect(tracker.createdBatches).toHaveLength(1)
+    expect(tracker.createdBatches[0]).toHaveLength(2)
+    expect(tracker.createdBatches[0]![0]?.title).toBe("Thay thế nhanh")
+
+    await dismissToasts(page)
+    await assertNoHorizontalOverflow(page)
+    await assertAccessible(page, /Quản lý chương/)
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await assertNoHorizontalOverflow(page)
+    runtime.assertClean()
+  })
 })

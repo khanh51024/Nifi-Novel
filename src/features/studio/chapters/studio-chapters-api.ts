@@ -136,18 +136,27 @@ export async function createStudioChapters(
 
 export async function importStudioChaptersFile(
   novelId: string,
-  file: File
+  file: File,
+  signal?: AbortSignal
 ): Promise<ChapterImportResult> {
   const formData = new FormData()
   formData.append("file", file)
-  const raw = await studioNovelsRequest<unknown>(
-    `/api/v1/novels/${encodeURIComponent(novelId)}/chapters/import`,
-    {
-      method: "POST",
-      body: formData,
+  try {
+    const raw = await studioNovelsRequest<unknown>(
+      `/api/v1/novels/${encodeURIComponent(novelId)}/chapters/import`,
+      {
+        method: "POST",
+        body: formData,
+        signal,
+      }
+    )
+    return chapterImportResultSchema.parse(raw)
+  } catch (error) {
+    if (signal?.aborted) {
+      throw new DOMException("Aborted", "AbortError")
     }
-  )
-  return chapterImportResultSchema.parse(raw)
+    throw error
+  }
 }
 
 export async function submitStudioChapters(

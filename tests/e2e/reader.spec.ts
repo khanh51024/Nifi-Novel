@@ -497,4 +497,45 @@ test.describe("Chapter reader UI (P2-05)", () => {
 
     runtime.assertClean()
   })
+
+  test("P7-05: SSR HTML includes full paragraphs without hydration warnings, and non-prefetched / and /dang-nhap header links still navigate", async ({
+    page,
+  }) => {
+    const runtime = await trackRuntimeErrors(page)
+    const { featuredNovel } = CATALOG_E2E_DATA
+    const chapterUrl = `/truyen/${featuredNovel.slug}/chuong-${featuredNovel.firstChapter.number}`
+
+    // Server HTML response must include full paragraph elements with expected attributes.
+    const htmlRes = await page.request.get(chapterUrl)
+    expect(htmlRes.ok()).toBe(true)
+    const rawHtml = await htmlRes.text()
+    expect(rawHtml).toContain('data-paragraph-index="0"')
+    expect(rawHtml).toContain('data-reader-part="translation"')
+    expect(rawHtml).toContain(featuredNovel.firstChapter.translatedParagraph0)
+
+    // Visit reader and verify clicking / (Trang chủ) still navigates cleanly.
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto(chapterUrl)
+    await waitForHydratedReader(page)
+
+    await page
+      .getByRole("navigation", { name: "Điều hướng chính" })
+      .getByRole("link", { name: "Trang chủ" })
+      .click()
+    await page.waitForURL((url) => url.pathname === "/")
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+
+    // Return to reader and verify clicking /dang-nhap (Đăng nhập) still navigates cleanly.
+    await page.goto(chapterUrl)
+    await waitForHydratedReader(page)
+
+    await page
+      .locator("header")
+      .getByRole("link", { name: "Đăng nhập" })
+      .click()
+    await page.waitForURL((url) => url.pathname === "/dang-nhap")
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+
+    runtime.assertClean()
+  })
 })

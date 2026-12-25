@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import {
   BellIcon,
   BookmarkIcon,
@@ -18,6 +19,7 @@ import { notify } from "@/components/common/notify"
 import { t } from "@/components/i18n/t"
 import type { HeaderAccountDropdownProps } from "@/components/layout/header-account-dropdown"
 import { useCloseMobileMenu } from "@/components/layout/mobile-menu-context"
+import { isReaderChapterPath } from "@/components/layout/reader-route"
 import { Button } from "@/components/ui/button"
 import { authRequest, resolveAuthErrorMessage } from "@/features/auth/api"
 import { clearGuestHistorySyncSessionFlag } from "@/features/library/sync-guest-history"
@@ -82,10 +84,16 @@ const ACCOUNT_MENU_ITEMS = [
 
 export function HeaderMobileSignInButton() {
   const closeMobileMenu = useCloseMobileMenu()
+  const pathname = usePathname()
+  const disablePrefetch = isReaderChapterPath(pathname)
 
   return (
     <Button asChild variant="default" className="w-full">
-      <Link href={accountPaths.signIn} onClick={closeMobileMenu}>
+      <Link
+        href={accountPaths.signIn}
+        prefetch={disablePrefetch ? false : undefined}
+        onClick={closeMobileMenu}
+      >
         <UserIcon aria-hidden="true" className="size-4" />
         <span>{t("common.actions.signIn")}</span>
       </Link>
