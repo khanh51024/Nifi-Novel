@@ -25,6 +25,10 @@ import {
   fetchRatingsPage,
   shouldRetryRatingQuery,
 } from "@/features/ratings/ratings-api"
+import {
+  applyMyRating,
+  type RatingSummary,
+} from "@/features/ratings/rating-summary"
 import { StarRatingDisplay } from "@/features/ratings/star-rating"
 import { CommunityApiError } from "@/features/reports/problem"
 import type { Rating, RatingPage } from "@/lib/contracts/rating"
@@ -49,8 +53,8 @@ export interface RatingsSectionProps {
 
 export function RatingsSection({
   novelSlug,
-  ratingAvg,
-  ratingCount,
+  ratingAvg: serverAvg,
+  ratingCount: serverCount,
   isAuthenticated,
   isNovelAuthor,
   returnTo,
@@ -135,6 +139,26 @@ export function RatingsSection({
 
   const mine: Rating | null = data?.pages[0]?.mine ?? null
 
+  // router.refresh() đôi khi nhận dữ liệu mới mà không vẽ lại (vercel/next.js#99026),
+  // nên tự cập nhật tổng hợp; bỏ bản này ngay khi số liệu từ máy chủ đổi.
+  const [localSummary, setLocalSummary] = React.useState<
+    (RatingSummary & { serverAvg: number | null; serverCount: number }) | null
+  >(null)
+  const { avg: ratingAvg, count: ratingCount } =
+    localSummary?.serverAvg === serverAvg &&
+    localSummary.serverCount === serverCount
+      ? localSummary
+      : { avg: serverAvg, count: serverCount }
+  const updateSummary = React.useCallback(
+    (next: Rating | null) =>
+      setLocalSummary({
+        ...applyMyRating({ avg: ratingAvg, count: ratingCount }, mine, next),
+        serverAvg,
+        serverCount,
+      }),
+    [mine, ratingAvg, ratingCount, serverAvg, serverCount]
+  )
+
   const publicRatings = React.useMemo(() => {
     if (!data) return []
     const seen = new Set<string>()
@@ -155,6 +179,7 @@ export function RatingsSection({
 
   const handleRatingSaved = React.useCallback(
     (saved: Rating) => {
+      updateSummary(saved)
       queryClient.setQueryData<InfiniteData<RatingPage>>(queryKey, (old) => {
         if (!old || old.pages.length === 0) {
           return {
@@ -179,10 +204,11 @@ export function RatingsSection({
       })
       router.refresh()
     },
-    [queryClient, queryKey, router]
+    [queryClient, queryKey, router, updateSummary]
   )
 
   const handleRatingDeleted = React.useCallback(() => {
+    updateSummary(null)
     queryClient.setQueryData<InfiniteData<RatingPage>>(queryKey, (old) => {
       if (!old) return old
       return {
@@ -199,7 +225,7 @@ export function RatingsSection({
       refetchType: "none",
     })
     router.refresh()
-  }, [queryClient, queryKey, router])
+  }, [queryClient, queryKey, router, updateSummary])
 
   const formattedAvg =
     ratingAvg !== null && ratingCount > 0
