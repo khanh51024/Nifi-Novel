@@ -29,7 +29,7 @@ Chốt phần trong repo ngày 2026-12-22 (P6-05a). Còn lại: mục 2 và 3 do
 
 ## 2. Người dùng làm trên cloud 👤
 
-- [ ] Staging: dry-run phải liệt kê đúng 13 migration `20261219000001`, `02`, `04`–`14` (không có `03`), rồi mới đẩy.
+- [ ] Staging: dry-run phải liệt kê đúng 14 migration `20261219000001`, `02`, `04`–`15` (không có `03`), rồi mới đẩy.
 - [ ] Supabase → Security Advisor: không còn cảnh báo.
 - [ ] Supabase Auth: bật **Confirm email**, **Secure email change**, **Secure password change** (cấu hình local đang tắt hai mục Confirm email và Secure password change cho tiện test).
 - [ ] SMTP riêng + SPF, DKIM, DMARC; gửi thử email xác minh tới một địa chỉ bên ngoài. Kiểm mẫu email dùng `token_hash`.

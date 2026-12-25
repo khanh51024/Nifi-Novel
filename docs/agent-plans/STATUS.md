@@ -1,10 +1,10 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P7 — Lưu trữ, ngoại tuyến, dịch theo ý người đọc** · Cập nhật: 2026-12-25
-Đang làm (2026-12-25): P7-03 (gate), P7-05 (Antigravity, kế hoạch). Tiếp theo: P7-06 (G). Không chạy gate E2E cùng lúc agent đang chạy test (WebKit hết giờ vì quá tải).
+Đang làm (2026-12-25): P7-05 (Antigravity, viết mã), P7-06a (Codex). Tiếp theo: P7-06 (G). Không chạy gate E2E cùng lúc agent đang chạy test (WebKit hết giờ vì quá tải).
 Phần mã P6 đã xong; người dùng còn mục 2 (cloud) và mục 3 (TTS trên thiết bị thật) trong `docs/release-checklist.md`.
 Máy thiếu RAM khi chạy E2E Firefox 3 worker → dùng --workers=2 cho firefox. Gate cục bộ: `bash .agent-runs/gate/full-gate.sh [perf]`.
-Câu hỏi chờ người dùng: dry-run staging 20261219000001, 02, 04–14 (không có 03); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`); cài đặt sao lưu (`docs/ops/backup-restore.md`).
+Câu hỏi chờ người dùng: dry-run staging 20261219000001, 02, 04–15 (không có 03); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`); cài đặt sao lưu (`docs/ops/backup-restore.md`).
 Chờ người dùng quyết: tắt `partialPrefetching` (giảm 1/4–1/3 dung lượng HTML, vercel/next.js#100686; chưa đo tốc độ chuyển trang).
 
 <!-- END-SUMMARY -->
@@ -87,10 +87,11 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P7-00 | C | done | main | WebKit: 2 bài hỏng ở gate, chạy lại đạt (toast: lỗi bài test, đã sửa; admin-users: máy chủ ghi 200 nhưng UI không nhận phản hồi, KHÔNG tái hiện được 9/9, đã cho tải lại khi lỗi) · ngân sách JS 320 KB + kiểm trong CI; hạn mức đọc thuật ngữ 90/phút/tài khoản; Speed Insights chỉ bật trên Vercel, lọc URL riêng tư |
 | P7-01 | X | done | main (merge codex/P7-01-storage) | migration 20261219000013: dọn bản dịch cũ >30 ngày (500/lượt), CSV 2.000 dòng/512 KB; pgTAP 2651; giữ pglz. Orchestrator: gộp helper `dismissToasts` (toast tải trễ làm test chập chờn). Còn mở (nhỏ): sửa ngay dòng thuật ngữ vừa bị thay thế trong ~0,2 s trước khi bảng tải lại → 400 |
 | P7-02 | X | done | main (merge codex/P7-02) | migration 20261219000014: hồ sơ + thuật ngữ riêng theo truyện (300 thuật ngữ, 100 truyện), RLS chính chủ, chống ghi đè theo version; pgTAP 2714. Gate lộ lỗi có sẵn: danh sách /admin/nguoi-dung giữ vai trò cũ khi đổi vai trò lúc kết quả tìm kiếm đang tải (chính là lỗi chưa rõ nguyên nhân ở P7-00) → đã sửa bằng `refreshAfterWrite`, có test |
-| P7-03 | X | review | codex/P7-03-private-translation | đọc mã đạt; chờ pgTAP + gate |
+| P7-03 | X | done | main (merge codex/P7-03-private-translation) | bản dịch riêng theo hồ sơ của người bấm dịch, 100 bản/người, giữ 30 ngày, trừ chung hạn mức ký tự; không ghi vào thuật ngữ chung. pgTAP 2.798, unit 907 |
 | P7-04 | G | done | main (merge ag/P7-04-offline) | đọc khi mất mạng: service worker viết tay, lưu tối đa 200 chương/50 MB, hàng đợi tiến độ. Shell cache 12,8 → 2,1 MB; dải báo mất mạng nằm sẵn trong gói chính, chuỗi `/ngoai-tuyen` tách khỏi `core.json`. Trang đọc 319,5/320 KB (P7-05 giảm tiếp). Playwright WebKit không chạy được service worker → cần thử trên Safari thật |
-| P7-05 | G | doing | ag/P7-05-long-chapter-worker | Antigravity lập kế hoạch |
-| P7-06 | G | todo | ag/P7-06-translation-profile-ui | chờ P7-03, P7-05 |
+| P7-05 | G | doing | ag/P7-05-long-chapter-worker | kế hoạch đã duyệt, đang viết mã |
+| P7-06a | X | doing | codex/P7-06a-translation-quota | API đọc hạn mức dịch còn lại |
+| P7-06 | G | todo | ag/P7-06-translation-profile-ui | chờ P7-05, P7-06a |
 
 ## Nhật ký quyết định
 - 2026-12-19: P6 lập kế hoạch (11 task: 4 X, 5 G, 2 C). Task con đánh số theo epic roadmap (P6-01a…); P6-06 đã dùng nên task dọn là P6-07…P6-10.
