@@ -114,6 +114,8 @@ test.describe("Ratings UI (P4-06)", () => {
     baseURL,
     browserName,
   }, testInfo) => {
+    // Ba lần làm mới trang thật; 30 s mặc định cắt ngang bước chờ 10 s cuối khi máy đang tải nặng.
+    test.setTimeout(60_000)
     const runtime = await trackRuntimeErrors(page)
     await stubMissingLocalStickers(page)
     const { lanternNovel } = CATALOG_E2E_DATA

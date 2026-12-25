@@ -554,6 +554,9 @@ test.describe("P5-08 Studio novels & author request", () => {
       page.getByText("Lưu bản nháp trước để tải ảnh bìa")
     ).toBeVisible()
 
+    // Thể loại chỉ hiện sau khi trang đã gắn sự kiện; bấm Lưu sớm hơn thì cú bấm bị bỏ qua.
+    await expect(page.getByLabel("Tiên hiệp")).toBeVisible()
+
     // Missing title is blocked client-side (no POST sent)
     await page.getByRole("button", { name: "Lưu bản nháp" }).click()
     await expect(
