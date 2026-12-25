@@ -1,6 +1,3 @@
-import { BookOpenIcon } from "lucide-react"
-
-import { EmptyState } from "@/components/common/empty-state"
 import { t } from "@/components/i18n/t"
 import { formatChapterHeading } from "@/features/reader/chapter-heading"
 import { TranslationLabel } from "@/features/reader/translation-label"
@@ -76,62 +73,13 @@ export function ChapterContent({ payload }: ChapterContentProps) {
           chapterNumber={chapter.number}
           sourceLang={novel.sourceLang}
           totalParagraphs={chapter.paragraphs.length}
-          translation={translation}
         />
       </header>
 
       <ChapterProseSlot
         chapterId={chapter.id}
         sourceLang={novel.sourceLang}
-        originalParagraphs={chapter.paragraphs}
-      >
-        {chapter.paragraphs.length === 0 ? (
-          <EmptyState
-            icon={<BookOpenIcon className="size-5" />}
-            title={t("reader.emptyChapterTitle")}
-            description={t("reader.emptyChapterDesc")}
-          />
-        ) : (
-          <div className="reader-prose">
-            {chapter.paragraphs.map((paragraph, index) => {
-              const translatedParagraph = hasTranslation
-                ? translation.paragraphs[String(index)]
-                : undefined
-              const hasTranslatedParagraph =
-                typeof translatedParagraph === "string" &&
-                translatedParagraph.length > 0
-
-              return (
-                <div key={index} className="reader-paragraph-group">
-                  <p
-                    data-paragraph-index={index}
-                    data-reader-part="original"
-                    data-fallback-original={
-                      !hasTranslation || !hasTranslatedParagraph
-                        ? "true"
-                        : undefined
-                    }
-                    lang={novel.sourceLang}
-                    className="reader-paragraph"
-                  >
-                    {paragraph}
-                  </p>
-                  {hasTranslatedParagraph ? (
-                    <p
-                      data-paragraph-index={index}
-                      data-reader-part="translation"
-                      lang="vi"
-                      className="reader-paragraph"
-                    >
-                      {translatedParagraph}
-                    </p>
-                  ) : null}
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </ChapterProseSlot>
+      />
     </article>
   )
 }

@@ -10,6 +10,7 @@ import { SearchInput } from "@/components/common/search-input"
 import { ThemeToggle } from "@/components/common/theme-provider"
 import { t } from "@/components/i18n/t"
 import type { MobileNavSheetProps } from "@/components/layout/mobile-nav-sheet"
+import { isReaderChapterPath } from "@/components/layout/reader-route"
 import { Button } from "@/components/ui/button"
 
 type MobileNavSheetComponent = React.ComponentType<MobileNavSheetProps>
@@ -34,6 +35,35 @@ const NAV_ITEMS = [
   { href: "/xep-hang", labelKey: "nav.rankings" as const },
 ]
 
+function HeaderBrandLinkFallback() {
+  return (
+    <Link
+      href="/"
+      prefetch={false}
+      className="inline-flex min-h-9 items-center gap-2 rounded-md px-1 text-base font-bold tracking-tight text-foreground transition-colors hover:text-primary"
+    >
+      <BookOpenIcon aria-hidden="true" className="size-5 text-primary" />
+      <span>{t("app.name")}</span>
+    </Link>
+  )
+}
+
+function HeaderBrandLink() {
+  const pathname = usePathname()
+  const disablePrefetch = isReaderChapterPath(pathname)
+
+  return (
+    <Link
+      href="/"
+      prefetch={disablePrefetch ? false : undefined}
+      className="inline-flex min-h-9 items-center gap-2 rounded-md px-1 text-base font-bold tracking-tight text-foreground transition-colors hover:text-primary"
+    >
+      <BookOpenIcon aria-hidden="true" className="size-5 text-primary" />
+      <span>{t("app.name")}</span>
+    </Link>
+  )
+}
+
 function HeaderNavFallback({
   variant,
   onNavigate,
@@ -53,6 +83,7 @@ function HeaderNavFallback({
         <Link
           key={item.href}
           href={item.href}
+          prefetch={item.href === "/" ? false : undefined}
           onClick={onNavigate}
           className={
             isDesktop
@@ -76,6 +107,7 @@ function HeaderNav({
 }) {
   const pathname = usePathname()
   const isDesktop = variant === "desktop"
+  const isReader = isReaderChapterPath(pathname)
 
   return (
     <nav
@@ -93,6 +125,7 @@ function HeaderNav({
           <Link
             key={item.href}
             href={item.href}
+            prefetch={isReader && item.href === "/" ? false : undefined}
             onClick={onNavigate}
             aria-current={isActive ? "page" : undefined}
             className={cn(
@@ -181,13 +214,9 @@ export function SiteHeaderShell({
     <header className="sticky top-0 z-40 w-full border-b border-border bg-background/95 backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
         <div className="flex items-center gap-4">
-          <Link
-            href="/"
-            className="inline-flex min-h-9 items-center gap-2 rounded-md px-1 text-base font-bold tracking-tight text-foreground transition-colors hover:text-primary"
-          >
-            <BookOpenIcon aria-hidden="true" className="size-5 text-primary" />
-            <span>{t("app.name")}</span>
-          </Link>
+          <React.Suspense fallback={<HeaderBrandLinkFallback />}>
+            <HeaderBrandLink />
+          </React.Suspense>
 
           <React.Suspense fallback={<HeaderNavFallback variant="desktop" />}>
             <HeaderNav variant="desktop" />

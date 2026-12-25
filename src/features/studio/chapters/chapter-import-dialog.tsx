@@ -35,12 +35,15 @@ import {
   CHAPTER_CONTENT_MAX,
   type ChapterDraft,
 } from "@/lib/schemas/studio"
-import { splitChapters } from "@/lib/studio/split-chapters"
+import {
+  InvalidUtf8Error,
+  isWorkerAbortError,
+  WorkerTimeoutError,
+} from "@/lib/workers/run-worker-task"
+import { splitChaptersFile } from "@/lib/workers/split-chapters-client"
 
 import {
   countChapterChars,
-  decodeUtf8TextFile,
-  LOCAL_IMPORT_THRESHOLD_BYTES,
   splitPlainTextParagraphs,
 } from "./chapter-text-utils"
 import {
@@ -164,6 +167,7 @@ export function ChapterImportDialog({
     "idle" | "local" | "server"
   >("idle")
   const [parseError, setParseError] = React.useState<string | null>(null)
+  const [parseTimedOut, setParseTimedOut] = React.useState(false)
   const [warnings, setWarnings] = React.useState<string[]>([])
   const [truncated, setTruncated] = React.useState(false)
   const [rows, setRows] = React.useState<EditableImportChapter[]>([])
@@ -179,10 +183,27 @@ export function ChapterImportDialog({
   const [createdInSession, setCreatedInSession] = React.useState(0)
   const [batchError, setBatchError] = React.useState<string | null>(null)
 
+  const parseAbortRef = React.useRef<AbortController | null>(null)
+  const parseRunIdRef = React.useRef(0)
+
+  const cancelPendingParse = React.useCallback(() => {
+    parseRunIdRef.current += 1
+    parseAbortRef.current?.abort()
+    parseAbortRef.current = null
+  }, [])
+
+  React.useEffect(() => {
+    return () => {
+      cancelPendingParse()
+    }
+  }, [cancelPendingParse])
+
   const resetAll = React.useCallback(() => {
+    cancelPendingParse()
     setSelectedFile(null)
     setParsingMode("idle")
     setParseError(null)
+    setParseTimedOut(false)
     setWarnings([])
     setTruncated(false)
     setRows([])
@@ -191,67 +212,99 @@ export function ChapterImportDialog({
     setBatchProgress(null)
     setCreatedInSession(0)
     setBatchError(null)
-  }, [])
+  }, [cancelPendingParse])
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (isCreating || parsingMode !== "idle") return
+    if (isCreating) return
     if (!nextOpen) {
       resetAll()
     }
     onOpenChange(nextOpen)
   }
 
+  const runFileParse = React.useCallback(
+    async (file: File) => {
+      cancelPendingParse()
+      const controller = new AbortController()
+      parseAbortRef.current = controller
+      const runId = parseRunIdRef.current
+
+      setParseError(null)
+      setParseTimedOut(false)
+      setWarnings([])
+      setTruncated(false)
+      setRows([])
+      setExpandedKeys(new Set())
+      setBatchError(null)
+      setCreatedInSession(0)
+      setBatchProgress(null)
+      setParsingMode("local")
+
+      try {
+        const outcome = await splitChaptersFile(file, {
+          signal: controller.signal,
+          serverFallback: (fallbackFile, fallbackSignal) => {
+            if (parseRunIdRef.current === runId) {
+              setParsingMode("server")
+            }
+            return importStudioChaptersFile(
+              novelId,
+              fallbackFile,
+              fallbackSignal
+            )
+          },
+        })
+
+        if (parseRunIdRef.current !== runId) return
+
+        const { result } = outcome
+        setWarnings(result.warnings)
+        setTruncated(result.truncated)
+        if (result.chapters.length === 0) {
+          setParseError(t("studio.chapters.import.emptyResult"))
+          return
+        }
+        setRows(toEditableRows(result.chapters))
+      } catch (error) {
+        if (isWorkerAbortError(error) || parseRunIdRef.current !== runId) {
+          return
+        }
+        if (error instanceof WorkerTimeoutError) {
+          setParseTimedOut(true)
+          setParseError(t("studio.chapters.import.parseTimeout"))
+        } else if (error instanceof InvalidUtf8Error) {
+          setParseError(t("studio.chapters.import.invalidUtf8"))
+        } else if (error instanceof StudioNovelsApiError) {
+          setParseError(error.message)
+        } else {
+          setParseError(t("studio.chapters.import.invalidUtf8"))
+        }
+      } finally {
+        if (parseRunIdRef.current === runId) {
+          setParsingMode("idle")
+        }
+      }
+    },
+    [cancelPendingParse, novelId]
+  )
+
   const handleFileSelect = async (file: File | null) => {
     setSelectedFile(file)
-    setParseError(null)
-    setWarnings([])
-    setTruncated(false)
-    setRows([])
-    setExpandedKeys(new Set())
-    setBatchError(null)
-    setCreatedInSession(0)
-    setBatchProgress(null)
-
-    if (!file) return
-
-    try {
-      if (file.size <= LOCAL_IMPORT_THRESHOLD_BYTES) {
-        setParsingMode("local")
-        let text: string
-        try {
-          text = await decodeUtf8TextFile(file)
-        } catch {
-          setParseError(t("studio.chapters.import.invalidUtf8"))
-          return
-        }
-        const result = splitChapters(text)
-        setWarnings(result.warnings)
-        setTruncated(result.truncated)
-        if (result.chapters.length === 0) {
-          setParseError(t("studio.chapters.import.emptyResult"))
-          return
-        }
-        setRows(toEditableRows(result.chapters))
-      } else {
-        setParsingMode("server")
-        const result = await importStudioChaptersFile(novelId, file)
-        setWarnings(result.warnings)
-        setTruncated(result.truncated)
-        if (result.chapters.length === 0) {
-          setParseError(t("studio.chapters.import.emptyResult"))
-          return
-        }
-        setRows(toEditableRows(result.chapters))
-      }
-    } catch (error) {
-      if (error instanceof StudioNovelsApiError) {
-        setParseError(error.message)
-      } else {
-        setParseError(t("studio.chapters.import.invalidUtf8"))
-      }
-    } finally {
+    if (!file) {
+      cancelPendingParse()
       setParsingMode("idle")
+      setParseError(null)
+      setParseTimedOut(false)
+      setWarnings([])
+      setTruncated(false)
+      setRows([])
+      setExpandedKeys(new Set())
+      setBatchError(null)
+      setCreatedInSession(0)
+      setBatchProgress(null)
+      return
     }
+    await runFileParse(file)
   }
 
   const updateRow = (
@@ -370,8 +423,8 @@ export function ChapterImportDialog({
               maxSize={CHAPTER_IMPORT_MAX_BYTES}
               value={selectedFile}
               onFileSelect={(file) => void handleFileSelect(file)}
-              disabled={isParsing || isCreating}
-              error={parseError ?? undefined}
+              disabled={isCreating}
+              error={parseTimedOut ? undefined : (parseError ?? undefined)}
             />
           </div>
 
@@ -388,6 +441,24 @@ export function ChapterImportDialog({
                   : t("studio.chapters.import.parsingServer")}
               </span>
             </div>
+          ) : null}
+
+          {parseTimedOut && selectedFile && !isParsing ? (
+            <InlineAlert
+              variant="error"
+              description={parseError ?? t("studio.chapters.import.parseTimeout")}
+              action={
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void runFileParse(selectedFile)}
+                >
+                  <RefreshCwIcon aria-hidden="true" className="size-3.5" />
+                  <span>{t("studio.chapters.import.retryParseButton")}</span>
+                </Button>
+              }
+            />
           ) : null}
 
           {warnings.length > 0 || truncated ? (
@@ -620,7 +691,7 @@ export function ChapterImportDialog({
           <Button
             type="button"
             variant="outline"
-            disabled={isCreating || isParsing}
+            disabled={isCreating}
             onClick={() => handleOpenChange(false)}
           >
             {t("studio.chapters.import.closeButton")}

@@ -1,18 +1,14 @@
 import "server-only"
 
 import { cache } from "react"
-import Link from "next/link"
-import { UserIcon } from "lucide-react"
 
-import { t } from "@/components/i18n/t"
 import {
   HeaderAccountMenu,
   HeaderMobileSignInButton,
 } from "@/components/layout/header-account-menu"
-import { Button } from "@/components/ui/button"
+import { HeaderSignInLink } from "@/components/layout/header-sign-in-link"
 import { Skeleton } from "@/components/ui/skeleton"
 import { NotificationBell } from "@/features/notifications/notification-bell"
-import { accountPaths } from "@/lib/contracts/account"
 import { getActor } from "@/server/auth/get-actor"
 
 const getCachedHeaderAuthenticated = cache(async (): Promise<boolean> => {
@@ -40,19 +36,7 @@ export function HeaderAuthMobileFallback() {
 export async function HeaderAuthDesktopSlot() {
   const isAuthenticated = await getCachedHeaderAuthenticated()
   if (!isAuthenticated) {
-    return (
-      <Button
-        asChild
-        variant="outline"
-        size="sm"
-        className="hidden min-w-28 sm:inline-flex"
-      >
-        <Link href={accountPaths.signIn}>
-          <UserIcon aria-hidden="true" className="size-4" />
-          <span>{t("common.actions.signIn")}</span>
-        </Link>
-      </Button>
-    )
+    return <HeaderSignInLink />
   }
 
   return (
