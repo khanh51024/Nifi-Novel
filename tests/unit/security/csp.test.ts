@@ -24,6 +24,7 @@ describe("Content Security Policy", () => {
       scriptDirective.replace("'self'", "'self' 'nonce-test-nonce' 'strict-dynamic'"),
       expect.stringMatching(/^style-src 'self' 'nonce-test-nonce'.*'sha256-47DEQpj8HBSa\+\/TImW\+5JCeuQeRkm5NMpJWZG3hSuFU='$/),
       "style-src-attr 'unsafe-inline'",
+      "worker-src 'self'",
       expect.stringMatching(/^connect-src .*https:\/\/cdn\.jsdelivr\.net$/),
     ]));
   });
@@ -87,6 +88,7 @@ describe("Content Security Policy", () => {
     ["/auth/callback", false],
     ["/_next/static/app.js", false],
     ["/favicon.ico", false],
+    ["/sw.js", false],
   ])("matches %s only when it can render an App Router document", (path, matches) => {
     const url = "https://nifi.example" + path;
     expect(unstable_doesMiddlewareMatch({ config, nextConfig, url })).toBe(matches);

@@ -1505,5 +1505,23 @@
         "errorTitle": "Không tải được biểu đồ lượt đọc"
       }
     }
+  },
+  "offline": {
+    "banner": {
+      "message": "Bạn đang ngoại tuyến. Một số tính năng cần kết nối mạng sẽ tạm dừng.",
+      "openLibrary": "Mở truyện đã lưu"
+    },
+    "saveButton": {
+      "save": "Lưu để đọc ngoại tuyến",
+      "saved": "Đã lưu ngoại tuyến",
+      "saving": "Đang lưu ngoại tuyến…",
+      "remove": "Gỡ bản lưu ngoại tuyến",
+      "savedToast": "Đã lưu chương để đọc khi mất mạng.",
+      "removedToast": "Đã gỡ chương khỏi danh sách ngoại tuyến.",
+      "evictedToast": "Đã tự dọn {count} chương lâu chưa mở nhất để giữ dung lượng.",
+      "quotaError": "Bộ nhớ trình duyệt đã đầy. Hãy xóa bớt chương đã lưu để tiếp tục.",
+      "unsupportedError": "Trình duyệt hiện không cho phép lưu dữ liệu ngoại tuyến.",
+      "notPublicError": "Chỉ có thể lưu ngoại tuyến các chương công khai."
+    }
   }
 }

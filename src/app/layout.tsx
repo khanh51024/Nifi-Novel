@@ -17,6 +17,7 @@ import { SiteFooter } from "@/components/layout/site-footer"
 import { SiteHeader } from "@/components/layout/site-header"
 import { SkipLink } from "@/components/layout/skip-link"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { OfflineBootstrap } from "@/features/offline/offline-bootstrap"
 import { THEME_INIT_SCRIPT } from "@/lib/security/inline-scripts"
 import "./globals.css"
 
@@ -94,6 +95,7 @@ export default async function RootLayout({
             </main>
             <SiteFooter />
             <AppToaster />
+            <OfflineBootstrap />
             {process.env.VERCEL === "1" ? <WebVitals /> : null}
           </TooltipProvider>
         </ThemeProvider>

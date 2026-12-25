@@ -21,6 +21,7 @@ import { useCloseMobileMenu } from "@/components/layout/mobile-menu-context"
 import { Button } from "@/components/ui/button"
 import { authRequest, resolveAuthErrorMessage } from "@/features/auth/api"
 import { clearGuestHistorySyncSessionFlag } from "@/features/library/sync-guest-history"
+import { clearOfflineProgressQueue } from "@/features/offline/progress-queue"
 import { useUnreadCountStore } from "@/features/notifications/unread-count-store"
 import {
   type AccountActionResponse,
@@ -158,6 +159,7 @@ export function HeaderAccountMenu({
     }
 
     clearGuestHistorySyncSessionFlag()
+    clearOfflineProgressQueue()
     useUnreadCountStore.getState().reset()
     // Tải lại toàn trang có chủ đích: xóa cache Router/TanStack Query của phiên vừa đăng xuất.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination

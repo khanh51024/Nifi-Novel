@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 
 import { notify } from "@/components/common/notify"
 import { t } from "@/components/i18n/t"
+import type { OfflineChapterTranslation } from "@/features/offline/offline-db"
 import { formatChapterHeading } from "@/features/reader/chapter-heading"
 import {
   ChapterInlineNav,
@@ -706,6 +707,57 @@ export function ReaderShell({
     activeTranslationId !== null &&
     liveTranslatedCount > 0
 
+  // Only completed canonical translations may be saved offline; in-progress/partial saves original only.
+  const completedOfflineTranslation = React.useMemo<OfflineChapterTranslation | null>(() => {
+    if (novel.sourceLang === "vi") return null
+    if (isStreamSynced) {
+      if (
+        translationState.phase === "done" &&
+        translationState.translationId &&
+        !translationState.isRetranslating
+      ) {
+        return {
+          id: translationState.translationId,
+          title: translationState.title,
+          paragraphs: translationState.paragraphs,
+        }
+      }
+      return null
+    }
+    if (initialTranslation?.status === "done") {
+      return {
+        id: initialTranslation.id,
+        title: initialTranslation.title,
+        paragraphs: initialTranslation.paragraphs,
+      }
+    }
+    return null
+  }, [
+    initialTranslation,
+    isStreamSynced,
+    novel.sourceLang,
+    translationState.isRetranslating,
+    translationState.paragraphs,
+    translationState.phase,
+    translationState.title,
+    translationState.translationId,
+  ])
+
+  const offlineSaveTarget =
+    !novel.isMature && chapter.paragraphs.length > 0
+      ? {
+          novel,
+          chapter: {
+            id: chapter.id,
+            number: chapter.number,
+            title: chapter.title,
+            label: chapter.label,
+            paragraphs: chapter.paragraphs,
+          },
+          completedTranslation: completedOfflineTranslation,
+        }
+      : undefined
+
   return (
     <ReaderTranslationContext.Provider value={translationActions}>
       <div
@@ -734,6 +786,7 @@ export function ReaderShell({
           barsVisible={barsVisible}
           isActiveParagraphBookmarked={isActiveParagraphBookmarked}
           canReportFeedback={canReportFeedback}
+          offlineSaveTarget={offlineSaveTarget}
           onRevealBars={() => setBarsVisible(true)}
           onOpenSettings={() => {
             settingsTriggerRef.current =

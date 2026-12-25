@@ -32,6 +32,7 @@ export const SPLIT_NAMESPACES = [
   "help",
   "dev",
   "legal",
+  "offline",
 ]
 
 /**
@@ -50,6 +51,9 @@ export const CORE_SHARED_SUBPATHS = [
   "studio.novels.editor.notFoundTitle",
   "studio.novels.editor.fields.genresError",
   "studio.novels.stats.errorTitle",
+  // Dải báo mất mạng (mọi trang) và nút lưu chương (trang đọc); phần còn lại chỉ dùng ở /ngoai-tuyen.
+  "offline.banner",
+  "offline.saveButton",
 ]
 
 function setNestedPath(target, segments, value) {

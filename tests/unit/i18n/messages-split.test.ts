@@ -240,6 +240,7 @@ describe("t() runtime & registerMessages idempotency", () => {
     await import("@/components/i18n/register-help")
     await import("@/components/i18n/register-dev")
     await import("@/components/i18n/register-legal")
+    await import("@/components/i18n/register-offline")
 
     // Re-registering same bundleId must be a safe no-op.
     registerMessages("studio", { studio: { layout: { heading: "OVERWRITTEN" } } })

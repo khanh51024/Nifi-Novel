@@ -14,6 +14,7 @@ import {
 import { IconButton } from "@/components/common/icon-button"
 import { formatNumber, t } from "@/components/i18n/t"
 import { Button } from "@/components/ui/button"
+import type { SaveOfflineButtonProps } from "@/features/offline/save-offline-button"
 import { BookmarkButton } from "@/features/reader/bookmark-button"
 import { useChapterSession } from "@/features/reader/reader-session-store"
 import { useOptionalChapterReportContext } from "@/features/reports/chapter-report-context"
@@ -24,6 +25,19 @@ const ReportDialog = dynamic(
   { ssr: false }
 )
 
+const SaveOfflineButton = dynamic(
+  () =>
+    import("@/features/offline/save-offline-button").then(
+      (mod) => mod.SaveOfflineButton
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <span aria-hidden="true" className="inline-block size-9 shrink-0" />
+    ),
+  }
+)
+
 export interface ReaderToolbarProps {
   novelSlug: string
   novelTitle: string
@@ -32,6 +46,7 @@ export interface ReaderToolbarProps {
   barsVisible: boolean
   isActiveParagraphBookmarked: boolean
   canReportFeedback?: boolean
+  offlineSaveTarget?: SaveOfflineButtonProps
   onRevealBars: () => void
   onOpenSettings: () => void
   onOpenBookmark: () => void
@@ -46,6 +61,7 @@ export function ReaderToolbar({
   barsVisible,
   isActiveParagraphBookmarked,
   canReportFeedback = false,
+  offlineSaveTarget,
   onRevealBars,
   onOpenSettings,
   onOpenBookmark,
@@ -144,6 +160,10 @@ export function ReaderToolbar({
                 })
               }}
             />
+          ) : null}
+
+          {offlineSaveTarget ? (
+            <SaveOfflineButton {...offlineSaveTarget} />
           ) : null}
 
           <BookmarkButton

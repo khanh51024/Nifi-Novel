@@ -44,6 +44,8 @@ Chốt phần trong repo ngày 2026-12-22 (P6-05a). Còn lại: mục 2 và 3 do
 
 ## 3. Nghe đọc (TTS) trên thiết bị thật 👤
 
+Đọc ngoại tuyến (P7-04), thử trên iPhone/Safari vì test tự động không chạy được service worker trên WebKit: lưu một chương → bật chế độ máy bay → mở lại web → đọc được chương → có mạng lại, tiến độ được gửi.
+
 Chạy trên **iOS Safari** và **Android Chrome** với một chương dài. Ghi: đạt / lỗi (mô tả ngắn).
 
 | Bước | Mong đợi | iOS | Android |

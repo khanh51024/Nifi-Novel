@@ -45,6 +45,7 @@ export function contentSecurityPolicy(nonce?: string) {
     // Frimousse loads Emojibase data from jsDelivr.
     `connect-src 'self'${supabase} https://api.giphy.com https://cdn.jsdelivr.net`,
     "frame-src https://challenges.cloudflare.com",
+    "worker-src 'self'",
     "font-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
