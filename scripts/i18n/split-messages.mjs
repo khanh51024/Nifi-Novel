@@ -33,6 +33,7 @@ export const SPLIT_NAMESPACES = [
   "dev",
   "legal",
   "offline",
+  "translationProfile",
 ]
 
 /**
@@ -186,8 +187,8 @@ export function scanNamespaceReferences(rootDir, bundles) {
     prefixesByNs[ns] = collectValidPrefixes(bundles[ns])
   }
 
-  const keyLiteralRe = /["'`]((?:studio|admin|mod|help|dev|legal)\.[A-Za-z0-9_.$-]*)["'`]/g
-  const templatePrefixRe = /`((?:studio|admin|mod|help|dev|legal)\.[A-Za-z0-9_.-]*)\$\{/g
+  const keyLiteralRe = /["'`]((?:studio|admin|mod|help|dev|legal|translationProfile)\.[A-Za-z0-9_.$-]*)["'`]/g
+  const templatePrefixRe = /`((?:studio|admin|mod|help|dev|legal|translationProfile)\.[A-Za-z0-9_.-]*)\$\{/g
 
   const results = []
 

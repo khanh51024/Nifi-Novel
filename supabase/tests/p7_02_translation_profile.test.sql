@@ -60,9 +60,14 @@ $$, 'PT404', 'GET rejects a hidden novel for an ordinary reader');
 select pg_temp.rpc_throws($$
   select api.put_translation_profile(pg_temp.id('reader'), pg_temp.id('p702-hidden'), false, 0, '', true, true, '[]')
 $$, 'PT404', 'PUT rejects a hidden novel for an ordinary reader');
-select pg_temp.rpc_throws($$
+insert into public.translation_profiles (user_id, novel_id, context, enabled)
+values (pg_temp.id('reader'), pg_temp.id('p702-hidden'), 'Cũ', true), (pg_temp.id('author'), pg_temp.id('p702-hidden'), 'Cũ', true);
+select pg_temp.rpc_lives($$
   select api.delete_translation_profile(pg_temp.id('reader'), pg_temp.id('p702-hidden'), false)
-$$, 'PT404', 'DELETE rejects a hidden novel for an ordinary reader');
+$$, 'a reader can delete their own profile after the novel is hidden');
+select is((select array_agg(user_id) from public.translation_profiles where novel_id = pg_temp.id('p702-hidden')),
+  array[pg_temp.id('author')], 'DELETE on a hidden novel removes only the caller''s profile');
+delete from public.translation_profiles where novel_id = pg_temp.id('p702-hidden');
 select pg_temp.rpc_is($$
   select api.get_translation_profile(pg_temp.id('author'), pg_temp.id('p702-hidden'), false) is null
 $$, 'true', 'the owner can open a novel visible to them');

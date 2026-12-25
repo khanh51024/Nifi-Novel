@@ -359,10 +359,16 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
       })
       await expect(translateBtn).toBeVisible()
 
-      // Measure inline nav vertical offset before translate to detect egregious layout jumps.
-      const navBefore = await reader
-        .getByRole("navigation", { name: "Thanh chuyển chương và công cụ" })
-        .boundingBox()
+      // Measure inline nav offset in the document (not the viewport) to detect egregious layout
+      // jumps: TTS may scroll the spoken paragraph into view, which is not a layout shift.
+      const inlineNav = reader.getByRole("navigation", {
+        name: "Thanh chuyển chương và công cụ",
+      })
+      const navDocumentTop = () =>
+        inlineNav.evaluate(
+          (element) => element.getBoundingClientRect().top + window.scrollY
+        )
+      const navBefore = await navDocumentTop()
 
       // Open TTS first so we verify streamed appendParagraph/replaceParagraph syncs into TTS.
       await reader.getByRole("button", { name: "Nghe đọc", exact: true }).click()
@@ -388,12 +394,8 @@ test.describe("In-reader AI translation & paragraph feedback (P3-04 Stage 1 mock
         reader.getByRole("heading", { level: 1 })
       ).toContainText("Ghi chép ngày 3")
 
-      const navAfter = await reader
-        .getByRole("navigation", { name: "Thanh chuyển chương và công cụ" })
-        .boundingBox()
-      expect(navBefore).not.toBeNull()
-      expect(navAfter).not.toBeNull()
-      expect(Math.abs((navAfter?.y ?? 0) - (navBefore?.y ?? 0))).toBeLessThan(90)
+      const navAfter = await navDocumentTop()
+      expect(Math.abs(navAfter - navBefore)).toBeLessThan(90)
 
       // Verify TTS switched to Vietnamese paragraphs and received streamed sentences.
       await expect

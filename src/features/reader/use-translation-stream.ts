@@ -10,6 +10,10 @@ import {
   parseReaderProblem,
 } from "@/features/reader/reader-api"
 import {
+  usePrivateTranslationStore,
+  type PrivateChapterStreamState,
+} from "@/features/reader/use-private-translation"
+import {
   appendParagraph as ttsAppendParagraph,
   isTtsPlayerOpen,
   replaceParagraph as ttsReplaceParagraph,
@@ -17,9 +21,11 @@ import {
 } from "@/features/tts/index"
 import type { ChapterPayload } from "@/lib/contracts/catalog"
 import {
+  privateTranslationStateSchema,
   type TranslateRequest,
   translationEventSchema,
   translationStateSchema,
+  type TranslationState,
 } from "@/lib/contracts/translation"
 import { parseNdjsonStream } from "@/lib/utils/ndjson"
 
@@ -36,7 +42,7 @@ export type TranslationPhase =
   | "done"
   | "error"
 
-export interface TranslationStreamState {
+export interface TranslationStreamSlice {
   chapterId: string | null
   phase: TranslationPhase
   translationId: string | null
@@ -55,7 +61,9 @@ export interface TranslationStreamState {
   announcement: string
   hasLiveProse: boolean
   completedRevision: number
+}
 
+export interface TranslationStreamState extends TranslationStreamSlice {
   initChapter: (
     chapterId: string,
     totalParagraphs: number,
@@ -105,12 +113,13 @@ export const useTranslationStreamStore = create<TranslationStreamState>(
         phase: initialPhaseFromServer(initialTranslation),
         translationId: initialTranslation?.id ?? null,
         title: initialTranslation?.title ?? null,
-        paragraphs: initialTranslation ? { ...initialTranslation.paragraphs } : {},
+        paragraphs: initialTranslation
+          ? { ...initialTranslation.paragraphs }
+          : {},
         draftTitle: null,
         draftParagraphs: {},
         isRetranslating: false,
-        totalParagraphs:
-          initialTranslation?.totalParagraphs ?? totalParagraphs,
+        totalParagraphs: initialTranslation?.totalParagraphs ?? totalParagraphs,
         isStale: initialTranslation ? initialTranslation.isStale : false,
         isSourceOutdated: initialTranslation
           ? initialTranslation.isSourceOutdated
@@ -138,78 +147,43 @@ export const useTranslationStreamStore = create<TranslationStreamState>(
   })
 )
 
+/** A newer stream message must not stay hidden behind an older variant-change message. */
+function clearVariantAnnouncement() {
+  if (usePrivateTranslationStore.getState().variantAnnouncement) {
+    usePrivateTranslationStore.setState({ variantAnnouncement: "" })
+  }
+}
+
 interface BufferedStreamUpdates {
   title?: string
   paragraphs: Map<number, string>
   replacements: Map<number, string>
 }
 
-export interface UseTranslationStreamOptions {
+interface StreamRunnerAdapter {
   chapterId: string
-  totalParagraphs: number
-  initialTranslation: ChapterPayload["translation"]
+  postUrl: string
+  pollUrl: (translationId: string) => string
+  parsePollPayload: (raw: unknown) => TranslationState | null
+  getState: () => TranslationStreamSlice
+  setState: (
+    updater:
+      | Partial<TranslationStreamSlice>
+      | ((prev: TranslationStreamSlice) => Partial<TranslationStreamSlice>)
+  ) => void
+  isTtsTargetActive: () => boolean
+  defaultForceTranslationId: (currentId: string | null) => string | null
+  onMeta?: (event: { translationId: string; status: string }) => void
+  onCompleted?: () => void
+  onError?: (code: string | null) => void
 }
 
-export interface UseTranslationStreamResult {
-  state: TranslationStreamState
-  startTranslation: (options?: {
-    translationId?: string | null
-    force?: boolean
-  }) => void
-  cancelTranslation: () => void
-}
+function useNdjsonTranslationRunner(adapter: StreamRunnerAdapter) {
+  const adapterRef = React.useRef(adapter)
+  React.useLayoutEffect(() => {
+    adapterRef.current = adapter
+  })
 
-export interface ReaderChapterDataContextValue {
-  originalParagraphs: readonly string[]
-  initialTranslation: ChapterPayload["translation"]
-}
-
-export const ReaderChapterDataContext =
-  React.createContext<ReaderChapterDataContextValue | null>(null)
-
-export function useReaderChapterData(): ReaderChapterDataContextValue {
-  const ctx = React.useContext(ReaderChapterDataContext)
-  if (!ctx) {
-    throw new Error(
-      "useReaderChapterData must be used within ReaderChapterDataContext"
-    )
-  }
-  return ctx
-}
-
-export interface ReaderTranslationContextValue {
-  startTranslation: (options?: {
-    translationId?: string | null
-    force?: boolean
-  }) => void
-  cancelTranslation: () => void
-  openFeedbackDialog: (paragraphIndex?: number) => void
-}
-
-export const ReaderTranslationContext =
-  React.createContext<ReaderTranslationContextValue | null>(null)
-
-export function useReaderTranslationActions(): ReaderTranslationContextValue {
-  const ctx = React.useContext(ReaderTranslationContext)
-  if (!ctx) {
-    throw new Error(
-      "useReaderTranslationActions must be used within ReaderTranslationContext"
-    )
-  }
-  return ctx
-}
-
-/**
- * Manages streaming AI chapter translation via POST /api/v1/chapters/{id}/translations
- * and busy polling via GET /api/v1/translations/{id}, batching DOM state updates per
- * animation frame and pushing streamed paragraphs to the active TTS queue.
- */
-export function useTranslationStream({
-  chapterId,
-  totalParagraphs,
-  initialTranslation,
-}: UseTranslationStreamOptions): UseTranslationStreamResult {
-  const state = useTranslationStreamStore()
   const abortRef = React.useRef<AbortController | null>(null)
   const pollTimerRef = React.useRef<number | null>(null)
   const rafIdRef = React.useRef<number | null>(null)
@@ -250,8 +224,9 @@ export function useTranslationStream({
     buf.paragraphs.clear()
     buf.replacements.clear()
 
-    useTranslationStreamStore.setState((prev) => {
-      if (prev.chapterId !== chapterId) return prev
+    const currentAdapter = adapterRef.current
+    currentAdapter.setState((prev) => {
+      if (prev.chapterId !== currentAdapter.chapterId) return {}
 
       if (prev.isRetranslating) {
         const mergedDraft = { ...prev.draftParagraphs }
@@ -262,7 +237,9 @@ export function useTranslationStream({
           mergedDraft[String(idx)] = text
         }
         return {
-          draftTitle: hasTitle ? (nextTitle ?? prev.draftTitle) : prev.draftTitle,
+          draftTitle: hasTitle
+            ? (nextTitle ?? prev.draftTitle)
+            : prev.draftTitle,
           draftParagraphs: mergedDraft,
         }
       }
@@ -280,7 +257,7 @@ export function useTranslationStream({
         hasLiveProse: true,
       }
     })
-  }, [chapterId])
+  }, [])
 
   const scheduleBufferFlush = React.useCallback(() => {
     if (rafIdRef.current !== null) return
@@ -290,7 +267,7 @@ export function useTranslationStream({
     })
   }, [flushBufferedUpdates])
 
-  const cancelTranslation = React.useCallback(() => {
+  const cancel = React.useCallback(() => {
     runIdRef.current += 1
     clearTimersAndRaf()
     bufferRef.current = { paragraphs: new Map(), replacements: new Map() }
@@ -298,23 +275,18 @@ export function useTranslationStream({
     abortRef.current = null
   }, [clearTimersAndRaf])
 
-  useIsomorphicLayoutEffect(() => {
-    useTranslationStreamStore
-      .getState()
-      .initChapter(chapterId, totalParagraphs, initialTranslation)
-  }, [chapterId, initialTranslation, totalParagraphs])
-
   React.useEffect(() => {
     return () => {
-      cancelTranslation()
+      cancel()
     }
-  }, [cancelTranslation, chapterId])
+  }, [adapter.chapterId, cancel])
 
   const finalizeCompleted = React.useCallback(
     (finalTranslationId: string, finalIsStale?: boolean) => {
       flushBufferedUpdates()
-      const current = useTranslationStreamStore.getState()
-      if (current.chapterId !== chapterId) return
+      const currentAdapter = adapterRef.current
+      const current = currentAdapter.getState()
+      if (current.chapterId !== currentAdapter.chapterId) return
 
       const finalParagraphs = current.isRetranslating
         ? current.draftParagraphs
@@ -323,7 +295,7 @@ export function useTranslationStream({
         ? (current.draftTitle ?? current.title)
         : current.title
 
-      useTranslationStreamStore.setState((prev) => ({
+      currentAdapter.setState((prev) => ({
         phase: "done",
         translationId: finalTranslationId,
         title: finalTitle,
@@ -341,8 +313,9 @@ export function useTranslationStream({
         completedRevision: prev.completedRevision + 1,
         announcement: t("reader.translate.announceCompleted"),
       }))
+      currentAdapter.onCompleted?.()
 
-      if (isTtsPlayerOpen()) {
+      if (isTtsPlayerOpen() && currentAdapter.isTtsTargetActive()) {
         const ordered = Object.entries(finalParagraphs)
           .map(([k, text]) => ({ index: Number(k), text, lang: "vi" as const }))
           .filter((item) => Number.isInteger(item.index) && item.text.length > 0)
@@ -352,7 +325,7 @@ export function useTranslationStream({
         }
       }
     },
-    [chapterId, flushBufferedUpdates]
+    [flushBufferedUpdates]
   )
 
   const pollBusyTranslation = React.useCallback(
@@ -371,9 +344,10 @@ export function useTranslationStream({
         const controller = abortRef.current
         if (!controller || controller.signal.aborted) return "finished"
 
+        const currentAdapter = adapterRef.current
         const elapsed = Date.now() - startedAtMs
         if (elapsed >= MAX_BUSY_POLL_MS) {
-          useTranslationStreamStore.setState({
+          currentAdapter.setState({
             phase: "error",
             retryable: true,
             retryAfterSec: null,
@@ -393,7 +367,7 @@ export function useTranslationStream({
           Math.max(250, MAX_BUSY_POLL_MS - elapsed)
         )
 
-        useTranslationStreamStore.setState({
+        currentAdapter.setState({
           retryAfterSec: Math.ceil(waitMs / 1000),
         })
 
@@ -409,14 +383,12 @@ export function useTranslationStream({
         }
 
         try {
-          const response = await fetch(
-            `/api/v1/translations/${encodeURIComponent(currentId)}`,
-            {
-              method: "GET",
-              credentials: "same-origin",
-              signal: controller.signal,
-            }
-          )
+          const response = await fetch(currentAdapter.pollUrl(currentId), {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+            signal: controller.signal,
+          })
 
           if (runIdRef.current !== runId || controller.signal.aborted) {
             return "finished"
@@ -428,27 +400,28 @@ export function useTranslationStream({
               t("reader.translate.errorAiUnavailable")
             )
             const msg = formatTranslationProblem(problem)
-            useTranslationStreamStore.setState({
+            currentAdapter.setState({
               phase: "error",
               isRetranslating: false,
               errorCode: problem.code,
               errorMessage: msg,
               retryable:
-                problem.code !== "FORBIDDEN" && problem.code !== "UNAUTHENTICATED",
+                problem.code !== "FORBIDDEN" &&
+                problem.code !== "UNAUTHENTICATED",
               announcement: msg,
             })
+            currentAdapter.onError?.(problem.code)
             notify.fromProblem(problem)
             return "finished"
           }
 
           const raw: unknown = await response.json()
-          const parsed = translationStateSchema.safeParse(raw)
-          if (!parsed.success) {
+          const data = currentAdapter.parsePollPayload(raw)
+          if (!data) {
             throw new Error("Invalid translation state payload")
           }
 
-          const data = parsed.data
-          const prev = useTranslationStreamStore.getState()
+          const prev = currentAdapter.getState()
           const prevMap = prev.isRetranslating
             ? prev.draftParagraphs
             : prev.paragraphs
@@ -458,6 +431,7 @@ export function useTranslationStream({
             if (
               !prev.isRetranslating &&
               isTtsPlayerOpen() &&
+              currentAdapter.isTtsTargetActive() &&
               Number.isInteger(idx) &&
               text &&
               prevMap[k] !== text
@@ -470,8 +444,8 @@ export function useTranslationStream({
             }
           }
 
-          useTranslationStreamStore.setState((current) => {
-            if (current.chapterId !== chapterId) return current
+          currentAdapter.setState((current) => {
+            if (current.chapterId !== currentAdapter.chapterId) return {}
             if (current.isRetranslating) {
               return {
                 translationId: data.id,
@@ -503,7 +477,7 @@ export function useTranslationStream({
 
           if (data.status === "failed") {
             const msg = t("reader.translate.announcePartialFailed")
-            useTranslationStreamStore.setState({
+            currentAdapter.setState({
               phase: "error",
               isRetranslating: false,
               retryable: true,
@@ -515,7 +489,7 @@ export function useTranslationStream({
           }
 
           if (data.status === "processing" && !data.leaseActive) {
-            useTranslationStreamStore.setState({
+            currentAdapter.setState({
               phase: "streaming",
               retryAfterSec: null,
             })
@@ -531,7 +505,7 @@ export function useTranslationStream({
           }
           if (runIdRef.current !== runId) return "finished"
           const msg = t("errors.NETWORK")
-          useTranslationStreamStore.setState({
+          currentAdapter.setState({
             phase: "error",
             isRetranslating: false,
             retryable: true,
@@ -543,7 +517,7 @@ export function useTranslationStream({
         }
       }
     },
-    [chapterId, finalizeCompleted]
+    [finalizeCompleted]
   )
 
   const executePostStream = React.useCallback(
@@ -566,6 +540,7 @@ export function useTranslationStream({
         const controller = abortRef.current
         if (!controller || controller.signal.aborted) return
 
+        const currentAdapter = adapterRef.current
         const payload: TranslateRequest = {
           translationId: currentTranslationId,
           force: currentForce,
@@ -577,18 +552,15 @@ export function useTranslationStream({
           | null = null
 
         try {
-          const response = await fetch(
-            `/api/v1/chapters/${encodeURIComponent(chapterId)}/translations`,
-            {
-              method: "POST",
-              credentials: "same-origin",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify(payload),
-              signal: controller.signal,
-            }
-          )
+          const response = await fetch(currentAdapter.postUrl, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(payload),
+            signal: controller.signal,
+          })
 
           if (runIdRef.current !== runId || controller.signal.aborted) return
 
@@ -598,10 +570,9 @@ export function useTranslationStream({
               t("reader.translate.errorAiUnavailable")
             )
             const msg = formatTranslationProblem(problem)
-            const wasRetranslating =
-              useTranslationStreamStore.getState().isRetranslating
+            const wasRetranslating = currentAdapter.getState().isRetranslating
 
-            useTranslationStreamStore.setState(() => ({
+            currentAdapter.setState({
               phase: wasRetranslating ? "done" : "error",
               isRetranslating: false,
               draftTitle: null,
@@ -614,7 +585,8 @@ export function useTranslationStream({
                 problem.code === "INTERNAL" ||
                 problem.code === "NETWORK",
               announcement: msg,
-            }))
+            })
+            currentAdapter.onError?.(problem.code)
             notify.fromProblem(problem)
             return
           }
@@ -633,12 +605,16 @@ export function useTranslationStream({
             switch (event.type) {
               case "meta": {
                 const incomingParagraphs = event.paragraphs ?? {}
-                const isRetranslating =
-                  useTranslationStreamStore.getState().isRetranslating
+                const isRetranslating = currentAdapter.getState().isRetranslating
+                currentAdapter.onMeta?.({
+                  translationId: event.translationId,
+                  status: event.status,
+                })
 
                 if (
                   !isRetranslating &&
                   isTtsPlayerOpen() &&
+                  currentAdapter.isTtsTargetActive() &&
                   Object.keys(incomingParagraphs).length > 0
                 ) {
                   for (const [k, text] of Object.entries(incomingParagraphs)) {
@@ -649,8 +625,8 @@ export function useTranslationStream({
                   }
                 }
 
-                useTranslationStreamStore.setState((prev) => {
-                  if (prev.chapterId !== chapterId) return prev
+                currentAdapter.setState((prev) => {
+                  if (prev.chapterId !== currentAdapter.chapterId) return {}
                   const staleFlag = event.stale
 
                   if (prev.isRetranslating) {
@@ -736,8 +712,9 @@ export function useTranslationStream({
                 bufferRef.current.paragraphs.set(event.index, event.text)
                 scheduleBufferFlush()
                 if (
-                  !useTranslationStreamStore.getState().isRetranslating &&
-                  isTtsPlayerOpen()
+                  !currentAdapter.getState().isRetranslating &&
+                  isTtsPlayerOpen() &&
+                  currentAdapter.isTtsTargetActive()
                 ) {
                   ttsAppendParagraph(event.index, event.text, "vi")
                 }
@@ -748,8 +725,9 @@ export function useTranslationStream({
                 bufferRef.current.replacements.set(event.index, event.text)
                 scheduleBufferFlush()
                 if (
-                  !useTranslationStreamStore.getState().isRetranslating &&
-                  isTtsPlayerOpen()
+                  !currentAdapter.getState().isRetranslating &&
+                  isTtsPlayerOpen() &&
+                  currentAdapter.isTtsTargetActive()
                 ) {
                   ttsReplaceParagraph(event.index, event.text, "vi")
                 }
@@ -765,7 +743,7 @@ export function useTranslationStream({
                     event.nextIndex <= lastPartialIndex)
                 ) {
                   const msg = t("reader.translate.announcePartialFailed")
-                  useTranslationStreamStore.setState({
+                  currentAdapter.setState({
                     phase: "error",
                     isRetranslating: false,
                     retryable: true,
@@ -796,9 +774,9 @@ export function useTranslationStream({
                   detail: event.message,
                 })
                 const wasRetranslating =
-                  useTranslationStreamStore.getState().isRetranslating
+                  currentAdapter.getState().isRetranslating
 
-                useTranslationStreamStore.setState((prev) => ({
+                currentAdapter.setState((prev) => ({
                   phase: wasRetranslating ? "done" : "error",
                   isRetranslating: false,
                   draftTitle: null,
@@ -811,6 +789,7 @@ export function useTranslationStream({
                       ? t("reader.translate.announcePartialFailed")
                       : msg,
                 }))
+                currentAdapter.onError?.(event.code)
                 notify.fromProblem({ code: event.code, detail: event.message })
                 return
               }
@@ -838,10 +817,10 @@ export function useTranslationStream({
 
           if (!gotTerminal && runIdRef.current === runId) {
             flushBufferedUpdates()
-            const current = useTranslationStreamStore.getState()
+            const current = currentAdapter.getState()
             if (current.phase === "streaming") {
               const msg = t("reader.translate.announcePartialFailed")
-              useTranslationStreamStore.setState({
+              currentAdapter.setState({
                 phase: "error",
                 isRetranslating: false,
                 retryable: Boolean(current.translationId),
@@ -858,7 +837,7 @@ export function useTranslationStream({
           if (runIdRef.current !== runId) return
           flushBufferedUpdates()
           const msg = t("errors.NETWORK")
-          useTranslationStreamStore.setState((prev) => ({
+          currentAdapter.setState((prev) => ({
             phase: prev.isRetranslating ? "done" : "error",
             isRetranslating: false,
             draftTitle: null,
@@ -874,7 +853,6 @@ export function useTranslationStream({
       }
     },
     [
-      chapterId,
       finalizeCompleted,
       flushBufferedUpdates,
       pollBusyTranslation,
@@ -882,20 +860,21 @@ export function useTranslationStream({
     ]
   )
 
-  const startTranslation = React.useCallback(
+  const start = React.useCallback(
     (options?: { translationId?: string | null; force?: boolean }) => {
-      cancelTranslation()
+      cancel()
       const controller = new AbortController()
       abortRef.current = controller
       const runId = ++runIdRef.current
 
-      const current = useTranslationStreamStore.getState()
+      const currentAdapter = adapterRef.current
+      const current = currentAdapter.getState()
       const force = Boolean(options?.force)
       const hasExistingDone =
         Object.keys(current.paragraphs).length > 0 && current.phase === "done"
       const retranslating = force && hasExistingDone
 
-      useTranslationStreamStore.setState({
+      currentAdapter.setState({
         phase: "streaming",
         isRetranslating: retranslating,
         draftTitle: retranslating ? null : current.draftTitle,
@@ -907,23 +886,257 @@ export function useTranslationStream({
         announcement: t("reader.translate.announceStarted"),
       })
 
+      const targetTranslationId =
+        options?.translationId !== undefined
+          ? options.translationId
+          : force
+            ? currentAdapter.defaultForceTranslationId(current.translationId)
+            : current.translationId
+
       void executePostStream({
-        translationId:
-          options?.translationId !== undefined
-            ? options.translationId
-            : force
-              ? null
-              : current.translationId,
+        translationId: targetTranslationId,
         force,
         runId,
       })
     },
-    [cancelTranslation, executePostStream]
+    [cancel, executePostStream]
   )
+
+  return { start, cancel }
+}
+
+export interface UseTranslationStreamOptions {
+  chapterId: string
+  totalParagraphs: number
+  initialTranslation: ChapterPayload["translation"]
+}
+
+export interface UseTranslationStreamResult {
+  state: TranslationStreamState
+  startTranslation: (options?: {
+    translationId?: string | null
+    force?: boolean
+  }) => void
+  cancelTranslation: () => void
+}
+
+export interface ReaderChapterDataContextValue {
+  originalParagraphs: readonly string[]
+  initialTranslation: ChapterPayload["translation"]
+}
+
+export const ReaderChapterDataContext =
+  React.createContext<ReaderChapterDataContextValue | null>(null)
+
+export function useReaderChapterData(): ReaderChapterDataContextValue {
+  const ctx = React.useContext(ReaderChapterDataContext)
+  if (!ctx) {
+    throw new Error(
+      "useReaderChapterData must be used within ReaderChapterDataContext"
+    )
+  }
+  return ctx
+}
+
+export interface ReaderTranslationContextValue {
+  startTranslation: (options?: {
+    translationId?: string | null
+    force?: boolean
+  }) => void
+  cancelTranslation: () => void
+  startPrivateTranslation: (options?: {
+    translationId?: string | null
+    force?: boolean
+  }) => void
+  cancelPrivateTranslation: () => void
+  deletePrivateTranslation: () => Promise<boolean>
+  openFeedbackDialog: (paragraphIndex?: number) => void
+}
+
+export const ReaderTranslationContext =
+  React.createContext<ReaderTranslationContextValue | null>(null)
+
+export function useReaderTranslationActions(): ReaderTranslationContextValue {
+  const ctx = React.useContext(ReaderTranslationContext)
+  if (!ctx) {
+    throw new Error(
+      "useReaderTranslationActions must be used within ReaderTranslationContext"
+    )
+  }
+  return ctx
+}
+
+/**
+ * Manages streaming shared AI chapter translation via POST /api/v1/chapters/{id}/translations
+ * and busy polling via GET /api/v1/translations/{id}.
+ */
+export function useTranslationStream({
+  chapterId,
+  totalParagraphs,
+  initialTranslation,
+}: UseTranslationStreamOptions): UseTranslationStreamResult {
+  const state = useTranslationStreamStore()
+
+  useIsomorphicLayoutEffect(() => {
+    useTranslationStreamStore
+      .getState()
+      .initChapter(chapterId, totalParagraphs, initialTranslation)
+  }, [chapterId, initialTranslation, totalParagraphs])
+
+  const { start, cancel } = useNdjsonTranslationRunner({
+    chapterId,
+    postUrl: `/api/v1/chapters/${encodeURIComponent(chapterId)}/translations`,
+    pollUrl: (id) => `/api/v1/translations/${encodeURIComponent(id)}`,
+    parsePollPayload: (raw) => {
+      const parsed = translationStateSchema.safeParse(raw)
+      return parsed.success ? parsed.data : null
+    },
+    getState: () => useTranslationStreamStore.getState(),
+    setState: (updater) => {
+      useTranslationStreamStore.setState((prev) => {
+        const patch = typeof updater === "function" ? updater(prev) : updater
+        if (patch.announcement) clearVariantAnnouncement()
+        return patch
+      })
+    },
+    isTtsTargetActive: () =>
+      usePrivateTranslationStore.getState().activeVariant === "shared",
+    defaultForceTranslationId: () => null,
+  })
 
   return {
     state,
-    startTranslation,
-    cancelTranslation,
+    startTranslation: start,
+    cancelTranslation: cancel,
+  }
+}
+
+export interface UsePrivateTranslationStreamOptions {
+  chapterId: string
+  novelId: string
+}
+
+export interface UsePrivateTranslationStreamResult {
+  state: PrivateChapterStreamState
+  startPrivateTranslation: (options?: {
+    translationId?: string | null
+    force?: boolean
+  }) => void
+  cancelPrivateTranslation: () => void
+  deletePrivateTranslation: () => Promise<boolean>
+}
+
+/**
+ * Reuses the exact same NDJSON streaming, frame-batching, partial continuation,
+ * and busy-polling pipeline for private translations (/api/v1/me/private-translations/[chapterId]).
+ */
+export function usePrivateTranslationStream({
+  chapterId,
+  novelId,
+}: UsePrivateTranslationStreamOptions): UsePrivateTranslationStreamResult {
+  const state = usePrivateTranslationStore((s) => s.currentChapter)
+
+  const { start, cancel } = useNdjsonTranslationRunner({
+    chapterId,
+    postUrl: `/api/v1/me/private-translations/${encodeURIComponent(chapterId)}`,
+    pollUrl: () =>
+      `/api/v1/me/private-translations/${encodeURIComponent(chapterId)}`,
+    parsePollPayload: (raw) => {
+      if (raw === null) return null
+      const parsed = privateTranslationStateSchema.safeParse(raw)
+      return parsed.success ? parsed.data : null
+    },
+    getState: () => usePrivateTranslationStore.getState().currentChapter,
+    setState: (updater) => {
+      let announced = false
+      usePrivateTranslationStore
+        .getState()
+        .patchCurrentChapter(chapterId, (prev) => {
+          const patch =
+            typeof updater === "function" ? updater(prev) : updater
+          announced = Boolean(patch.announcement)
+          return {
+            ...patch,
+            exists:
+              prev.exists ||
+              patch.phase === "streaming" ||
+              patch.phase === "busy" ||
+              patch.phase === "done" ||
+              Boolean(patch.translationId) ||
+              (patch.paragraphs
+                ? Object.keys(patch.paragraphs).length > 0
+                : false),
+          }
+        })
+      if (announced) clearVariantAnnouncement()
+    },
+    isTtsTargetActive: () =>
+      usePrivateTranslationStore.getState().activeVariant === "private",
+    defaultForceTranslationId: (currentId) => currentId,
+    onMeta: () => {
+      usePrivateTranslationStore.getState().patchCurrentChapter(chapterId, {
+        loaded: true,
+        exists: true,
+      })
+    },
+    onCompleted: () => {
+      const store = usePrivateTranslationStore.getState()
+      store.patchCurrentChapter(chapterId, {
+        loaded: true,
+        exists: true,
+        serverStatus: "done",
+        leaseActive: false,
+      })
+      store.markQuotaStale()
+    },
+    onError: (code) => {
+      if (code === "QUOTA_EXCEEDED") {
+        usePrivateTranslationStore.getState().markQuotaStale()
+      }
+    },
+  })
+
+  const startPrivateTranslation = React.useCallback(
+    (options?: { translationId?: string | null; force?: boolean }) => {
+      const store = usePrivateTranslationStore.getState()
+      if (store.featureDisabled) return
+      store.setActiveVariant(chapterId, novelId, "private")
+      start(options)
+    },
+    [chapterId, novelId, start]
+  )
+
+  const deletePrivateTranslation = React.useCallback(async () => {
+    cancel()
+    try {
+      const response = await fetch(
+        `/api/v1/me/private-translations/${encodeURIComponent(chapterId)}`,
+        {
+          method: "DELETE",
+          credentials: "same-origin",
+        }
+      )
+      if (!response.ok && response.status !== 404) {
+        const problem = await parseReaderProblem(
+          response,
+          t("errors.INTERNAL")
+        )
+        notify.fromProblem(problem)
+        return false
+      }
+      usePrivateTranslationStore.getState().clearPrivateTranslation(chapterId)
+      notify.success(t("reader.variant.privateDeletedToast"))
+      return true
+    } catch {
+      notify.fromProblem({ code: "NETWORK" })
+      return false
+    }
+  }, [cancel, chapterId])
+
+  return {
+    state,
+    startPrivateTranslation,
+    cancelPrivateTranslation: cancel,
+    deletePrivateTranslation,
   }
 }

@@ -8,6 +8,7 @@ import {
   BookmarkIcon,
   HeartIcon,
   HistoryIcon,
+  LanguagesIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
@@ -37,6 +38,11 @@ const ME_NAV_ITEMS = [
     icon: BookmarkIcon,
   },
   {
+    href: "/me/ho-so-dich",
+    labelKey: "library.nav.translationProfiles" as const,
+    icon: LanguagesIcon,
+  },
+  {
     href: "/me/cai-dat/giao-dien-doc",
     labelKey: "library.nav.readerSettings" as const,
     icon: SlidersHorizontalIcon,
@@ -57,7 +63,7 @@ export function MeNavFallback() {
   return (
     <nav
       aria-label={t("library.nav.ariaLabel")}
-      className="flex items-center gap-1.5 overflow-x-auto pb-1"
+      className="flex flex-wrap items-center gap-1.5 pb-1"
     >
       {ME_NAV_ITEMS.map((item) => {
         const Icon = item.icon
@@ -82,7 +88,7 @@ export function MeNav() {
   return (
     <nav
       aria-label={t("library.nav.ariaLabel")}
-      className="flex items-center gap-1.5 overflow-x-auto pb-1"
+      className="flex flex-wrap items-center gap-1.5 pb-1"
     >
       {ME_NAV_ITEMS.map((item) => {
         const Icon = item.icon
