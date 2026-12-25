@@ -3,7 +3,10 @@ import "server-only";
 import { revalidateTag } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
-import { privateTranslationStateSchema, translationStateSchema, type TranslateRequest, type TranslationEvent } from "@/lib/contracts/translation";
+import {
+  privateTranslationStateSchema, translationQuotaSchema, translationStateSchema,
+  type TranslateRequest, type TranslationEvent,
+} from "@/lib/contracts/translation";
 import { translationProfileSchema } from "@/lib/contracts/translation-profile";
 import { uuidSchema } from "@/lib/schemas/common";
 import { encodeNdjson } from "@/lib/utils/ndjson";
@@ -62,6 +65,10 @@ export async function getTranslation(id: string, actor: Actor | null) {
 
 export function getPrivateTranslation(chapterId: string, actor: Actor) {
   return rpc("get_private_translation", { p_chapter: chapterId, ...viewer(actor) }, privateTranslationStateSchema.nullable());
+}
+
+export function getTranslationQuota(actor: Actor) {
+  return rpc("get_translation_quota", { p_actor: actor.userId }, translationQuotaSchema);
 }
 
 export async function deletePrivateTranslation(chapterId: string, actor: Actor) {

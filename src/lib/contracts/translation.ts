@@ -43,6 +43,15 @@ export const privateTranslationStateSchema = translationStateSchema.safeExtend({
   expiresAt: z.iso.datetime({ offset: true }),
 });
 
+export const translationQuotaSchema = z.object({
+  charsUsed: z.int32().nonnegative(),
+  charsLimit: z.int32().nonnegative(),
+  privateChaptersUsed: z.int32().nonnegative(),
+  privateChaptersLimit: z.int32().nonnegative(),
+  privateTranslationEnabled: z.boolean(),
+  resetsAt: z.iso.datetime({ offset: true }),
+});
+
 export const feedbackStatusSchema = z.enum(["open", "resolved", "dismissed"]);
 export const translationFeedbackSchema = z.object({
   id: uuidSchema,
@@ -71,6 +80,7 @@ export type TranslateRequest = z.infer<typeof translateRequestSchema>;
 export type TranslationEvent = z.infer<typeof translationEventSchema>;
 export type TranslationState = z.infer<typeof translationStateSchema>;
 export type PrivateTranslationState = z.infer<typeof privateTranslationStateSchema>;
+export type TranslationQuota = z.infer<typeof translationQuotaSchema>;
 export type FeedbackStatus = z.infer<typeof feedbackStatusSchema>;
 export type TranslationFeedback = z.infer<typeof translationFeedbackSchema>;
 export type FeedbackCreateInput = z.infer<typeof feedbackCreateInputSchema>;
