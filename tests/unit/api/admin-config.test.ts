@@ -100,6 +100,18 @@ it("validates config writes and projects only vetted config values", async () =>
   expect(mocks.revalidateTag).toHaveBeenCalledWith("config:public", { expire: 0 });
 });
 
+it("lets an administrator toggle private translation through the config endpoint", async () => {
+  const flag = { key: "feature.private_translation", value: false, isPublic: false };
+  const stored = { ...flag, updatedAt };
+  mocks.rpc.mockResolvedValueOnce({ data: { entries: [stored] } }).mockResolvedValueOnce({ data: stored });
+  expect(await (await getConfig(request("config"), {})).json()).toEqual({ entries: [stored] });
+  expect((await putConfig(request("config", "PUT", { ...flag, value: "false" }), {})).status).toBe(400);
+  expect(await (await putConfig(request("config", "PUT", flag), {})).json()).toEqual(stored);
+  expect(mocks.rpc).toHaveBeenLastCalledWith("set_config", {
+    ...staff, p_key: flag.key, p_value: false, p_is_public: false,
+  });
+});
+
 it("manages genres and expires the public catalog tag only after a successful write", async () => {
   const { id, ...input } = genre;
   mocks.rpc.mockResolvedValueOnce({ data: [genre] }).mockResolvedValueOnce({ data: genre })

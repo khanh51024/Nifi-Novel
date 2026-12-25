@@ -8,7 +8,7 @@ import { adminConfigEntrySchema, adminConfigSchema, adminGenreSchema, adminStick
 import { COVER_MAX_PIXELS } from "@/lib/contracts/studio";
 import {
   STICKER_MAX_BYTES, bannedTermInputSchema, configUpdateInputSchema, stickerUploadSchema,
-  type ConfigUpdateInput, type GenreInput, type GenreUpdate, type StickerUpdate,
+  type GenreInput, type GenreUpdate, type StickerUpdate,
 } from "@/lib/schemas/admin";
 import { p5TextSchema } from "@/lib/schemas/studio";
 import type { Actor } from "@/server/auth/get-actor";
@@ -27,6 +27,11 @@ export function adminRpc(actor: Actor, name: string, args: Record<string, unknow
 
 export const adminGenreIdSchema = z.string().regex(/^[1-9]\d{0,4}$/).transform(Number).pipe(z.int().max(32767));
 export const adminItemIdSchema = z.string().regex(/^[1-9]\d{0,9}$/).transform(Number).pipe(z.int32());
+export const adminConfigUpdateSchema = z.union([configUpdateInputSchema, z.strictObject({
+  key: z.literal("feature.private_translation"),
+  value: z.boolean(),
+  isPublic: z.boolean(),
+})]);
 const matchTypeSchema = bannedTermMatchTypeSchema;
 export const adminBannedTermInputSchema = bannedTermInputSchema.extend({
   term: p5TextSchema(1, 200),
@@ -39,10 +44,10 @@ export async function listAdminConfig(actor: Actor) {
   const { entries } = parseDatabaseResult(adminConfigSchema, await adminRpc(actor, "list_admin_config"));
   return { entries: entries.filter(({ key, value, isPublic }) => key === "db.limit_bytes"
     ? z.int32().positive().safeParse(value).success
-    : configUpdateInputSchema.safeParse({ key, value, isPublic }).success) };
+    : adminConfigUpdateSchema.safeParse({ key, value, isPublic }).success) };
 }
 
-export async function setAdminConfig(actor: Actor, input: ConfigUpdateInput) {
+export async function setAdminConfig(actor: Actor, input: z.infer<typeof adminConfigUpdateSchema>) {
   const entry = parseDatabaseResult(adminConfigEntrySchema, await adminRpc(actor, "set_config", {
     p_key: input.key, p_value: input.value, p_is_public: input.isPublic,
   }));

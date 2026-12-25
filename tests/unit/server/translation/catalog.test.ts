@@ -37,3 +37,19 @@ it.each([false, true])("distinguishes isSourceOutdated=%s on stale chapter trans
   });
   expect(serviceRpc).toHaveBeenCalledExactlyOnceWith("translation_freshness", { p_translation: translation?.id });
 });
+
+it("keeps the public payload untranslated when there is no shared translation", async () => {
+  const { novel, chapter } = chapterFixtures[0];
+  chapterRpc.mockReset().mockResolvedValueOnce({ data: {
+    novel: { ...novel, coverPath: null },
+    chapter: { ...chapter, content: chapter.paragraphs.join("\n\n") },
+    translation: null,
+    prev: null,
+    next: null,
+  }, error: null });
+  serviceRpc.mockReset();
+
+  expect(await getChapter(novel.slug, chapter.number)).toMatchObject({ translation: null });
+  expect(chapterRpc).toHaveBeenCalledExactlyOnceWith("get_chapter_with_nav", { p_slug: novel.slug, p_number: chapter.number });
+  expect(serviceRpc).not.toHaveBeenCalled();
+});
