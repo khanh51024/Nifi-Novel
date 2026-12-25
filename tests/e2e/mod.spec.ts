@@ -32,6 +32,7 @@ import {
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
+  dismissToasts,
   trackRuntimeErrors,
 } from "./helpers/runtime"
 
@@ -39,19 +40,6 @@ const TINY_GIF_BYTES = Buffer.from(
   "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
   "base64"
 )
-
-async function dismissToasts(page: Page) {
-  const closeButtons = page.locator(
-    'section[aria-label*="Notifications"] button[aria-label="Close toast"]'
-  )
-  const count = await closeButtons.count()
-  for (let i = 0; i < count; i++) {
-    await closeButtons
-      .first()
-      .click({ timeout: 1000 })
-      .catch(() => {})
-  }
-}
 
 async function stubExternalMedia(page: Page) {
   await page.route("https://media*.giphy.com/**", async (route: Route) => {

@@ -3,7 +3,6 @@ import {
   test,
   type Browser,
   type Cookie,
-  type Page,
   type Route,
 } from "@playwright/test"
 
@@ -25,22 +24,10 @@ import {
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
+  dismissToasts,
   stubEmptyOpsAlerts,
   trackRuntimeErrors,
 } from "./helpers/runtime"
-
-async function dismissToasts(page: Page) {
-  const closeButtons = page.locator(
-    'section[aria-label*="Notifications"] button[aria-label="Close toast"]'
-  )
-  const count = await closeButtons.count()
-  for (let i = 0; i < count; i++) {
-    await closeButtons
-      .first()
-      .click({ timeout: 1000 })
-      .catch(() => {})
-  }
-}
 
 async function createTempUser(
   browser: Browser,

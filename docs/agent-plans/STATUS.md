@@ -1,10 +1,11 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P7 — Lưu trữ, ngoại tuyến, dịch theo ý người đọc** · Cập nhật: 2026-12-22
-Việc kế tiếp: P7-01 (X) và P7-04 (G) song song; sau đó P7-02→03 (X), P7-05 (G), P7-06 (G).
+**Tạm dừng theo yêu cầu người dùng (2026-12-22).** Mở lại phiên: `/review-gate P7-04` (nhánh `ag/P7-04-offline`, commit d742bfb, agent báo xong, CHƯA thẩm định), rồi giao P7-02 (X); sau đó P7-03 (X), P7-05 (G), P7-06 (G).
 Phần mã P6 đã xong; người dùng còn mục 2 (cloud) và mục 3 (TTS trên thiết bị thật) trong `docs/release-checklist.md`.
 Máy thiếu RAM khi chạy E2E Firefox 3 worker → dùng --workers=2 cho firefox. Gate cục bộ: `bash .agent-runs/gate/full-gate.sh [perf]`.
-Câu hỏi chờ người dùng: dry-run staging 20261219000001, 02, 04–12 (không có 03; P7 sẽ thêm 13 trở đi); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`); cài đặt sao lưu (`docs/ops/backup-restore.md`).
+Câu hỏi chờ người dùng: dry-run staging 20261219000001, 02, 04–13 (không có 03); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`); cài đặt sao lưu (`docs/ops/backup-restore.md`).
+Chờ người dùng quyết: tắt `partialPrefetching` (giảm 1/4–1/3 dung lượng HTML, vercel/next.js#100686; chưa đo tốc độ chuyển trang).
 
 <!-- END-SUMMARY -->
 
@@ -84,10 +85,10 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P6-11 | X | done | main (merge codex/P6-11) | sitemap.xml theo từng truyện + robots.txt; bản dịch AI chưa hiệu đính: noindex và không vào sitemap (bật bằng `SEO_INDEX_AI_TRANSLATIONS`); sửa tsc incremental tràn bộ nhớ; E2E 263 trên Next 16.5.3 |
 | P6-05a | C+U | review | main | phần trong repo xong (pgTAP 2637, audit sạch, rà soát bảo mật P6-01c); chờ người dùng: cloud + TTS iOS/Android |
 | P7-00 | C | done | main | WebKit: 2 bài hỏng ở gate, chạy lại đạt (toast: lỗi bài test, đã sửa; admin-users: máy chủ ghi 200 nhưng UI không nhận phản hồi, KHÔNG tái hiện được 9/9, đã cho tải lại khi lỗi) · ngân sách JS 320 KB + kiểm trong CI; hạn mức đọc thuật ngữ 90/phút/tài khoản; Speed Insights chỉ bật trên Vercel, lọc URL riêng tư |
-| P7-01 | X | doing | codex/P7-01-storage | dọn bản dịch cũ, nén, chỉ mục; CSV 2.000 dòng |
+| P7-01 | X | done | main (merge codex/P7-01-storage) | migration 20261219000013: dọn bản dịch cũ >30 ngày (500/lượt), CSV 2.000 dòng/512 KB; pgTAP 2651; giữ pglz. Orchestrator: gộp helper `dismissToasts` (toast tải trễ làm test chập chờn). Còn mở (nhỏ): sửa ngay dòng thuật ngữ vừa bị thay thế trong ~0,2 s trước khi bảng tải lại → 400 |
 | P7-02 | X | todo | codex/P7-02-translation-profile | chờ P7-01 |
 | P7-03 | X | todo | codex/P7-03-private-translation | chờ P7-02 |
-| P7-04 | G | doing | ag/P7-04-offline | |
+| P7-04 | G | review | ag/P7-04-offline | agent báo đạt (unit 873, E2E offline 4/4); chưa thẩm định, chưa merge |
 | P7-05 | G | todo | ag/P7-05-long-chapter-worker | chờ P7-04 |
 | P7-06 | G | todo | ag/P7-06-translation-profile-ui | chờ P7-03, P7-05 |
 

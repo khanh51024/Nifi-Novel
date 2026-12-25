@@ -15,6 +15,7 @@ import { SEED_LOCAL_PASSWORD } from "./fixtures/seed-accounts"
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
+  dismissToasts,
   trackRuntimeErrors,
 } from "./helpers/runtime"
 
@@ -43,21 +44,6 @@ async function signInNotificationMember(
     res = await page.request.post("/api/v1/auth/sign-in", credentials)
   }
   return { ok: res.ok(), origin }
-}
-
-async function dismissToasts(page: Page) {
-  const closeButtons = page.locator(
-    'section[aria-label*="Notifications"] button[aria-label="Close toast"]'
-  )
-  const count = await closeButtons.count()
-  for (let i = 0; i < count; i++) {
-    await closeButtons
-      .first()
-      .click()
-      .catch(() => {})
-  }
-  // Axe đo màu sai khi toast còn đang mờ dần, nên chờ toast biến mất hẳn.
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0)
 }
 
 function createNotificationStubState(options?: {

@@ -1479,7 +1479,7 @@
       },
       "csv": {
         "title": "Nhập thuật ngữ từ CSV",
-        "desc": "Tải lên tệp CSV UTF-8 tối đa 256 KB và 1.000 dòng dữ liệu.",
+        "desc": "Tải lên tệp CSV UTF-8 tối đa 512 KB và 2.000 dòng dữ liệu.",
         "needGlossaryWarning": "Truyện này chưa có bảng thuật ngữ. Hãy thêm ít nhất 1 thuật ngữ trước rồi mới nhập CSV.",
         "downloadSample": "Tải mẫu CSV",
         "sampleFilename": "mau-thuat-ngu.csv",
@@ -1488,7 +1488,7 @@
         "previewTitle": "Xem trước {count} dòng dữ liệu đầu (dạng văn bản thuần)",
         "previewEmpty": "Tệp không có dòng dữ liệu nào sau tiêu đề.",
         "headerMismatch": "Tiêu đề CSV chưa đúng 6 cột bắt buộc: source_term,target_term,term_type,aliases,priority,note.",
-        "tooManyRows": "Tệp vượt quá giới hạn 1.000 dòng dữ liệu.",
+        "tooManyRows": "Tệp vượt quá giới hạn 2.000 dòng dữ liệu.",
         "submitButton": "Bắt đầu nhập CSV",
         "resultSummary": "Kết quả nhập: đã thêm {inserted}, bỏ qua {skipped}, lỗi {errorCount} dòng.",
         "lineLabel": "Dòng {line}",

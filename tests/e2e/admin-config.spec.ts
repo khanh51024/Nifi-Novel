@@ -23,6 +23,7 @@ import {
 import {
   assertAccessible,
   assertNoHorizontalOverflow,
+  dismissToasts,
   stubEmptyOpsAlerts,
   trackRuntimeErrors,
 } from "./helpers/runtime"
@@ -32,23 +33,6 @@ const TINY_PNG_BYTES = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
   "base64"
 )
-
-async function dismissToasts(page: Page) {
-  await page
-    .locator(
-      '[data-sonner-toast][data-removed="false"] button[data-close-button]'
-    )
-    .evaluateAll((buttons) => {
-      for (const button of buttons) {
-        if (button instanceof HTMLElement) {
-          button.click()
-        }
-      }
-    })
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, {
-    timeout: 5_000,
-  })
-}
 
 /**
  * Runtime error tracker that ONLY ignores 400/404 resource load errors from
