@@ -29,6 +29,7 @@ type Job = {
   translatedTitle: string | null;
   language: SourceLanguage;
   match: GlossaryMatcher;
+  profileContext?: string;
   signal: AbortSignal;
   budgetMs: number;
   save: (block: BlockResult) => Promise<SaveResult>;
@@ -58,7 +59,7 @@ export async function runTranslation(job: Job, gateway: Pick<typeof aiGateway, "
 
     async function translate(entries: PromptEntry[]) {
       signal.throwIfAborted();
-      const { input, required } = buildPrompt(entries, context.slice(-2), job.match);
+      const { input, required } = buildPrompt(entries, context.slice(-2), job.match, job.profileContext);
       const estimatedTokens = await tokenEstimator.estimate(input.messages[0].content + input.system, job.language);
       const maxOutputTokens = 2 * await tokenEstimator.estimate(entries.map(({ text }) => text).join("\n"), job.language);
       let validated: string[] | null = null;
