@@ -165,7 +165,8 @@ describe("i18n split bundles & static import coverage", () => {
     }
 
     expect(missing).toEqual([])
-  })
+    // Quét toàn bộ mã nguồn: lượt đầu đọc đĩa lạnh có thể quá 5 giây mặc định
+  }, 30_000)
 
   it("prevents public routes and common components from transitively pulling split area bundles", () => {
     const publicEntries = [
