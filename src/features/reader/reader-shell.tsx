@@ -20,10 +20,15 @@ import {
   useReaderSettingsStore,
 } from "@/features/reader/reader-settings-store"
 import { ReaderToolbar } from "@/features/reader/reader-toolbar"
+import {
+  usePrivateTranslationStore,
+  usePrivateTranslationSync,
+} from "@/features/reader/use-private-translation"
 import { useReadingProgress } from "@/features/reader/use-reading-progress"
 import {
   ReaderChapterDataContext,
   ReaderTranslationContext,
+  usePrivateTranslationStream,
   useTranslationStream,
 } from "@/features/reader/use-translation-stream"
 import type { TtsLang, TtsParagraphInput } from "@/features/tts/index"
@@ -197,7 +202,39 @@ export function ReaderShell({
   const ttsActiveChapterId = useTtsStore((state) => state.activeChapterId)
   const ttsStatus = useTtsStore((state) => state.status)
 
-  const { isAuthenticated, bookmarks } = useChapterSession(chapter.id)
+  const {
+    resolved: sessionResolved,
+    isAuthenticated,
+    userId,
+    bookmarks,
+  } = useChapterSession(chapter.id)
+
+  const userInteractedRef = React.useRef(false)
+  React.useEffect(() => {
+    userInteractedRef.current = false
+    const markInteracted = () => {
+      userInteractedRef.current = true
+    }
+    const onScroll = () => {
+      if (window.scrollY > 24) {
+        userInteractedRef.current = true
+      }
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    window.addEventListener("pointerdown", markInteracted, {
+      passive: true,
+      once: true,
+    })
+    window.addEventListener("keydown", markInteracted, {
+      passive: true,
+      once: true,
+    })
+    return () => {
+      window.removeEventListener("scroll", onScroll)
+      window.removeEventListener("pointerdown", markInteracted)
+      window.removeEventListener("keydown", markInteracted)
+    }
+  }, [chapter.id])
 
   const {
     state: translationState,
@@ -209,6 +246,34 @@ export function ReaderShell({
     initialTranslation,
   })
 
+  const {
+    state: privateState,
+    startPrivateTranslation,
+    cancelPrivateTranslation,
+    deletePrivateTranslation,
+  } = usePrivateTranslationStream({
+    chapterId: chapter.id,
+    novelId: novel.id,
+  })
+
+  usePrivateTranslationSync({
+    chapterId: chapter.id,
+    novelId: novel.id,
+    sourceLang: novel.sourceLang,
+    totalParagraphs: chapter.paragraphCount,
+    sessionResolved,
+    isAuthenticated,
+    userId,
+    hasUserInteractedRef: userInteractedRef,
+    onAccountChanged: cancelPrivateTranslation,
+  })
+
+  const activeVariant = usePrivateTranslationStore((s) => s.activeVariant)
+  const featureDisabled = usePrivateTranslationStore((s) => s.featureDisabled)
+  const profileDialogOpen = usePrivateTranslationStore(
+    (s) => s.profileDialogOpen
+  )
+
   const isStreamSynced = translationState.chapterId === chapter.id
   const activeTranslationId = isStreamSynced
     ? translationState.translationId
@@ -217,24 +282,59 @@ export function ReaderShell({
     ? translationState.paragraphs
     : (initialTranslation?.paragraphs ?? {})
   const liveTranslatedCount = Object.keys(activeTranslatedParagraphs).length
+
+  const isViewingPrivate =
+    novel.sourceLang !== "vi" &&
+    !featureDisabled &&
+    activeVariant === "private" &&
+    privateState.chapterId === chapter.id &&
+    (privateState.exists ||
+      privateState.phase === "streaming" ||
+      privateState.phase === "busy")
+  const privateTranslatedCount =
+    privateState.chapterId === chapter.id
+      ? Object.keys(privateState.paragraphs).length
+      : 0
+
   const effectiveHasTranslation =
-    novel.sourceLang !== "vi" && (hasTranslation || liveTranslatedCount > 0)
-  const isActivelyTranslating =
-    isStreamSynced &&
-    (translationState.phase === "streaming" || translationState.phase === "busy")
+    novel.sourceLang !== "vi" &&
+    (isViewingPrivate
+      ? privateTranslatedCount > 0 ||
+        privateState.phase === "streaming" ||
+        privateState.phase === "busy"
+      : hasTranslation || liveTranslatedCount > 0)
+  const isActivelyTranslating = isViewingPrivate
+    ? privateState.phase === "streaming" || privateState.phase === "busy"
+    : isStreamSynced &&
+      (translationState.phase === "streaming" ||
+        translationState.phase === "busy")
   const proseRevision =
     (isStreamSynced && translationState.hasLiveProse ? 1 : 0) +
-    (isStreamSynced ? translationState.completedRevision : 0) * 2
+    (isStreamSynced ? translationState.completedRevision : 0) * 2 +
+    (isViewingPrivate ? 1000 : 0) +
+    (privateState.chapterId === chapter.id && privateState.hasLiveProse
+      ? 10
+      : 0) +
+    (privateState.chapterId === chapter.id
+      ? privateState.completedRevision
+      : 0) *
+      20
   const effectiveChapterHeading =
-    isStreamSynced &&
-    translationState.hasLiveProse &&
-    translationState.title?.trim()
+    isViewingPrivate && privateState.title?.trim()
       ? formatChapterHeading({
           number: chapter.number,
           label: chapter.label,
-          title: translationState.title,
+          title: privateState.title,
         })
-      : chapterHeading
+      : isStreamSynced &&
+          translationState.hasLiveProse &&
+          translationState.title?.trim()
+        ? formatChapterHeading({
+            number: chapter.number,
+            label: chapter.label,
+            title: translationState.title,
+          })
+        : chapterHeading
 
   const [barsVisible, setBarsVisible] = React.useState(true)
   const [settingsOpen, setSettingsOpen] = React.useState(false)
@@ -311,7 +411,13 @@ export function ReaderShell({
       const delta = y - lastScrollYRef.current
       if (y <= 64) {
         setBarsVisible(true)
-      } else if (delta > 18 && !settingsOpen && !bookmarkOpen && !feedbackOpen) {
+      } else if (
+        delta > 18 &&
+        !settingsOpen &&
+        !bookmarkOpen &&
+        !feedbackOpen &&
+        !profileDialogOpen
+      ) {
         setBarsVisible(false)
       } else if (delta < -14) {
         setBarsVisible(true)
@@ -321,7 +427,7 @@ export function ReaderShell({
 
     window.addEventListener("scroll", handleScroll, { passive: true })
     return () => window.removeEventListener("scroll", handleScroll)
-  }, [bookmarkOpen, feedbackOpen, settingsOpen])
+  }, [bookmarkOpen, feedbackOpen, profileDialogOpen, settingsOpen])
 
   // Sync authenticated member reader settings with 1s debounce on user edits only.
   React.useEffect(() => {
@@ -528,7 +634,7 @@ export function ReaderShell({
       ) {
         return
       }
-      if (settingsOpen || bookmarkOpen || feedbackOpen) return
+      if (settingsOpen || bookmarkOpen || feedbackOpen || profileDialogOpen) return
       if (document.querySelector('[role="dialog"]')) return
       if (isEditableElement(event.target)) return
 
@@ -559,6 +665,7 @@ export function ReaderShell({
     novel.slug,
     openBookmarkForParagraph,
     prevNumber,
+    profileDialogOpen,
     router,
     selectedParagraphIndex,
     settingsOpen,
@@ -712,12 +819,23 @@ export function ReaderShell({
     () => ({
       startTranslation,
       cancelTranslation,
+      startPrivateTranslation,
+      cancelPrivateTranslation,
+      deletePrivateTranslation,
       openFeedbackDialog,
     }),
-    [cancelTranslation, openFeedbackDialog, startTranslation]
+    [
+      cancelPrivateTranslation,
+      cancelTranslation,
+      deletePrivateTranslation,
+      openFeedbackDialog,
+      startPrivateTranslation,
+      startTranslation,
+    ]
   )
 
   const canReportFeedback =
+    !isViewingPrivate &&
     novel.sourceLang !== "vi" &&
     activeTranslationId !== null &&
     liveTranslatedCount > 0
@@ -790,7 +908,7 @@ export function ReaderShell({
         data-indent={settings.indentFirstLine ? "true" : "false"}
         data-display-lang={effectiveDisplayLang}
         suppressHydrationWarning
-        className="flex min-h-[calc(100vh-3.5rem)] flex-col pb-16"
+        className="flex min-h-[calc(100vh-3.5rem)] w-full max-w-full min-w-0 flex-col overflow-x-clip pb-16"
       >
         <ReaderInlineScript />
 

@@ -101,7 +101,7 @@ export function ReaderToolbar({
             </Link>
           </Button>
 
-          <div className="min-w-0 flex-1 overflow-hidden">
+          <div className="w-0 min-w-0 flex-1 overflow-hidden">
             <p className="text-xs font-medium text-[var(--reader-muted-fg)]">
               <Link
                 href={`/truyen/${novelSlug}`}

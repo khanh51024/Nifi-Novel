@@ -1,10 +1,23 @@
 "use client"
 
 import { getProblemMessage, type ApiProblem } from "@/components/common/notify"
-import { t } from "@/components/i18n/t"
+import { formatDate, t } from "@/components/i18n/t"
 import { errorCodes, type ErrorCode } from "@/lib/contracts"
 
 const KNOWN_CODES = new Set<string>(errorCodes)
+
+export function formatVietnamResetTime(iso: string): string {
+  const parsed = Date.parse(iso)
+  if (!Number.isFinite(parsed)) return "00:00"
+  return formatDate(parsed, {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "Asia/Ho_Chi_Minh",
+  })
+}
 
 export function formatTranslationProblem(problem: ApiProblem): string {
   if (problem.code === "QUOTA_EXCEEDED") {

@@ -69,8 +69,11 @@ export function ChapterContent({ payload }: ChapterContentProps) {
 
         <TranslationLabel
           chapterId={chapter.id}
+          novelId={novel.id}
           novelSlug={novel.slug}
+          novelTitle={novel.title}
           chapterNumber={chapter.number}
+          chapterCharCount={chapter.charCount}
           sourceLang={novel.sourceLang}
           totalParagraphs={chapter.paragraphs.length}
         />

@@ -25,12 +25,12 @@ export default function MeLayout({
   children: React.ReactNode
 }>) {
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:py-8">
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6 overflow-x-clip px-4 py-6 sm:py-8">
       <Suspense fallback={null}>
         <MeAuthSyncSlot />
       </Suspense>
 
-      <header className="space-y-3 border-b border-border pb-4">
+      <header className="min-w-0 max-w-full space-y-3 border-b border-border pb-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {t("library.nav.accountHeading")}
         </p>
@@ -39,7 +39,7 @@ export default function MeLayout({
         </Suspense>
       </header>
 
-      <div>{children}</div>
+      <div className="min-w-0">{children}</div>
     </div>
   )
 }
