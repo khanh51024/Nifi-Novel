@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TranslationEvent } from "@/lib/contracts/translation";
+import type { reserveCapacity } from "@/server/ai/capacity";
 import { defaultAiConfig } from "@/server/ai/config";
 import { createAiGateway, type AiStreamEvent } from "@/server/ai/gateway";
 import { runTranslation } from "@/server/ai/pipeline/run";
 import { abortable } from "@/server/ai/retry";
+import { tokenEstimator } from "@/server/ai/token-estimate";
 import { AiError, type AiCompletion, type AiProviderAdapter } from "@/server/ai/types";
 
 vi.mock("@/server/ai/token-estimate", () => ({ tokenEstimator: { estimate: async () => 200 } }));
@@ -59,6 +61,35 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("translation execution", () => {
+  it("includes profile context in the capacity reservation for each provider call", async () => {
+    const estimate = vi.spyOn(tokenEstimator, "estimate");
+    const reserve = vi.fn<typeof reserveCapacity>().mockResolvedValue({ ok: true });
+    const adapter: AiProviderAdapter = {
+      id: "gemini",
+      async *streamText({ messages }) {
+        yield reply(messages[0].content);
+        return completion;
+      },
+      async generateObject() { throw new Error("unexpected call"); },
+    };
+    const simulated = createAiGateway({
+      config: async () => defaultAiConfig, candidates: () => [{ adapter, model: "fixture" }], record: vi.fn(), reserve,
+    });
+
+    try {
+      for (const profileContext of [undefined, "Văn phong cổ. ".repeat(100)]) {
+        const { job, events } = setup([40]);
+        estimate.mockImplementationOnce(async (text) => text.length).mockResolvedValueOnce(64);
+        await runTranslation({ ...job, profileContext }, simulated);
+        expect(events.at(-1)?.type).toBe("done");
+      }
+      expect(reserve).toHaveBeenCalledTimes(2);
+      expect(reserve.mock.calls[1][1] - reserve.mock.calls[0][1]).toBeGreaterThan(1_000);
+    } finally {
+      estimate.mockRestore();
+    }
+  });
+
   it("starts two blocks above 50%, persists them in order, and emits only saved paragraphs", async () => {
     const { job, events } = setup();
     const first = Promise.withResolvers<void>();

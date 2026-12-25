@@ -3,6 +3,7 @@ export type { ApiError, ErrorCode } from "./errors";
 export * from "./catalog";
 export * from "./library";
 export * from "./translation";
+export * from "./translation-profile";
 export * from "./glossary";
 export * from "./community";
 export * from "./notifications";
