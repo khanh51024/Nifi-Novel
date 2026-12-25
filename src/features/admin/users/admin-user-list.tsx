@@ -12,6 +12,7 @@ import {
   useQueryClient,
   type InfiniteData,
 } from "@tanstack/react-query"
+import { refreshAfterWrite } from "@/features/admin/shared/refresh-after-write"
 import {
   BanIcon,
   CheckIcon,
@@ -93,6 +94,8 @@ interface PendingRoleChange {
   grant: boolean
 }
 
+const USERS_QUERY_KEY = ["admin", "users"] as const
+
 export function AdminUserList({ currentUserId }: { currentUserId: string }) {
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -121,7 +124,7 @@ export function AdminUserList({ currentUserId }: { currentUserId: string }) {
   const hasFilters = submittedQuery.length > 0 || roleFilter !== "all"
 
   const usersQuery = useInfiniteQuery({
-    queryKey: ["admin", "users", submittedQuery, roleFilter] as const,
+    queryKey: [...USERS_QUERY_KEY, submittedQuery, roleFilter] as const,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) =>
       fetchAdminUsers({
@@ -147,7 +150,7 @@ export function AdminUserList({ currentUserId }: { currentUserId: string }) {
   const patchUserInCache = React.useCallback(
     (updated: AdminUser) => {
       queryClient.setQueriesData<InfiniteData<AdminUserPage>>(
-        { queryKey: ["admin", "users"] },
+        { queryKey: USERS_QUERY_KEY },
         (previous) => {
           if (!previous) return previous
           return {
@@ -169,7 +172,9 @@ export function AdminUserList({ currentUserId }: { currentUserId: string }) {
     mutationFn: ({ user, role, grant }: PendingRoleChange) =>
       setAdminUserRole(user.id, { role, grant }),
     onSuccess: (updated, variables) => {
-      patchUserInCache(updated)
+      void refreshAfterWrite(queryClient, USERS_QUERY_KEY, () =>
+        patchUserInCache(updated)
+      )
       setActionAlert(null)
       setPendingRoleChange(null)
       notify.success(
@@ -183,7 +188,6 @@ export function AdminUserList({ currentUserId }: { currentUserId: string }) {
               name: variables.user.displayName,
             })
       )
-      void queryClient.invalidateQueries({ queryKey: ["admin", "users"] })
     },
     onError: (error) => {
       setPendingRoleChange(null)
@@ -196,7 +200,7 @@ export function AdminUserList({ currentUserId }: { currentUserId: string }) {
       setActionAlert(err)
       notify.error(err.message)
       // Mất kết nối sau khi máy chủ đã ghi: tải lại để vai trò hiển thị đúng thực tế.
-      void queryClient.invalidateQueries({ queryKey: ["admin", "users"] })
+      void refreshAfterWrite(queryClient, USERS_QUERY_KEY)
     },
   })
 
@@ -208,7 +212,9 @@ export function AdminUserList({ currentUserId }: { currentUserId: string }) {
       setActionAlert(null)
     },
     onSuccess: (updated, variables) => {
-      patchUserInCache(updated)
+      void refreshAfterWrite(queryClient, USERS_QUERY_KEY, () =>
+        patchUserInCache(updated)
+      )
       notify.success(
         t("admin.users.toasts.trustUpdated", {
           name: variables.user.displayName,
@@ -254,7 +260,7 @@ export function AdminUserList({ currentUserId }: { currentUserId: string }) {
       notify.success(
         t("admin.users.toasts.banned", { name: variables.user.displayName })
       )
-      void queryClient.invalidateQueries({ queryKey: ["admin", "users"] })
+      void refreshAfterWrite(queryClient, USERS_QUERY_KEY)
     },
     onError: (error) => {
       if (error instanceof ModApiError && error.isUnauthenticated) {
@@ -283,7 +289,7 @@ export function AdminUserList({ currentUserId }: { currentUserId: string }) {
       notify.success(
         t("admin.users.toasts.unbanned", { name: user.displayName })
       )
-      void queryClient.invalidateQueries({ queryKey: ["admin", "users"] })
+      void refreshAfterWrite(queryClient, USERS_QUERY_KEY)
     },
     onError: (error) => {
       setUnbanTarget(null)
