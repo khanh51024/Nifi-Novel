@@ -89,4 +89,4 @@ it("has no Client Component importing the server AI gateway", () => {
     visit(source);
   }
   expect(matches).toEqual([]);
-});
+}, 30_000); // phân tích cú pháp toàn bộ src: vượt 5 s khi chạy cùng lint/build
