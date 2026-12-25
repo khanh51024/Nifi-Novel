@@ -1,7 +1,7 @@
 # STATUS — Nifi Novel
 
 Giai đoạn hiện tại: **P7 — Lưu trữ, ngoại tuyến, dịch theo ý người đọc** · Cập nhật: 2026-12-25
-Đang làm (2026-12-25): P7-05 (Antigravity, mã đã duyệt, chờ gate). Tiếp theo: P7-06 (G). Không chạy gate E2E cùng lúc agent đang chạy test; gate hỏng vì hết giờ thì chạy lại từng trình duyệt bằng `.agent-runs/gate/last-failed.sh`.
+Đang làm (2026-12-25): P7-06 (Antigravity). Không chạy gate E2E cùng lúc agent đang chạy test; gate hỏng vì hết giờ thì tự chạy lại riêng từng trình duyệt (`last-failed.sh`).
 Phần mã P6 đã xong; người dùng còn mục 2 (cloud) và mục 3 (TTS trên thiết bị thật) trong `docs/release-checklist.md`.
 Máy thiếu RAM khi chạy E2E Firefox 3 worker → dùng --workers=2 cho firefox. Gate cục bộ: `bash .agent-runs/gate/full-gate.sh [perf]`.
 Câu hỏi chờ người dùng: dry-run staging 20261219000001, 02, 04–16 (không có 03); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`); cài đặt sao lưu (`docs/ops/backup-restore.md`).
@@ -89,9 +89,9 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P7-02 | X | done | main (merge codex/P7-02) | migration 20261219000014: hồ sơ + thuật ngữ riêng theo truyện (300 thuật ngữ, 100 truyện), RLS chính chủ, chống ghi đè theo version; pgTAP 2714. Gate lộ lỗi có sẵn: danh sách /admin/nguoi-dung giữ vai trò cũ khi đổi vai trò lúc kết quả tìm kiếm đang tải (chính là lỗi chưa rõ nguyên nhân ở P7-00) → đã sửa bằng `refreshAfterWrite`, có test |
 | P7-03 | X | done | main (merge codex/P7-03-private-translation) | bản dịch riêng theo hồ sơ của người bấm dịch, 100 bản/người, giữ 30 ngày, trừ chung hạn mức ký tự; không ghi vào thuật ngữ chung. pgTAP 2.798, unit 907 |
 | P7-04 | G | done | main (merge ag/P7-04-offline) | đọc khi mất mạng: service worker viết tay, lưu tối đa 200 chương/50 MB, hàng đợi tiến độ. Shell cache 12,8 → 2,1 MB; dải báo mất mạng nằm sẵn trong gói chính, chuỗi `/ngoai-tuyen` tách khỏi `core.json`. Trang đọc 319,5/320 KB (P7-05 giảm tiếp). Playwright WebKit không chạy được service worker → cần thử trên Safari thật |
-| P7-05 | G | doing | ag/P7-05 | mã đã duyệt, chờ gate và đo HTML chương dài |
+| P7-05 | G | done | main (merge ag/P7-05) | chương 98.770 ký tự: HTML 1.735 → 989 KB; tách chương và đọc CSV chạy bằng Web Worker; unit 927, E2E 99/94/88 |
 | P7-06a | X | done | main (merge codex/P7-06a) | `GET /api/v1/me/translation-quota`; pgTAP 2821, unit 916; E2E: 15 bài hết giờ khi máy tải nặng, chạy lại riêng đều qua |
-| P7-06 | G | todo | ag/P7-06-translation-profile-ui | chờ P7-05 |
+| P7-06 | G | doing | ag/P7-06 | giao diện thuật ngữ, ngữ cảnh và bản dịch riêng |
 
 ## Nhật ký quyết định
 - 2026-12-19: P6 lập kế hoạch (11 task: 4 X, 5 G, 2 C). Task con đánh số theo epic roadmap (P6-01a…); P6-06 đã dùng nên task dọn là P6-07…P6-10.
