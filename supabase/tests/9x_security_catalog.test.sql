@@ -1,5 +1,5 @@
 -- 00_catalog.test.sql covers public tables, api functions and the allowlist of
--- five private RLS policy helpers that require EXECUTE.
+-- private RLS policy helpers that require EXECUTE.
 begin;
 set local search_path = public, extensions;
 select no_plan();

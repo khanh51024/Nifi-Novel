@@ -61,7 +61,7 @@ select is_empty($$
     and p.oid not in (
       'private.is_staff_session()'::regprocedure, 'private.novel_visible(uuid)'::regprocedure,
       'private.novel_public(uuid)'::regprocedure, 'private.owns_novel(uuid,uuid)'::regprocedure,
-      'private.is_staff(uuid)'::regprocedure
+      'private.is_staff(uuid)'::regprocedure, 'private.private_translation_readable(uuid)'::regprocedure
     )
 $$, 'only RLS helpers are exposed in private');
 
