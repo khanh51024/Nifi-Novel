@@ -1,3 +1,5 @@
+import { accountEndpoints, type MeResponse } from "@/lib/contracts/account"
+
 export const OFFLINE_PROGRESS_QUEUE_KEY = "nifinovel:offline-progress-queue:v1"
 export const MAX_OFFLINE_PROGRESS_ITEMS = 50
 
@@ -202,6 +204,27 @@ export function removeOfflineProgressItem(
   )
 }
 
+async function fetchCurrentUserId(
+  fetchFn: typeof fetch
+): Promise<{ userId: string | null; unauthorized: boolean }> {
+  try {
+    const response = await fetchFn(accountEndpoints.me, {
+      credentials: "same-origin",
+      cache: "no-store",
+    })
+    if (!response.ok) {
+      return { userId: null, unauthorized: response.status === 401 }
+    }
+    const account = (await response.json()) as Partial<MeResponse> | null
+    return {
+      userId: account?.profile?.id ?? null,
+      unauthorized: false,
+    }
+  } catch {
+    return { userId: null, unauthorized: false }
+  }
+}
+
 async function performFlush(
   options?: FlushOfflineProgressOptions
 ): Promise<FlushOfflineProgressResult> {
@@ -242,6 +265,20 @@ async function performFlush(
   let sent = 0
   let dropped = 0
   let unauthorized = false
+
+  if (!options?.expectedUserId) {
+    // The queue may belong to an earlier account on this browser: confirm who is signed in first.
+    const viewer = await fetchCurrentUserId(fetchFn)
+    if (viewer.userId !== envelope.userId) {
+      if (viewer.userId) clearOfflineProgressQueue(options?.storage)
+      return {
+        sent,
+        dropped,
+        remaining: viewer.userId ? 0 : envelope.items.length,
+        unauthorized: viewer.unauthorized,
+      }
+    }
+  }
 
   for (const item of envelope.items) {
     if (!checkOnline()) {

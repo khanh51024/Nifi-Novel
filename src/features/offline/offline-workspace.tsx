@@ -103,6 +103,11 @@ export function OfflineWorkspace() {
               count: formatNumber(result.removedIds.length),
             })
           )
+        } else if (
+          announceClean &&
+          (result.failedCount > 0 || result.deferredCount > 0)
+        ) {
+          notify.info(t("offline.page.verifyPartialToast"))
         } else if (announceClean) {
           notify.success(t("offline.page.verifyDoneToast"))
         }

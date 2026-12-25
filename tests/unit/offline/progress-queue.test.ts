@@ -185,6 +185,7 @@ describe("offline progress queue", () => {
 
     const fetchMock = vi.fn(async () => new Response(null, { status: 401 }))
     const offlineRes = await flushOfflineProgressQueue({
+      expectedUserId: userId,
       storage,
       fetchImpl: fetchMock as unknown as typeof fetch,
       isOnline: () => false,
@@ -193,6 +194,7 @@ describe("offline progress queue", () => {
     expect(fetchMock).not.toHaveBeenCalled()
 
     const unauthRes = await flushOfflineProgressQueue({
+      expectedUserId: userId,
       storage,
       fetchImpl: fetchMock as unknown as typeof fetch,
       isOnline: () => true,
@@ -229,6 +231,7 @@ describe("offline progress queue", () => {
     })
 
     const res = await flushOfflineProgressQueue({
+      expectedUserId: userId,
       storage,
       fetchImpl: fetchMock as unknown as typeof fetch,
       isOnline: () => true,
@@ -239,5 +242,37 @@ describe("offline progress queue", () => {
     expect(readOfflineProgressQueue(storage)?.items[0]?.clientTs).toBe(
       newerItem.clientTs
     )
+  })
+
+  it("checks the signed-in account before flushing when the caller does not know it", async () => {
+    const storage = createMemoryStorage()
+    const item = makeItem(1, "2026-12-20T10:00:00.000Z")
+    const flushAs = async (me: Response) => {
+      const urls: string[] = []
+      const fetchImpl = (async (input: RequestInfo | URL) => {
+        urls.push(String(input))
+        return String(input) === "/api/v1/me" ? me : new Response(null, { status: 204 })
+      }) as typeof fetch
+      const result = await flushOfflineProgressQueue({ storage, fetchImpl, isOnline: () => true })
+      return { result, urls }
+    }
+
+    // An unknown viewer (expired session, server error) keeps the queue without sending it.
+    enqueueOfflineProgress("user-a", item, storage)
+    const expired = await flushAs(new Response(null, { status: 401 }))
+    expect(expired.result).toMatchObject({ sent: 0, remaining: 1, unauthorized: true })
+    const failed = await flushAs(new Response(null, { status: 503 }))
+    expect(failed.result).toMatchObject({ sent: 0, remaining: 1, unauthorized: false })
+
+    const sameUser = await flushAs(Response.json({ profile: { id: "user-a" } }))
+    expect(sameUser.result).toMatchObject({ sent: 1, remaining: 0 })
+    expect(sameUser.urls).toHaveLength(2)
+
+    // Another account must never receive the previous reader's progress.
+    enqueueOfflineProgress("user-a", item, storage)
+    const otherUser = await flushAs(Response.json({ profile: { id: "user-b" } }))
+    expect(otherUser.result).toMatchObject({ sent: 0, remaining: 0 })
+    expect(otherUser.urls).toEqual(["/api/v1/me"])
+    expect(readOfflineProgressQueue(storage)).toBeNull()
   })
 })

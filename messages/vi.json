@@ -3526,6 +3526,7 @@
       "verifyAction": "Kiểm tra lại khi có mạng",
       "verifying": "Đang kiểm tra…",
       "verifyDoneToast": "Đã kiểm tra xong các chương đã lưu.",
+      "verifyPartialToast": "Chưa kiểm tra được hết các chương đã lưu. Phần còn lại sẽ được kiểm tra ở lần sau.",
       "deleteAll": "Xóa tất cả",
       "deleteAllTitle": "Xóa toàn bộ chương đã lưu?",
       "deleteAllDesc": "Mọi chương đã lưu ngoại tuyến trên trình duyệt này sẽ bị xóa. Bạn có thể lưu lại bất cứ lúc nào khi có mạng.",
