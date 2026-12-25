@@ -3,10 +3,7 @@
 import * as React from "react"
 
 import { formatNumber, t } from "@/components/i18n/t"
-import {
-  clearOfflineProgressQueue,
-  enqueueOfflineProgress,
-} from "@/features/offline/progress-queue"
+import { enqueueOfflineProgress } from "@/features/offline/progress-queue"
 import { useChapterSession } from "@/features/reader/reader-session-store"
 import type { ChapterPayload } from "@/lib/contracts/catalog"
 import type { ProgressInput, ReaderSettings } from "@/lib/contracts/library"
@@ -251,7 +248,6 @@ export function useReadingProgress({
         .then((response) => {
           if (response.ok) return
           if (response.status === 401) {
-            clearOfflineProgressQueue()
             return
           }
           if ((response.status === 429 || response.status >= 500) && userId) {

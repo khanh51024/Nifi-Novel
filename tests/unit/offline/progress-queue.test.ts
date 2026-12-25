@@ -169,7 +169,7 @@ describe("offline progress queue", () => {
     expect(networkFail).toHaveBeenCalledTimes(1)
   })
 
-  it("clears entire queue on 401 and skips network when offline", async () => {
+  it("keeps queue intact and stops flush on 401, and skips network when offline", async () => {
     const storage = createMemoryStorage()
     const userId = "user-a"
     enqueueOfflineProgress(
@@ -197,8 +197,17 @@ describe("offline progress queue", () => {
       fetchImpl: fetchMock as unknown as typeof fetch,
       isOnline: () => true,
     })
-    expect(unauthRes.unauthorized).toBe(true)
-    expect(unauthRes.remaining).toBe(0)
+    expect(unauthRes).toEqual({
+      sent: 0,
+      dropped: 0,
+      remaining: 2,
+      unauthorized: true,
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(readOfflineProgressQueue(storage)?.items).toHaveLength(2)
+
+    // Signing out / switching user still clears the preserved queue.
+    reconcileOfflineProgressUser(null, storage)
     expect(readOfflineProgressQueue(storage)).toBeNull()
   })
 

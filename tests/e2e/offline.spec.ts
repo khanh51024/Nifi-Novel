@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test"
 
+import {
+  OFFLINE_CHAPTERS_STORE,
+  OFFLINE_DB_NAME,
+  OFFLINE_VERIFY_INTERVAL_MS,
+} from "../../src/features/offline/offline-db"
 import { OFFLINE_PROGRESS_QUEUE_KEY } from "../../src/features/offline/progress-queue"
 import { READER_SETTINGS_STORAGE_KEY } from "../../src/features/reader/reader-settings-store"
 import { CATALOG_E2E_DATA } from "./fixtures/catalog-data"
@@ -101,6 +106,92 @@ test.describe("Offline reading & Service Worker (P7-04)", () => {
     await expect(
       page.getByText(featuredNovel.firstChapter.title)
     ).toBeVisible()
+    await page.waitForLoadState("networkidle")
+
+    // Second visit to /ngoai-tuyen on the same build must NOT re-download /_next/static/* assets.
+    const staticNetworkFetchesOnSecondVisit: string[] = []
+    const onContextRequest = (req: import("@playwright/test").Request) => {
+      if (
+        req.url().includes("/_next/static/") &&
+        req.serviceWorker() !== null
+      ) {
+        staticNetworkFetchesOnSecondVisit.push(req.url())
+      }
+    }
+    const onPageResponse = (res: import("@playwright/test").Response) => {
+      if (res.url().includes("/_next/static/") && !res.fromServiceWorker()) {
+        staticNetworkFetchesOnSecondVisit.push(res.url())
+      }
+    }
+    context.on("request", onContextRequest)
+    page.on("response", onPageResponse)
+    try {
+      await page.goto("/ngoai-tuyen")
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Đọc ngoại tuyến" })
+      ).toBeVisible()
+      await page.waitForLoadState("networkidle")
+      await page.waitForTimeout(400)
+    } finally {
+      context.off("request", onContextRequest)
+      page.off("response", onPageResponse)
+    }
+    expect(staticNetworkFetchesOnSecondVisit).toEqual([])
+
+    // Verify shell cache contains /ngoai-tuyen HTML and stays strictly under 2.5 MB uncompressed.
+    const shellMetrics = await page.evaluate(async () => {
+      const names = await caches.keys()
+      const shellNames = names
+        .filter((name) => name.startsWith("nifi-offline-shell-v1-"))
+        .sort()
+      const offlineUrl = new URL("/ngoai-tuyen", window.location.origin).href
+      let latestComplete: string | null = null
+      for (let i = shellNames.length - 1; i >= 0; i -= 1) {
+        const hit = await caches.match(offlineUrl, { cacheName: shellNames[i] })
+        if (hit) {
+          latestComplete = shellNames[i]
+          break
+        }
+      }
+      if (!latestComplete) {
+        return { hasHtml: false, totalBytes: 0, entryCount: 0 }
+      }
+      const cache = await caches.open(latestComplete)
+      const keys = await cache.keys()
+      let totalBytes = 0
+      let hasHtml = false
+      for (const req of keys) {
+        const res = await cache.match(req)
+        if (!res) continue
+        const ct = res.headers.get("content-type") ?? ""
+        if (req.url === offlineUrl && ct.toLowerCase().includes("text/html")) {
+          hasHtml = true
+        }
+        const buf = await res.arrayBuffer()
+        totalBytes += buf.byteLength
+      }
+      return { hasHtml, totalBytes, entryCount: keys.length }
+    })
+
+    expect(shellMetrics.hasHtml).toBe(true)
+    expect(shellMetrics.totalBytes).toBeGreaterThan(0)
+    expect(shellMetrics.totalBytes).toBeLessThan(2.5 * 1024 * 1024)
+
+    // Inject a newer incomplete shell cache (missing /ngoai-tuyen HTML) before going offline:
+    // SW must ignore it and still serve the latest complete shell cache offline.
+    await page.evaluate(async () => {
+      const incomplete = await caches.open(
+        "nifi-offline-shell-v1-99999999999999-9999"
+      )
+      await incomplete.put(
+        new URL("/_next/static/chunks/incomplete-dummy.js", window.location.origin)
+          .href,
+        new Response("/* partial shell cache */", {
+          status: 200,
+          headers: { "Content-Type": "application/javascript" },
+        })
+      )
+    })
 
     // Go offline!
     await context.setOffline(true)
@@ -146,10 +237,12 @@ test.describe("Offline reading & Service Worker (P7-04)", () => {
       await context.setOffline(false)
     }
 
-    // Back online: if chapter was removed (410), verification deletes the local copy.
+    // Back online: chapters verified < 24h ago should NOT trigger API calls yet.
+    let chapterVerifyCalls = 0
     await page.route(
       `**/api/v1/novels/${featuredNovel.slug}/chapters/${featuredNovel.firstChapter.number}`,
       async (route) => {
+        chapterVerifyCalls += 1
         await route.fulfill({ status: 410 })
       }
     )
@@ -159,7 +252,52 @@ test.describe("Offline reading & Service Worker (P7-04)", () => {
     })
     await expect(verifyButton).toBeEnabled()
     await verifyButton.click()
+    await expect(
+      page.getByText(featuredNovel.firstChapter.title)
+    ).toBeVisible()
+    expect(chapterVerifyCalls).toBe(0)
 
+    // Age lastVerifiedAt past 24h in IndexedDB -> verification runs and deletes 410 chapter.
+    await page.evaluate(
+      async ({ dbName, storeName, ageMs }) => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+          const req = window.indexedDB.open(dbName)
+          req.onsuccess = () => resolve(req.result)
+          req.onerror = () => reject(req.error)
+        })
+        try {
+          const tx = db.transaction(storeName, "readwrite")
+          const store = tx.objectStore(storeName)
+          const rows = await new Promise<Array<{ chapterId: string; lastVerifiedAt: number }>>(
+            (resolve, reject) => {
+              const req = store.getAll()
+              req.onsuccess = () => resolve(req.result as Array<{ chapterId: string; lastVerifiedAt: number }>)
+              req.onerror = () => reject(req.error)
+            }
+          )
+          for (const row of rows) {
+            row.lastVerifiedAt = Date.now() - ageMs
+            store.put(row)
+          }
+          await new Promise<void>((resolve, reject) => {
+            tx.oncomplete = () => resolve()
+            tx.onerror = () => reject(tx.error)
+          })
+        } finally {
+          db.close()
+        }
+      },
+      {
+        dbName: OFFLINE_DB_NAME,
+        storeName: OFFLINE_CHAPTERS_STORE,
+        ageMs: OFFLINE_VERIFY_INTERVAL_MS + 60_000,
+      }
+    )
+
+    await page.reload()
+    await expect
+      .poll(() => chapterVerifyCalls)
+      .toBeGreaterThanOrEqual(1)
     await expect(
       page.getByText("Chưa có chương nào được lưu ngoại tuyến")
     ).toBeVisible()

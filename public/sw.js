@@ -8,8 +8,9 @@
  * - Same-origin GET requests only.
  * - `/_next/static/*`: cache-first with capped runtime cache; `/ngoai-tuyen` build assets
  *   live in a separate atomic shell cache never trimmed by the static cap.
- * - Navigation to `/ngoai-tuyen`: network-first; on success atomically refresh HTML + JS/CSS/fonts
- *   in a new shell cache; on network failure serve cached `/ngoai-tuyen`.
+ * - Navigation to `/ngoai-tuyen`: network-first; on success atomically refresh HTML + HTML-referenced
+ *   static assets into a new shell cache (writing HTML last as commit marker); on network failure
+ *   serve the latest complete cached `/ngoai-tuyen`.
  * - Other navigations: network-only; on network failure redirect (302) to `/ngoai-tuyen`.
  * - NEVER cache `/api/*`, `/me`, `/studio`, `/mod`, `/admin`, `/auth`, auth pages, or other HTML.
  * - Emergency kill switch: flip `SW_DISABLED = true` to purge all caches and unregister.
@@ -25,10 +26,10 @@ const MAX_STATIC_ENTRIES = 120;
 const NEVER_CACHE_RE =
   /^\/(?:api|auth|me|studio|mod|admin|dang-nhap|dang-ky|quen-mat-khau|dat-lai-mat-khau|xac-minh-mfa)(?:\/|$)/i;
 const STATIC_ASSET_RE = /\/_next\/static\/[^\s"'`<>\\)]+/g;
-const CSS_URL_RE = /url\(\s*(?:(["'])([^"']+)\1|([^)\s]+))\s*\)/g;
 
 let shellSeq = 0;
 let activeShellRefresh = null;
+let inProgressShellCacheName = null;
 
 function isCacheableResponse(response) {
   return (
@@ -68,49 +69,65 @@ function extractHtmlStaticUrls(htmlText) {
   return urls;
 }
 
-function extractCssStaticUrls(cssText, cssUrl) {
-  const urls = new Set();
-  let match;
-  CSS_URL_RE.lastIndex = 0;
-  while ((match = CSS_URL_RE.exec(cssText)) !== null) {
-    const raw = (match[2] || match[3] || "").trim();
-    if (!raw || raw.startsWith("data:") || raw.startsWith("blob:")) continue;
-    try {
-      const resolved = new URL(raw, cssUrl);
-      if (
-        resolved.origin === self.location.origin &&
-        resolved.pathname.startsWith("/_next/static/") &&
-        !NEVER_CACHE_RE.test(resolved.pathname)
-      ) {
-        urls.add(resolved.href);
-      }
-    } catch {
-      // Ignore malformed CSS url().
-    }
-  }
-  return urls;
-}
-
 async function findLatestShellCacheName() {
+  const offlineUrl = getOfflineUrl();
   const names = await caches.keys();
   const shellNames = names
     .filter((name) => name.startsWith(SHELL_CACHE_PREFIX))
     .sort();
-  return shellNames.length > 0 ? shellNames[shellNames.length - 1] : null;
+  for (let i = shellNames.length - 1; i >= 0; i -= 1) {
+    const name = shellNames[i];
+    if (name === inProgressShellCacheName) continue;
+    const htmlHit = await caches.match(offlineUrl, { cacheName: name });
+    if (htmlHit) return name;
+  }
+  return null;
 }
 
 async function deleteOtherShellCaches(keepName) {
   const names = await caches.keys();
   await Promise.all(
     names
-      .filter((name) => name.startsWith(SHELL_CACHE_PREFIX) && name !== keepName)
+      .filter(
+        (name) =>
+          name.startsWith(SHELL_CACHE_PREFIX) &&
+          name !== keepName &&
+          name !== inProgressShellCacheName
+      )
       .map((name) => caches.delete(name))
   );
 }
 
+async function resolveShellAssetResponse(assetUrl, previousShellName) {
+  if (previousShellName) {
+    const fromPreviousShell = await caches.match(assetUrl, {
+      cacheName: previousShellName,
+    });
+    if (fromPreviousShell && isCacheableResponse(fromPreviousShell)) {
+      return fromPreviousShell;
+    }
+  }
+
+  const fromStatic = await caches.match(assetUrl, { cacheName: STATIC_CACHE });
+  if (fromStatic && isCacheableResponse(fromStatic)) {
+    return fromStatic;
+  }
+
+  const assetRes = await fetch(assetUrl, {
+    credentials: "omit",
+    redirect: "error",
+  });
+  if (!isCacheableResponse(assetRes)) {
+    throw new Error("Offline shell asset not cacheable: " + assetUrl);
+  }
+  return assetRes;
+}
+
 /**
- * Atomically fetches `/ngoai-tuyen` HTML (credentials: "omit") and all its JS/CSS/font
- * assets into a fresh shell cache. Only deletes old shell caches once the new set is complete.
+ * Atomically fetches `/ngoai-tuyen` HTML (credentials: "omit", cache: "no-store") and
+ * caches only static assets referenced in the HTML (reusing existing cached hashed assets
+ * when available). Writes the HTML last so incomplete caches are never treated as ready,
+ * and deletes older/incomplete shell caches only after commit succeeds.
  */
 async function performOfflineShellRefresh() {
   const offlineUrl = getOfflineUrl();
@@ -129,6 +146,7 @@ async function performOfflineShellRefresh() {
 
   const htmlText = await htmlResponse.clone().text();
   const assetUrls = extractHtmlStaticUrls(htmlText);
+  const previousShellName = await findLatestShellCacheName();
 
   shellSeq += 1;
   const nextCacheName =
@@ -137,57 +155,35 @@ async function performOfflineShellRefresh() {
     "-" +
     String(shellSeq).padStart(4, "0");
 
-  const nextCache = await caches.open(nextCacheName);
+  inProgressShellCacheName = nextCacheName;
   try {
-    await nextCache.put(offlineUrl, htmlResponse);
+    const nextCache = await caches.open(nextCacheName);
 
-    const cssAssets = [];
     await Promise.all(
       Array.from(assetUrls).map(async (assetUrl) => {
-        const assetRes = await fetch(assetUrl, {
-          credentials: "omit",
-          cache: "no-store",
-          redirect: "error",
-        });
-        if (!isCacheableResponse(assetRes)) {
-          throw new Error("Offline shell asset not cacheable: " + assetUrl);
-        }
-        const pathname = new URL(assetUrl).pathname;
-        if (pathname.endsWith(".css")) {
-          const cssText = await assetRes.clone().text();
-          cssAssets.push({ url: assetUrl, text: cssText });
-        }
+        const assetRes = await resolveShellAssetResponse(
+          assetUrl,
+          previousShellName
+        );
         await nextCache.put(assetUrl, assetRes);
       })
     );
 
-    const fontAndMediaUrls = new Set();
-    for (const css of cssAssets) {
-      for (const nestedUrl of extractCssStaticUrls(css.text, css.url)) {
-        if (!assetUrls.has(nestedUrl)) {
-          fontAndMediaUrls.add(nestedUrl);
-        }
-      }
-    }
-
-    await Promise.all(
-      Array.from(fontAndMediaUrls).map(async (nestedUrl) => {
-        const nestedRes = await fetch(nestedUrl, {
-          credentials: "omit",
-          cache: "no-store",
-          redirect: "error",
-        });
-        if (!isCacheableResponse(nestedRes)) {
-          return;
-        }
-        await nextCache.put(nestedUrl, nestedRes);
-      })
-    );
+    // Commit marker: write HTML last after all referenced assets are stored.
+    await nextCache.put(offlineUrl, htmlResponse);
+    inProgressShellCacheName = null;
 
     await deleteOtherShellCaches(nextCacheName);
   } catch (error) {
+    if (inProgressShellCacheName === nextCacheName) {
+      inProgressShellCacheName = null;
+    }
     await caches.delete(nextCacheName);
     throw error;
+  } finally {
+    if (inProgressShellCacheName === nextCacheName) {
+      inProgressShellCacheName = null;
+    }
   }
 }
 
@@ -217,17 +213,18 @@ async function handleStaticAsset(request) {
   const assetKey = request.url;
   const latestShellName = await findLatestShellCacheName();
   if (latestShellName) {
-    const shellCache = await caches.open(latestShellName);
-    const shellHit = await shellCache.match(assetKey);
+    const shellHit = await caches.match(assetKey, {
+      cacheName: latestShellName,
+    });
     if (shellHit) return shellHit;
   }
 
-  const staticCache = await caches.open(STATIC_CACHE);
-  const staticHit = await staticCache.match(assetKey);
+  const staticHit = await caches.match(assetKey, { cacheName: STATIC_CACHE });
   if (staticHit) return staticHit;
 
   const networkResponse = await fetch(request);
   if (isCacheableResponse(networkResponse)) {
+    const staticCache = await caches.open(STATIC_CACHE);
     await staticCache.put(assetKey, networkResponse.clone());
     await trimStaticCache(staticCache);
   }
@@ -244,8 +241,9 @@ async function handleOfflinePageNavigation(event, request) {
   } catch {
     const latestShellName = await findLatestShellCacheName();
     if (latestShellName) {
-      const shellCache = await caches.open(latestShellName);
-      const cached = await shellCache.match(getOfflineUrl());
+      const cached = await caches.match(getOfflineUrl(), {
+        cacheName: latestShellName,
+      });
       if (cached) return cached;
     }
     return new Response("Offline", {
@@ -279,11 +277,22 @@ self.addEventListener("activate", (event) => {
         return;
       }
 
-      const latestShell = await findLatestShellCacheName();
+      if (activeShellRefresh) {
+        await activeShellRefresh;
+      }
+
+      const activeWrite = inProgressShellCacheName;
       const allNames = await caches.keys();
+      const latestShell = await findLatestShellCacheName();
       await Promise.all(
         allNames
-          .filter((name) => name !== STATIC_CACHE && name !== latestShell)
+          .filter(
+            (name) =>
+              name !== STATIC_CACHE &&
+              name !== latestShell &&
+              name !== activeWrite &&
+              name !== inProgressShellCacheName
+          )
           .map((name) => caches.delete(name))
       );
       await self.clients.claim();

@@ -10,6 +10,8 @@ import {
   listOfflineChapters,
   MAX_OFFLINE_BYTES,
   MAX_OFFLINE_CHAPTERS,
+  MAX_OFFLINE_VERIFY_PER_RUN,
+  OFFLINE_VERIFY_INTERVAL_MS,
   OFFLINE_VERIFY_MAX_AGE_MS,
   OfflineStorageError,
   saveOfflineChapter,
@@ -198,10 +200,12 @@ function createFakeIdbFactory(opts?: FakeIdbOptions): IDBFactory {
 }
 
 describe("offline-db", () => {
-  it("exposes the required default caps (200 chapters / 50 MB / 30 days)", () => {
+  it("exposes the required default caps (200 chapters / 50 MB / 30 days / 24h / 10 per run)", () => {
     expect(MAX_OFFLINE_CHAPTERS).toBe(200)
     expect(MAX_OFFLINE_BYTES).toBe(50 * 1024 * 1024)
     expect(OFFLINE_VERIFY_MAX_AGE_MS).toBe(30 * 24 * 60 * 60 * 1000)
+    expect(OFFLINE_VERIFY_INTERVAL_MS).toBe(24 * 60 * 60 * 1000)
+    expect(MAX_OFFLINE_VERIFY_PER_RUN).toBe(10)
   })
 
   it("evicts least-recently-opened chapters when exceeding chapter cap", async () => {
@@ -296,10 +300,10 @@ describe("offline-db", () => {
     expect(blockedOpen).toBeNull()
   })
 
-  it("verifies chapters online: refreshes 200, removes 404/410/mature, keeps 5xx/network errors", async () => {
+  it("verifies due chapters online: refreshes 200, removes 404/410/mature, keeps 5xx/network errors", async () => {
     const idbFactory = createFakeIdbFactory()
     const t0 = 1_000
-    const t1 = 50_000
+    const t1 = t0 + OFFLINE_VERIFY_INTERVAL_MS + 10_000
 
     await saveOfflineChapter(makeChapterInput(1), { idbFactory, now: t0 })
     await saveOfflineChapter(makeChapterInput(2), { idbFactory, now: t0 + 1 })
@@ -345,6 +349,9 @@ describe("offline-db", () => {
 
     expect(summary.verifiedCount).toBe(1)
     expect(summary.failedCount).toBe(1)
+    expect(summary.skippedCount).toBe(0)
+    expect(summary.deferredCount).toBe(0)
+    expect(summary.rateLimited).toBe(false)
     expect(summary.removedIds.sort()).toEqual([
       "chapter-2",
       "chapter-3",
@@ -364,6 +371,209 @@ describe("offline-db", () => {
     expect(await getOfflineChapter("chapter-1", { idbFactory })).toBeNull()
     await clearAllOfflineChapters({ idbFactory })
     expect(await listOfflineChapters({ idbFactory })).toEqual([])
+  })
+
+  it("only verifies chapters older than 24h, oldest first, max 10 per run, without counting not-due/deferred as failed", async () => {
+    const idbFactory = createFakeIdbFactory()
+    const now = 10_000_000_000
+
+    // 12 due chapters (> 24h old), saved out of order to verify oldest-first sorting.
+    for (let i = 1; i <= 12; i += 1) {
+      const age = OFFLINE_VERIFY_INTERVAL_MS + (13 - i) * 60_000
+      await saveOfflineChapter(makeChapterInput(i), {
+        idbFactory,
+        now: now - age,
+      })
+    }
+
+    // 2 fresh chapters: one at exact 24h boundary, one 1 hour old -> neither should be fetched.
+    await saveOfflineChapter(makeChapterInput(101), {
+      idbFactory,
+      now: now - OFFLINE_VERIFY_INTERVAL_MS,
+    })
+    await saveOfflineChapter(makeChapterInput(102), {
+      idbFactory,
+      now: now - 60 * 60 * 1000,
+    })
+
+    const requestedSlugs: string[] = []
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      const match = url.match(/novel-slug-(\d+)/)
+      const num = Number(match?.[1] ?? 0)
+      requestedSlugs.push(`novel-slug-${num}`)
+      return new Response(
+        JSON.stringify({
+          novel: { slug: `novel-slug-${num}`, title: `Truyện mẫu ${num}`, isMature: false },
+          chapter: { id: `chapter-${num}`, title: `Chapter ${num}`, label: null },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    })
+
+    const stored = await listOfflineChapters({ idbFactory })
+    const result = await verifyOfflineChaptersOnline(stored, {
+      idbFactory,
+      now,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    })
+
+    expect(fetchMock).toHaveBeenCalledTimes(10)
+    // chapter-1 is oldest (age + 12 min) through chapter-10 (age + 3 min).
+    expect(requestedSlugs).toEqual([
+      "novel-slug-1",
+      "novel-slug-2",
+      "novel-slug-3",
+      "novel-slug-4",
+      "novel-slug-5",
+      "novel-slug-6",
+      "novel-slug-7",
+      "novel-slug-8",
+      "novel-slug-9",
+      "novel-slug-10",
+    ])
+    expect(result).toEqual({
+      verifiedCount: 10,
+      removedIds: [],
+      failedCount: 0,
+      skippedCount: 2,
+      deferredCount: 2,
+      rateLimited: false,
+    })
+  })
+
+  it("stops the entire verification run immediately on HTTP 429", async () => {
+    const idbFactory = createFakeIdbFactory()
+    const now = 10_000_000_000
+
+    for (let i = 1; i <= 5; i += 1) {
+      await saveOfflineChapter(makeChapterInput(i), {
+        idbFactory,
+        now: now - OFFLINE_VERIFY_INTERVAL_MS - (10 - i) * 60_000,
+      })
+    }
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes("novel-slug-1")) {
+        return new Response(
+          JSON.stringify({
+            novel: { slug: "novel-slug-1", title: "Truyện mẫu 1", isMature: false },
+            chapter: { id: "chapter-1", title: "Chapter 1", label: null },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      }
+      if (url.includes("novel-slug-2")) {
+        return new Response(null, { status: 429 })
+      }
+      return new Response(
+        JSON.stringify({
+          novel: { slug: "novel-slug-3", title: "Truyện mẫu 3", isMature: false },
+          chapter: { id: "chapter-3", title: "Chapter 3", label: null },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    })
+
+    const stored = await listOfflineChapters({ idbFactory })
+    const result = await verifyOfflineChaptersOnline(stored, {
+      idbFactory,
+      now,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    })
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(result).toEqual({
+      verifiedCount: 1,
+      removedIds: [],
+      failedCount: 0,
+      skippedCount: 0,
+      deferredCount: 4,
+      rateLimited: true,
+    })
+    expect((await getOfflineChapter("chapter-1", { idbFactory }))?.lastVerifiedAt).toBe(now)
+    expect((await getOfflineChapter("chapter-2", { idbFactory }))?.lastVerifiedAt).toBeLessThan(now)
+    expect((await getOfflineChapter("chapter-3", { idbFactory }))?.lastVerifiedAt).toBeLessThan(now)
+  })
+
+  it("treats mismatched or missing payload.chapter.id as failed without updating or deleting", async () => {
+    const idbFactory = createFakeIdbFactory()
+    const t0 = 1_000
+    const t1 = t0 + OFFLINE_VERIFY_INTERVAL_MS + 60_000
+
+    await saveOfflineChapter(
+      makeChapterInput(1, {
+        chapterTitle: "Tiêu đề gốc 1",
+        chapterLabel: "Chương 1",
+        novelTitle: "Tên truyện gốc 1",
+      }),
+      { idbFactory, now: t0 }
+    )
+    await saveOfflineChapter(
+      makeChapterInput(2, {
+        chapterTitle: "Tiêu đề gốc 2",
+        chapterLabel: "Chương 2",
+        novelTitle: "Tên truyện gốc 2",
+      }),
+      { idbFactory, now: t0 + 1 }
+    )
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes("novel-slug-1")) {
+        // Different chapter id (renumbered chapter).
+        return new Response(
+          JSON.stringify({
+            novel: { slug: "novel-slug-1", title: "Tên mới 1", isMature: false },
+            chapter: {
+              id: "chapter-different-999",
+              title: "Tiêu đề bị đổi 1",
+              label: "Chương 1 mới",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      }
+      // Missing chapter.id altogether.
+      return new Response(
+        JSON.stringify({
+          novel: { slug: "novel-slug-2", title: "Tên mới 2", isMature: false },
+          chapter: { title: "Tiêu đề bị đổi 2", label: "Chương 2 mới" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    })
+
+    const stored = await listOfflineChapters({ idbFactory })
+    const result = await verifyOfflineChaptersOnline(stored, {
+      idbFactory,
+      now: t1,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    })
+
+    expect(result).toEqual({
+      verifiedCount: 0,
+      removedIds: [],
+      failedCount: 2,
+      skippedCount: 0,
+      deferredCount: 0,
+      rateLimited: false,
+    })
+
+    const ch1 = await getOfflineChapter("chapter-1", { idbFactory })
+    expect(ch1).not.toBeNull()
+    expect(ch1?.lastVerifiedAt).toBe(t0)
+    expect(ch1?.chapterTitle).toBe("Tiêu đề gốc 1")
+    expect(ch1?.chapterLabel).toBe("Chương 1")
+    expect(ch1?.novelTitle).toBe("Tên truyện gốc 1")
+
+    const ch2 = await getOfflineChapter("chapter-2", { idbFactory })
+    expect(ch2).not.toBeNull()
+    expect(ch2?.lastVerifiedAt).toBe(t0 + 1)
+    expect(ch2?.chapterTitle).toBe("Tiêu đề gốc 2")
+    expect(ch2?.chapterLabel).toBe("Chương 2")
+    expect(ch2?.novelTitle).toBe("Tên truyện gốc 2")
   })
 
   it("estimates UTF-8 byte size accurately for Vietnamese text", () => {

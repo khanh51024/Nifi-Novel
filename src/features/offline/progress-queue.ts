@@ -281,7 +281,6 @@ async function performFlush(
     }
 
     if (response.status === 401) {
-      clearOfflineProgressQueue(options?.storage)
       unauthorized = true
       break
     }

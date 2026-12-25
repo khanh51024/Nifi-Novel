@@ -6,6 +6,8 @@ export const OFFLINE_CHAPTERS_STORE = "chapters"
 export const MAX_OFFLINE_CHAPTERS = 200
 export const MAX_OFFLINE_BYTES = 50 * 1024 * 1024
 export const OFFLINE_VERIFY_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
+export const OFFLINE_VERIFY_INTERVAL_MS = 24 * 60 * 60 * 1000
+export const MAX_OFFLINE_VERIFY_PER_RUN = 10
 
 export type OfflineStorageErrorCode = "UNSUPPORTED" | "QUOTA_EXCEEDED" | "UNKNOWN"
 
@@ -65,6 +67,9 @@ export interface VerifyOfflineChaptersResult {
   verifiedCount: number
   removedIds: string[]
   failedCount: number
+  skippedCount: number
+  deferredCount: number
+  rateLimited: boolean
 }
 
 export function isQuotaExceededError(error: unknown): boolean {
@@ -462,26 +467,80 @@ export async function clearAllOfflineChapters(
 
 export async function verifyOfflineChaptersOnline(
   chapters: readonly OfflineChapterRecord[],
-  options?: OfflineDbOptions & { fetchImpl?: typeof fetch }
+  options?: OfflineDbOptions & {
+    fetchImpl?: typeof fetch
+    minVerifyIntervalMs?: number
+    maxPerRun?: number
+  }
 ): Promise<VerifyOfflineChaptersResult> {
   const fetchFn =
     options?.fetchImpl ?? (typeof fetch !== "undefined" ? fetch : null)
   if (!fetchFn || chapters.length === 0) {
-    return { verifiedCount: 0, removedIds: [], failedCount: 0 }
+    return {
+      verifiedCount: 0,
+      removedIds: [],
+      failedCount: 0,
+      skippedCount: chapters.length,
+      deferredCount: 0,
+      rateLimited: false,
+    }
   }
+
+  const now = options?.now ?? Date.now()
+  const minVerifyIntervalMs =
+    options?.minVerifyIntervalMs ?? OFFLINE_VERIFY_INTERVAL_MS
+  const maxPerRun = Math.max(
+    1,
+    options?.maxPerRun ?? MAX_OFFLINE_VERIFY_PER_RUN
+  )
+
+  const dueChapters = chapters
+    .filter((chapter) => now - chapter.lastVerifiedAt > minVerifyIntervalMs)
+    .sort((a, b) => {
+      if (a.lastVerifiedAt !== b.lastVerifiedAt) {
+        return a.lastVerifiedAt - b.lastVerifiedAt
+      }
+      if (a.savedAt !== b.savedAt) {
+        return a.savedAt - b.savedAt
+      }
+      return a.chapterId.localeCompare(b.chapterId)
+    })
+
+  const skippedCount = chapters.length - dueChapters.length
+  if (dueChapters.length === 0) {
+    return {
+      verifiedCount: 0,
+      removedIds: [],
+      failedCount: 0,
+      skippedCount,
+      deferredCount: 0,
+      rateLimited: false,
+    }
+  }
+
+  const batch = dueChapters.slice(0, maxPerRun)
+  let deferredCount = dueChapters.length - batch.length
+
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    return { verifiedCount: 0, removedIds: [], failedCount: chapters.length }
+    return {
+      verifiedCount: 0,
+      removedIds: [],
+      failedCount: batch.length,
+      skippedCount,
+      deferredCount,
+      rateLimited: false,
+    }
   }
 
   let verifiedCount = 0
   let failedCount = 0
+  let rateLimited = false
   const removedIds: string[] = []
-  const now = options?.now ?? Date.now()
 
-  for (let i = 0; i < chapters.length; i += 1) {
-    const chapter = chapters[i]
+  for (let i = 0; i < batch.length; i += 1) {
+    const chapter = batch[i]
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      failedCount += chapters.length - i
+      failedCount += batch.length - i
       break
     }
 
@@ -494,7 +553,13 @@ export async function verifyOfflineChaptersOnline(
         cache: "no-store",
       })
     } catch {
-      failedCount += chapters.length - i
+      failedCount += batch.length - i
+      break
+    }
+
+    if (response.status === 429) {
+      rateLimited = true
+      deferredCount += batch.length - i
       break
     }
 
@@ -512,8 +577,19 @@ export async function verifyOfflineChaptersOnline(
     try {
       const payload = (await response.json()) as {
         novel?: { slug?: string; title?: string; isMature?: boolean }
-        chapter?: { id?: string; title?: string; label?: string | null }
+        chapter?: { id?: unknown; title?: string; label?: string | null }
+      } | null
+
+      if (
+        !payload ||
+        typeof payload !== "object" ||
+        typeof payload.chapter?.id !== "string" ||
+        payload.chapter.id !== chapter.chapterId
+      ) {
+        failedCount += 1
+        continue
       }
+
       if (payload.novel?.isMature === true) {
         await deleteOfflineChapter(chapter.chapterId, options)
         removedIds.push(chapter.chapterId)
@@ -548,5 +624,12 @@ export async function verifyOfflineChaptersOnline(
     }
   }
 
-  return { verifiedCount, removedIds, failedCount }
+  return {
+    verifiedCount,
+    removedIds,
+    failedCount,
+    skippedCount,
+    deferredCount,
+    rateLimited,
+  }
 }
