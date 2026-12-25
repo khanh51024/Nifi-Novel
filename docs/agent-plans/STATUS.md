@@ -5,7 +5,7 @@ Giai đoạn hiện tại: **P7 — Lưu trữ, ngoại tuyến, dịch theo ý 
 Phần mã P6 đã xong; người dùng còn mục 2 (cloud) và mục 3 (TTS trên thiết bị thật) trong `docs/release-checklist.md`.
 Máy thiếu RAM khi chạy E2E Firefox 3 worker → dùng --workers=2 cho firefox. Gate cục bộ: `bash .agent-runs/gate/full-gate.sh [perf]`.
 Câu hỏi chờ người dùng: dry-run staging 20261219000001, 02, 04–16 (không có 03); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`); cài đặt sao lưu (`docs/ops/backup-restore.md`).
-Chờ người dùng quyết: tắt `partialPrefetching` (giảm 1/4–1/3 dung lượng HTML, vercel/next.js#100686; chưa đo tốc độ chuyển trang).
+`partialPrefetching`: đang bật, khuyến nghị giữ (người dùng chưa quyết). Đo xen kẽ 2 vòng 2026-12-25 (Pixel 7, CPU 4×, 4G): tắt thì HTML giảm 30–34% (nén: 25–33%, chương ngắn 24 → 18 KB) nhưng tốc độ chuyển trang không khác rõ, và trang chương tải trước thêm ~83 KB trong 3 giây đầu. Đo lại: `.agent-runs/perf/ppf.sh`.
 
 <!-- END-SUMMARY -->
 
