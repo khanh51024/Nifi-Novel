@@ -41,6 +41,10 @@ import {
   studioRequest,
 } from "@/features/studio/glossary/studio-api"
 import { StudioNovelBannerHeader } from "@/features/studio/glossary/studio-guard"
+import {
+  applyTermDecision,
+  type DecidedTerm,
+} from "@/features/studio/glossary/term-cache"
 import { TermDecisionDialog } from "@/features/studio/glossary/term-decision-dialog"
 import { TermFormDialog } from "@/features/studio/glossary/term-form-dialog"
 import type { Paginated } from "@/lib/contracts"
@@ -51,6 +55,7 @@ import {
   type GlossaryTerm,
   type GlossaryTermCreated,
   type NovelGlossary,
+  type TermProposeInput,
   type TermStatus,
   type TermType,
 } from "@/lib/contracts/glossary"
@@ -192,7 +197,32 @@ export function GlossaryWorkspace({
     [glossary.glossaryId, queryClient, refreshGlossaryMeta]
   )
 
-  const handleSavedTerm = async (created: GlossaryTermCreated) => {
+  const applyDecisionToCache = (decided: DecidedTerm) => {
+    queryClient.setQueriesData<InfiniteData<Paginated<GlossaryTerm>>>(
+      { queryKey: ["studio-glossary-terms"] },
+      (old) =>
+        old && {
+          ...old,
+          pages: old.pages.map((page) => ({
+            ...page,
+            items: applyTermDecision(page.items, decided),
+          })),
+        }
+    )
+  }
+
+  const handleSavedTerm = async (
+    created: GlossaryTermCreated,
+    input: TermProposeInput
+  ) => {
+    if (created.status === "approved") {
+      applyDecisionToCache({
+        id: created.id,
+        sourceTerm: input.sourceTerm,
+        replacesTermId: input.replacesTermId ?? null,
+        status: "approved",
+      })
+    }
     await invalidateGlossaryData({
       fallbackGlossaryId: created.glossaryId,
       incrementVersionBy: created.status === "approved" ? 1 : 0,
@@ -708,11 +738,14 @@ export function GlossaryWorkspace({
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setDecisionTarget(null)
         }}
-        onDecided={(decision) =>
-          invalidateGlossaryData({
+        onDecided={(decision) => {
+          if (decisionTarget) {
+            applyDecisionToCache({ ...decisionTarget, status: decision })
+          }
+          return invalidateGlossaryData({
             incrementVersionBy: decision === "approved" ? 1 : 0,
           })
-        }
+        }}
         returnFocusToRef={lastDialogTriggerRef}
       />
 

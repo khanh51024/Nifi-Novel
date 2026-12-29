@@ -63,6 +63,12 @@ export function normalizeProfileTermSource(source: string): string {
   return source.trim().normalize("NFC").toLowerCase()
 }
 
+function isTextField(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+  )
+}
+
 interface DraftTerm {
   key: string
   source: string
@@ -190,6 +196,18 @@ export function TranslationProfileDialog({
   const [draft, setDraft] = React.useState<ProfileDraft>(() =>
     draftFromSnapshot(createDefaultSnapshot())
   )
+
+  /** Ô thuật ngữ đã được phép hiện lỗi (đã rời ô hoặc đã bấm Lưu); dòng mới thêm chưa báo đỏ ngay. */
+  const [touchedTermFields, setTouchedTermFields] = React.useState<
+    ReadonlySet<string>
+  >(() => new Set())
+  const markTermFieldsTouched = React.useCallback((fields: string[]) => {
+    setTouchedTermFields((prev) =>
+      fields.every((field) => prev.has(field))
+        ? prev
+        : new Set([...prev, ...fields])
+    )
+  }, [])
 
   const [submitError, setSubmitError] = React.useState<string | null>(null)
   const [hasConflict409, setHasConflict409] = React.useState(false)
@@ -402,6 +420,9 @@ export function TranslationProfileDialog({
         }),
       }
     }
+    markTermFieldsTouched(
+      draft.terms.flatMap((row) => [`${row.key}:source`, `${row.key}:target`])
+    )
     for (let i = 0; i < draft.terms.length; i += 1) {
       const row = draft.terms[i]
       const err = termValidationErrors.get(row.key)
@@ -441,6 +462,7 @@ export function TranslationProfileDialog({
     draft.terms,
     draft.useSharedGlossary,
     savedSnapshot.version,
+    markTermFieldsTouched,
     termValidationErrors,
     termsLimitExceeded,
   ])
@@ -1120,7 +1142,17 @@ export function TranslationProfileDialog({
                 ) : (
                   <div className="max-h-64 space-y-2.5 overflow-y-auto pr-1">
                     {draft.terms.map((term, index) => {
-                      const rowError = termValidationErrors.get(term.key)
+                      const rowErrors = termValidationErrors.get(term.key)
+                      const sourceField = `${term.key}:source`
+                      const targetField = `${term.key}:target`
+                      const rowError = {
+                        source: touchedTermFields.has(sourceField)
+                          ? rowErrors?.source
+                          : undefined,
+                        target: touchedTermFields.has(targetField)
+                          ? rowErrors?.target
+                          : undefined,
+                      }
                       const sourceId = `${formId}-term-src-${term.key}`
                       const targetId = `${formId}-term-tgt-${term.key}`
                       const sourceErrId = `${sourceId}-err`
@@ -1142,6 +1174,13 @@ export function TranslationProfileDialog({
                               <Input
                                 id={sourceId}
                                 value={term.source}
+                                onBlur={(event) => {
+                                  // Chỉ báo lỗi khi chuyển sang ô nhập khác: báo lúc bấm nút sẽ đẩy
+                                  // nút xuống giữa lần bấm. Bấm Lưu vẫn kiểm tra mọi dòng.
+                                  if (isTextField(event.relatedTarget)) {
+                                    markTermFieldsTouched([sourceField])
+                                  }
+                                }}
                                 onChange={(event) => {
                                   const val = event.target.value
                                   setDraft((prev) => ({
@@ -1157,12 +1196,12 @@ export function TranslationProfileDialog({
                                 placeholder={t(
                                   "translationProfile.dialog.termSourcePlaceholder"
                                 )}
-                                aria-invalid={Boolean(rowError?.source)}
+                                aria-invalid={Boolean(rowError.source)}
                                 aria-describedby={
-                                  rowError?.source ? sourceErrId : undefined
+                                  rowError.source ? sourceErrId : undefined
                                 }
                               />
-                              {rowError?.source ? (
+                              {rowError.source ? (
                                 <p
                                   id={sourceErrId}
                                   role="alert"
@@ -1183,6 +1222,13 @@ export function TranslationProfileDialog({
                               <Input
                                 id={targetId}
                                 value={term.target}
+                                onBlur={(event) => {
+                                  // Chỉ báo lỗi khi chuyển sang ô nhập khác: báo lúc bấm nút sẽ đẩy
+                                  // nút xuống giữa lần bấm. Bấm Lưu vẫn kiểm tra mọi dòng.
+                                  if (isTextField(event.relatedTarget)) {
+                                    markTermFieldsTouched([targetField])
+                                  }
+                                }}
                                 onChange={(event) => {
                                   const val = event.target.value
                                   setDraft((prev) => ({
@@ -1198,12 +1244,12 @@ export function TranslationProfileDialog({
                                 placeholder={t(
                                   "translationProfile.dialog.termTargetPlaceholder"
                                 )}
-                                aria-invalid={Boolean(rowError?.target)}
+                                aria-invalid={Boolean(rowError.target)}
                                 aria-describedby={
-                                  rowError?.target ? targetErrId : undefined
+                                  rowError.target ? targetErrId : undefined
                                 }
                               />
-                              {rowError?.target ? (
+                              {rowError.target ? (
                                 <p
                                   id={targetErrId}
                                   role="alert"

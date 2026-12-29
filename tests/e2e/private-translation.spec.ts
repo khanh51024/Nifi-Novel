@@ -148,6 +148,19 @@ test.describe.serial("Private AI translation profile & reader switcher (P7-06)",
 
       // Add custom term that matches "The keeper logged the weather for day 1."
       await dialog.getByRole("button", { name: "Thêm thuật ngữ" }).click()
+      // Dòng mới còn trống chưa báo lỗi; rời ô gốc sang ô dịch khi còn trống thì mới báo.
+      const termSource = dialog.getByLabel("Từ gốc")
+      const termTarget = dialog.getByLabel("Bản dịch riêng")
+      await expect(termSource).toHaveAttribute("aria-invalid", "false")
+      await expect(termTarget).toHaveAttribute("aria-invalid", "false")
+      await termSource.focus()
+      await termTarget.focus()
+      await expect(termSource).toHaveAttribute("aria-invalid", "true")
+      await expect(termTarget).toHaveAttribute("aria-invalid", "false")
+      // Bấm Lưu báo mọi ô còn thiếu và không gửi đi.
+      await dialog.getByRole("button", { name: "Lưu hồ sơ" }).click()
+      await expect(termTarget).toHaveAttribute("aria-invalid", "true")
+      await expect(dialog.getByRole("button", { name: "Xóa hồ sơ" })).toHaveCount(0)
       await dialog.getByLabel("Từ gốc").fill("keeper")
       await dialog.getByLabel("Bản dịch riêng").fill("Thủ Đăng Nhân")
 
@@ -218,6 +231,24 @@ test.describe.serial("Private AI translation profile & reader switcher (P7-06)",
         return false
       })
       expect(leakedInLocalStorage).toBe(false)
+
+      // Tải lại giữa chương: trình duyệt khôi phục vị trí cuộn, lựa chọn "Bản của tôi" vẫn giữ.
+      await page.evaluate(() => window.scrollTo(0, 300))
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(24)
+      await page.reload()
+      await waitForHydratedReader(page)
+      await expect(reader.locator('[data-active-variant="private"]')).toBeVisible()
+      await expect(translatedP0).toContainText("Thủ Đăng Nhân")
+
+      // Chọn lại bản dịch chung thì lần tải sau cũng nhớ.
+      await switcher.getByRole("button", { name: "Bản dịch chung" }).click()
+      await page.reload()
+      await waitForHydratedReader(page)
+      await expect(
+        switcher.getByRole("button", { name: "Bản của tôi" })
+      ).toHaveAttribute("aria-pressed", "false")
+      await switcher.getByRole("button", { name: "Bản của tôi" }).click()
+      await expect(translatedP0).toContainText("Thủ Đăng Nhân")
 
       const ssrRes = await page.request.get(chapter1Url)
       expect(ssrRes.ok()).toBe(true)

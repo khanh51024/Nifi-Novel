@@ -39,6 +39,7 @@ import {
 } from "@/features/auth/api"
 import { AuthProblemAlert } from "@/features/auth/auth-problem-alert"
 import { AuthCardSkeleton } from "@/features/auth/auth-skeleton"
+import { clearPrivateVariantPreference } from "@/features/reader/private-variant-preference"
 import {
   type AccountActionResponse,
   accountEndpoints,
@@ -273,6 +274,7 @@ export function SecuritySettingsPanel() {
       return
     }
 
+    clearPrivateVariantPreference()
     notify.success(t("auth.security.signOutSuccess"))
     window.location.assign(accountPaths.signIn)
   }
@@ -297,6 +299,7 @@ export function SecuritySettingsPanel() {
       return
     }
 
+    clearPrivateVariantPreference()
     notify.success(t("auth.security.signOutAllSuccess"))
     window.location.assign(accountPaths.signIn)
   }
