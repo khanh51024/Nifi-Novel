@@ -122,7 +122,7 @@ pnpm exec supabase link <ref-staging>
 pnpm exec supabase db push --remote --dry-run
 ```
 
-Danh sách phải có đúng **16** migration: `20261219000001`, `02`, `04`, `05`, … `17` (không có `03`). Đúng rồi thì đẩy:
+Staging đã có đủ 37 migration (2026-12-29), nên dry-run chỉ được liệt kê các migration thêm sau ngày đó; không có gì mới thì không cần đẩy. Danh sách đúng thì đẩy:
 
 ```bash
 pnpm exec supabase db push --remote --yes

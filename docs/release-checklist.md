@@ -31,10 +31,10 @@ Chốt phần trong repo ngày 2026-12-22 (P6-05a). Còn lại: mục 2 và 3 do
 
 Cách làm từng mục trên giao diện hiện tại: [`deploy.md`](deploy.md).
 
-- [ ] Staging: dry-run phải liệt kê đúng 16 migration `20261219000001`, `02`, `04`–`17` (không có `03`), rồi mới đẩy.
-- [ ] Supabase → Data API → **Exposed schemas**: thêm `api` (xem 2026-12-29: staging **chưa** mở, mọi thao tác ghi sẽ lỗi).
+- [x] Staging: đã đẩy 16 migration `20261219000001`, `02`, `04`–`17` (2026-12-29), đủ 37 migration.
+- [ ] Supabase → Data API → **Exposed schemas**: thêm `api`, không mở `private`. Staging đã mở (2026-12-29); production còn phải làm.
 - [ ] Supabase: chỗ cho dự án production (2026-12-29: đã đủ 2 dự án miễn phí, phải tạm dừng một dự án hoặc nâng gói).
-- [ ] Supabase → Security Advisor: không còn cảnh báo. Staging 2026-12-29: 0 lỗi, 0 cảnh báo (trước khi đẩy 16 migration mới; đẩy xong xem lại).
+- [ ] Supabase → Security Advisor: không còn cảnh báo. Staging 2026-12-29, sau khi đẩy đủ migration: 0 lỗi, 0 cảnh báo; 1 gợi ý "RLS Enabled No Policy" ở `private.ops_alerts` là chủ ý (chỉ hàm `api.*` đọc bảng này). Production còn phải xem.
 - [ ] Supabase Auth: bật **Confirm email**, **Secure email change**, **Secure password change** (cấu hình local đang tắt hai mục Confirm email và Secure password change cho tiện test). Staging 2026-12-29: chỉ còn **Secure password change** đang tắt.
 - [ ] SMTP riêng + SPF, DKIM, DMARC; gửi thử email xác minh tới một địa chỉ bên ngoài. Kiểm mẫu email dùng `token_hash`.
 - [ ] Google OAuth: redirect URL của staging và production.
