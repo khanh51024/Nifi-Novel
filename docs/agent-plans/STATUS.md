@@ -1,7 +1,7 @@
 # STATUS — Nifi Novel
 
-Giai đoạn hiện tại: **P7 — Lưu trữ, ngoại tuyến, dịch theo ý người đọc** · Cập nhật: 2026-12-25
-Tạm dừng theo yêu cầu người dùng (2026-12-25) sau P7-06; kế tiếp: P7-07. Không chạy gate E2E cùng lúc agent đang chạy test; gate hỏng vì hết giờ thì tự chạy lại riêng từng trình duyệt (`last-failed.sh`).
+Giai đoạn hiện tại: **P7 — Lưu trữ, ngoại tuyến, dịch theo ý người đọc** · Cập nhật: 2026-12-29
+Đang làm (2026-12-29): P7-07 (Antigravity). Không chạy gate E2E cùng lúc agent đang chạy test; gate hỏng vì hết giờ thì tự chạy lại riêng từng trình duyệt (`last-failed.sh`).
 Phần mã P6 đã xong; người dùng còn mục 2 (cloud) và mục 3 (TTS trên thiết bị thật) trong `docs/release-checklist.md`.
 Máy thiếu RAM khi chạy E2E Firefox 3 worker → dùng --workers=2 cho firefox. Gate cục bộ: `bash .agent-runs/gate/full-gate.sh [perf]`.
 Câu hỏi chờ người dùng: dry-run staging 20261219000001, 02, 04–17 (không có 03); đặt `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` trên Vercel (`docs/turnstile.md`); cài đặt sao lưu (`docs/ops/backup-restore.md`).
@@ -92,7 +92,7 @@ Trạng thái: `todo` · `doing` · `review` · `done` · `blocked`
 | P7-05 | G | done | main (merge ag/P7-05) | chương 98.770 ký tự: HTML 1.735 → 989 KB; tách chương và đọc CSV chạy bằng Web Worker; unit 927, E2E 99/94/88 |
 | P7-06a | X | done | main (merge codex/P7-06a) | `GET /api/v1/me/translation-quota`; pgTAP 2821, unit 916; E2E: 15 bài hết giờ khi máy tải nặng, chạy lại riêng đều qua |
 | P7-06 | G | done | main (merge ag/P7-06) | giao diện thuật ngữ, ngữ cảnh, bản dịch riêng và `/me/ho-so-dich`; migration 20261219000017 (luôn xóa được hồ sơ của mình); pgTAP 2822, unit 927; E2E: bài hỏng ở gate chạy lại riêng đều qua |
-| P7-07 | C+G | todo | — | trang đọc nhẹ khi mở cùng nhiều tab: đo trước (`.agent-runs/perf/busy.mjs`), đặt mục tiêu bằng số, rồi sửa |
+| P7-07 | G | doing | ag/P7-07 | trang đọc nhẹ khi mở cùng nhiều tab: phông Hán nạp khi cần, khung chờ đứng yên, Zod ra khỏi gói đầu |
 
 ## Nhật ký quyết định
 - 2026-12-19: P6 lập kế hoạch (11 task: 4 X, 5 G, 2 C). Task con đánh số theo epic roadmap (P6-01a…); P6-06 đã dùng nên task dọn là P6-07…P6-10.
