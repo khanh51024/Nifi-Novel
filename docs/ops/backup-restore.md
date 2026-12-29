@@ -1,11 +1,12 @@
 # Sao lưu và khôi phục DB (P6-10 / thiết kế §11.4)
 
 ## Tự động: `.github/workflows/backup.yml`
-- Chạy 02:23 giờ Việt Nam mỗi ngày và chạy tay (`workflow_dispatch`).
+- Đặt lịch 02:23 giờ Việt Nam mỗi ngày (GitHub hay chạy trễ vài giờ) và chạy tay (`workflow_dispatch`).
 - Dump 3 phần của DB cloud: `roles.sql` (vai trò), `schema.sql` (cấu trúc), `data.sql` (dữ liệu, COPY).
 - **Tự thử khôi phục** mỗi lần: dựng Supabase local trong runner (migration của repo), nạp `data.sql`, so số hàng từng bảng với bản dump
   (`scripts/ops/restore-check.sh` với `DUMP_FILE`). Lệch → job đỏ.
 - Mã hóa `tar.gz` bằng gpg AES256, lưu artifact `db-backup` 7 ngày. Không lưu bản chưa mã hóa.
+  Repo công khai thì ai có tài khoản GitHub cũng tải được artifact này: `BACKUP_PASSPHRASE` phải dài và ngẫu nhiên (≥ 40 ký tự).
 - Không gồm file Storage (ảnh bìa, nhãn dán, avatar) — xem "Giới hạn".
 
 ### Người dùng tự thiết lập (agent không làm)

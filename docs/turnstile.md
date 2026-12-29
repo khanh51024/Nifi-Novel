@@ -51,6 +51,9 @@ TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 
 ## Staging / production
 
+Từng bước trên giao diện hiện tại: [`deploy.md`](deploy.md) mục 3, 7.3 và 8.3.
+
 1. Tạo widget trên Cloudflare, lấy site key + secret key.
-2. Vercel → Environment Variables: `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (Sensitive).
-3. Supabase Dashboard → Authentication → Attack Protection → bật CAPTCHA (Turnstile) với cùng secret key.
+2. Vercel → Environment Variables: `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (loại **Secret**), rồi deploy lại.
+3. Sau khi web đã deploy với đủ hai khóa: Supabase Dashboard → Authentication → Bot and Abuse Protection →
+   **Enable CAPTCHA protection** → Cloudflare Turnstile, cùng secret key → **Save**.

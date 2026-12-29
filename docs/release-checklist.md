@@ -24,10 +24,12 @@ Chốt phần trong repo ngày 2026-12-22 (P6-05a). Còn lại: mục 2 và 3 do
 | Build khi DB chưa có truyện (lần triển khai đầu) | ✅ | `generateStaticParams` có tham số giữ chỗ; build và chạy thử trên DB rỗng 2026-12-22 |
 | `sitemap.xml`, `robots.txt` §6.6 | ✅ | P6-11: bản dịch AI chưa hiệu đính mang noindex và không vào sitemap; muốn mở thì đặt `SEO_INDEX_AI_TRANSLATIONS=true` rồi deploy lại |
 | `pnpm audit` mức cao, Next bản vá mới nhất | ✅ | `pnpm audit --prod` sạch; Next 16.5.3 (2026-12-22), E2E đạt trên 3 trình duyệt |
-| JS trang đọc ≤ 320 KB gzip | ✅ | Người dùng cho nới từ 150 KB (2026-12-22). 296 KB sau P6-03b (trước P6-03a: 390 KB); CI kiểm ở job E2E chromium |
+| JS trang đọc ≤ 285.000 B gzip | ✅ | 268 KB sau P7-07 (2026-12-29; trước P6-03a: 390 KB). Ngưỡng cũ 320 KB, siết lại ở P7-07; CI kiểm ở job E2E chromium |
 | Rà soát bảo mật toàn bộ P6 (P6-01c) | ✅ | Đọc mã server, API, proxy, CSP, migration `08`–`12`, workflow, P6-03b, P6-11: không thấy lỗ hổng; `pnpm audit` sạch cả gói dev (2026-12-22) |
 
 ## 2. Người dùng làm trên cloud 👤
+
+Cách làm từng mục trên giao diện hiện tại: [`deploy.md`](deploy.md).
 
 - [ ] Staging: dry-run phải liệt kê đúng 16 migration `20261219000001`, `02`, `04`–`17` (không có `03`), rồi mới đẩy.
 - [ ] Supabase → Security Advisor: không còn cảnh báo.
@@ -65,5 +67,5 @@ Chạy trên **iOS Safari** và **Android Chrome** với một chương dài. Gh
 ## 4. Quyết định đã chốt (2026-12-22)
 
 - Đo tốc độ người dùng thật bằng Vercel Speed Insights. Địa chỉ gửi đi bị cắt query/hash; trang cá nhân, studio, kiểm duyệt, quản trị và đăng nhập không gửi.
-- Ngân sách JS trang đọc: 320 KB gzip.
+- Ngân sách JS trang đọc: 320 KB gzip (P7-07 siết còn 285.000 B).
 - Đọc danh sách thuật ngữ: người đã đăng nhập 90 lượt/phút theo tài khoản, khách 30 lượt/phút theo IP.
