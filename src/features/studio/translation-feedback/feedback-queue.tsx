@@ -21,6 +21,7 @@ import { EmptyState } from "@/components/common/empty-state"
 import { ErrorState } from "@/components/common/error-state"
 import { LoadingState } from "@/components/common/loading-state"
 import { notify } from "@/components/common/notify"
+import { useCjkFonts } from "@/components/fonts/use-cjk-fonts"
 import { formatNumber, t } from "@/components/i18n/t"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -75,6 +76,7 @@ export function FeedbackQueue({
   needsMfaBanner,
   mfaHref,
 }: FeedbackQueueProps) {
+  useCjkFonts(novel.sourceLang === "zh")
   const queryClient = useQueryClient()
 
   const [statusFilter, setStatusFilter] = React.useState<"all" | FeedbackStatus>(

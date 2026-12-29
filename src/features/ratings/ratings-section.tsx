@@ -33,11 +33,15 @@ import { StarRatingDisplay } from "@/features/ratings/star-rating"
 import { CommunityApiError } from "@/features/reports/problem"
 import type { Rating, RatingPage } from "@/lib/contracts/rating"
 
-export function RatingsListSkeleton() {
+export function RatingsListSkeleton({
+  animated = true,
+}: {
+  animated?: boolean
+}) {
   return (
     <div aria-hidden="true" className="space-y-3">
-      <CommentSkeleton />
-      <CommentSkeleton />
+      <CommentSkeleton animated={animated} />
+      <CommentSkeleton animated={animated} />
     </div>
   )
 }
@@ -315,9 +319,9 @@ export function RatingsSection({
           aria-hidden="true"
           className="space-y-3 rounded-xl border border-border bg-background/60 p-4"
         >
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-9 w-52" />
-          <Skeleton className="h-20 w-full rounded-lg" />
+          <Skeleton animated={shouldLoad} className="h-5 w-40" />
+          <Skeleton animated={shouldLoad} className="h-9 w-52" />
+          <Skeleton animated={shouldLoad} className="h-20 w-full rounded-lg" />
         </div>
       ) : isError && !data ? null : mine ? (
         <MyRatingCard
@@ -342,12 +346,12 @@ export function RatingsSection({
         </h3>
 
         {!shouldLoad ? (
-          <RatingsListSkeleton />
+          <RatingsListSkeleton animated={false} />
         ) : isPending ? (
           <LoadingState
             isLoading
             stage="skeleton"
-            skeleton={<RatingsListSkeleton />}
+            skeleton={<RatingsListSkeleton animated />}
             label={t("ratings.loadingList")}
           />
         ) : isError ? (

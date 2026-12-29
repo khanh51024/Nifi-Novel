@@ -654,11 +654,12 @@ test.describe("Studio chapters — UI-15 & UI-16 (P5-09)", () => {
     await contentInput.fill("Đoạn một.\n\nĐoạn hai có dòng trống.")
 
     const draftKey = `nifinovel:studio:chapter-draft:moi:${APPROVED_NOVEL.id}`
+    // Chờ đúng bản nháp có tiêu đề: bản quá dài phía trên có thể đã được tự lưu trước đó
     await expect
       .poll(() =>
         page.evaluate((key) => window.localStorage.getItem(key), draftKey)
       )
-      .not.toBeNull()
+      .toContain("Chương nháp phục hồi")
 
     // Tải lại trang -> hiện banner khôi phục nháp localStorage
     await page.reload()

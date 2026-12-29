@@ -2,7 +2,7 @@
 
 import { getProblemMessage, type ApiProblem } from "@/components/common/notify"
 import { formatDate, t } from "@/components/i18n/t"
-import { errorCodes, type ErrorCode } from "@/lib/contracts"
+import { errorCodes, type ErrorCode } from "@/lib/contracts/errors"
 
 const KNOWN_CODES = new Set<string>(errorCodes)
 

@@ -19,7 +19,7 @@ import vm from "node:vm";
 import zlib from "node:zlib";
 
 // Nới từ 150 KB ngày 2026-12-22: riêng React + Next đã khoảng 120 KB. Đồng bộ với tests/e2e/perf.spec.ts.
-const BUDGET_BYTES = 320_000;
+const BUDGET_BYTES = 285_000;
 const DEFAULT_BASE_URL = "http://localhost:3200";
 const REQUEST_TIMEOUT_MS = 15_000;
 

@@ -8,7 +8,7 @@ import { cn } from "cn"
 import { notify, type ApiProblem } from "@/components/common/notify"
 import { formatNumber, t } from "@/components/i18n/t"
 import { Button } from "@/components/ui/button"
-import { errorCodes, type ErrorCode } from "@/lib/contracts"
+import { errorCodes, type ErrorCode } from "@/lib/contracts/errors"
 
 export interface FavoriteButtonProps {
   novelId: string

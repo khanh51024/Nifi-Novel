@@ -3,9 +3,9 @@
 import { create } from "zustand"
 
 import {
-  fetchUnreadCount,
-  NotificationsApiError,
-} from "@/features/notifications/notifications-api"
+  fetchUnreadCountLight,
+  NotificationsLightApiError,
+} from "@/features/notifications/notifications-light-api"
 
 export const UNREAD_COUNT_STALE_MS = 45_000
 
@@ -122,7 +122,7 @@ export const useUnreadCountStore = create<UnreadCountState>((set, get) => ({
 
     inFlightRefresh = (async () => {
       try {
-        const result = await fetchUnreadCount(controller.signal)
+        const result = await fetchUnreadCountLight(controller.signal)
         if (controller.signal.aborted) return
         const timestamp = Date.now()
         writeCachedUnread(result.count, timestamp)
@@ -137,8 +137,8 @@ export const useUnreadCountStore = create<UnreadCountState>((set, get) => ({
           return
         }
         if (
-          error instanceof NotificationsApiError &&
-          error.problem.status === 401
+          error instanceof NotificationsLightApiError &&
+          error.status === 401
         ) {
           const timestamp = Date.now()
           clearCachedUnread()

@@ -25,6 +25,7 @@ import { ModerationNotice } from "@/components/common/moderation-notice"
 import { notify } from "@/components/common/notify"
 import { Spinner } from "@/components/common/spinner"
 import { TextInput } from "@/components/common/text-input"
+import { useCjkFonts } from "@/components/fonts/use-cjk-fonts"
 import { formatNumber, t } from "@/components/i18n/t"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -247,6 +248,8 @@ export function ChapterEditorWorkspace({
     }
     return baseline
   }, [draftEdits, versionKey, baseline])
+
+  useCjkFonts(/[\u3400-\u9FFF]/.test(form.content))
 
   const isDirty = React.useMemo(
     () => !formsEqual(form, baseline),

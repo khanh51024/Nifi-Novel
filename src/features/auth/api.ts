@@ -4,7 +4,7 @@ import type { z } from "zod"
 
 import { getProblemMessage } from "@/components/common/notify"
 import { t } from "@/components/i18n/t"
-import { errorCodes, type ErrorCode } from "@/lib/contracts"
+import { errorCodes, type ErrorCode } from "@/lib/contracts/errors"
 import { accountPaths } from "@/lib/contracts/account"
 
 export type AuthErrorCode = ErrorCode | "NETWORK" | "UNKNOWN"

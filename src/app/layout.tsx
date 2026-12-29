@@ -4,8 +4,6 @@ import {
   Be_Vietnam_Pro,
   JetBrains_Mono,
   Lora,
-  Noto_Sans_SC,
-  Noto_Serif_SC,
 } from "next/font/google"
 
 import { AppToaster } from "@/components/common/app-toaster"
@@ -40,20 +38,6 @@ const codeMono = JetBrains_Mono({
   display: "swap",
 })
 
-const cjkSans = Noto_Sans_SC({
-  variable: "--font-cjk-sans",
-  weight: ["400", "500", "700"],
-  preload: false,
-  display: "swap",
-})
-
-const cjkSerif = Noto_Serif_SC({
-  variable: "--font-cjk-serif",
-  weight: ["400", "600", "700"],
-  preload: false,
-  display: "swap",
-})
-
 export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"
@@ -79,7 +63,7 @@ export default async function RootLayout({
     <html
       lang="vi"
       suppressHydrationWarning
-      className={`${uiSans.variable} ${readingSerif.variable} ${codeMono.variable} ${cjkSans.variable} ${cjkSerif.variable} h-full antialiased`}
+      className={`${uiSans.variable} ${readingSerif.variable} ${codeMono.variable} h-full antialiased`}
     >
       <head>
         {/* Static inline script to apply saved theme before first paint (no user/AI input). */}

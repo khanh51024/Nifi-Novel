@@ -3,24 +3,16 @@
 import * as React from "react"
 
 import { Banner } from "@/components/common/banner"
+import { parseStoredAnnouncementsCache } from "@/components/common/client-validators"
 import { t } from "@/components/i18n/t"
-import { fetchAnnouncements } from "@/features/notifications/notifications-api"
-import {
-  announcementSchema,
-  type Announcement,
-} from "@/lib/contracts/notifications"
-import { z } from "zod"
+import { fetchAnnouncementsLight } from "@/features/notifications/notifications-light-api"
+import type { Announcement } from "@/lib/contracts/notifications"
 
 const DISMISSED_STORAGE_KEY = "nifinovel:dismissed-announcements"
 const ANNOUNCEMENTS_CACHE_KEY = "nifinovel:announcements-cache"
 const ANNOUNCEMENTS_TTL_MS = 60_000
 const SERVER_EMPTY: Announcement[] = []
 const EMPTY_DISMISSED = new Set<string>()
-
-const storedCacheSchema = z.object({
-  fetchedAt: z.number().finite(),
-  items: z.array(announcementSchema),
-})
 
 let rawAnnouncements: Announcement[] | null = null
 let dismissedIds: Set<string> | null = null
@@ -83,12 +75,12 @@ function readCacheFromStorage(): { fetchedAt: number; items: Announcement[] } | 
   try {
     const raw = window.sessionStorage.getItem(ANNOUNCEMENTS_CACHE_KEY)
     if (!raw) return null
-    const parsed = storedCacheSchema.safeParse(JSON.parse(raw))
-    if (!parsed.success) return null
-    if (Date.now() - parsed.data.fetchedAt >= ANNOUNCEMENTS_TTL_MS) {
+    const parsed = parseStoredAnnouncementsCache(JSON.parse(raw))
+    if (!parsed) return null
+    if (Date.now() - parsed.fetchedAt >= ANNOUNCEMENTS_TTL_MS) {
       return null
     }
-    return parsed.data
+    return parsed
   } catch {
     return null
   }
@@ -152,7 +144,7 @@ async function refreshAnnouncements() {
 
   inFlightAnnouncements = (async () => {
     try {
-      const data = await fetchAnnouncements(controller.signal)
+      const data = await fetchAnnouncementsLight(controller.signal)
       if (controller.signal.aborted) return
       const timestamp = Date.now()
       rawAnnouncements = data

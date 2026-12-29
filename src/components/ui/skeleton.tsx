@@ -1,10 +1,14 @@
 import { cn } from "cn"
 
-function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
+function Skeleton({
+  className,
+  animated = true,
+  ...props
+}: React.ComponentProps<"div"> & { animated?: boolean }) {
   return (
     <div
       data-slot="skeleton"
-      className={cn("animate-pulse rounded-md bg-muted", className)}
+      className={cn(animated && "animate-pulse", "rounded-md bg-muted", className)}
       {...props}
     />
   )

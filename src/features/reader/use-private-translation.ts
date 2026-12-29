@@ -4,11 +4,11 @@ import * as React from "react"
 import { create } from "zustand"
 
 import { t } from "@/components/i18n/t"
+import { loadTranslationContracts } from "@/features/reader/load-translation-contracts"
 import type { TranslationPhase } from "@/features/reader/use-translation-stream"
-import {
-  privateTranslationStateSchema,
-  type PrivateTranslationState,
-  type TranslationQuota,
+import type {
+  PrivateTranslationState,
+  TranslationQuota,
 } from "@/lib/contracts/translation"
 import type { TranslationProfile } from "@/lib/contracts/translation-profile"
 
@@ -461,19 +461,27 @@ export function usePrivateTranslationSync({
           return
         }
 
+        const { privateTranslationStateSchema } = await loadTranslationContracts()
+        if (controller.signal.aborted || requestSeqRef.current !== seq) return
+        const currentStoreState = usePrivateTranslationStore.getState()
+        if (
+          currentStoreState.ownerUserId !== expectedUserId ||
+          currentStoreState.currentChapter.chapterId !== chapterId
+        ) {
+          return
+        }
+
         const parsed = privateTranslationStateSchema.safeParse(raw)
         if (!parsed.success) {
           return
         }
 
-        usePrivateTranslationStore
-          .getState()
-          .applyFetchedPrivateTranslation(
-            chapterId,
-            novelId,
-            parsed.data,
-            !hasUserInteractedRef.current
-          )
+        currentStoreState.applyFetchedPrivateTranslation(
+          chapterId,
+          novelId,
+          parsed.data,
+          !hasUserInteractedRef.current
+        )
       } catch {
         // Network or abort errors stay silent on initial chapter load.
       }

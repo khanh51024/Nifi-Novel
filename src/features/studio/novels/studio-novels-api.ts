@@ -4,12 +4,8 @@ import { z } from "zod"
 
 import { getProblemMessage, type ApiProblem } from "@/components/common/notify"
 import { t } from "@/components/i18n/t"
-import {
-  errorCodes,
-  genreSchema,
-  type ErrorCode,
-  type Genre,
-} from "@/lib/contracts"
+import { genreSchema, type Genre } from "@/lib/contracts/catalog"
+import { errorCodes, type ErrorCode } from "@/lib/contracts/errors"
 import {
   coverUploadResultSchema,
   novelCreatedSchema,

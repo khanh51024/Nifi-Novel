@@ -1,7 +1,7 @@
 "use client"
 
 import type { ApiProblem } from "@/components/common/notify"
-import { errorCodes, type ErrorCode } from "@/lib/contracts"
+import { errorCodes, type ErrorCode } from "@/lib/contracts/errors"
 
 const KNOWN_CODES = new Set<string>(errorCodes)
 

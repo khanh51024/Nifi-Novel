@@ -47,7 +47,13 @@ export function ChapterSkeleton({ className }: { className?: string }) {
   )
 }
 
-export function CommentSkeleton({ className }: { className?: string }) {
+export function CommentSkeleton({
+  className,
+  animated = true,
+}: {
+  className?: string
+  animated?: boolean
+}) {
   return (
     <div
       aria-hidden="true"
@@ -56,14 +62,14 @@ export function CommentSkeleton({ className }: { className?: string }) {
         className
       )}
     >
-      <Skeleton className="size-9 shrink-0 rounded-full" />
+      <Skeleton animated={animated} className="size-9 shrink-0 rounded-full" />
       <div className="flex-1 space-y-2">
         <div className="flex items-center gap-2">
-          <Skeleton className="h-3.5 w-28" />
-          <Skeleton className="h-3 w-16" />
+          <Skeleton animated={animated} className="h-3.5 w-28" />
+          <Skeleton animated={animated} className="h-3 w-16" />
         </div>
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-2/3" />
+        <Skeleton animated={animated} className="h-4 w-full" />
+        <Skeleton animated={animated} className="h-4 w-2/3" />
       </div>
     </div>
   )

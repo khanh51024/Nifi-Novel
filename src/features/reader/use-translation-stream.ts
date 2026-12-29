@@ -6,6 +6,10 @@ import { create } from "zustand"
 import { notify } from "@/components/common/notify"
 import { t } from "@/components/i18n/t"
 import {
+  loadTranslationContracts,
+  type TranslationContractsModule,
+} from "@/features/reader/load-translation-contracts"
+import {
   formatTranslationProblem,
   parseReaderProblem,
 } from "@/features/reader/reader-api"
@@ -20,12 +24,9 @@ import {
   setSource as ttsSetSource,
 } from "@/features/tts/index"
 import type { ChapterPayload } from "@/lib/contracts/catalog"
-import {
-  privateTranslationStateSchema,
-  type TranslateRequest,
-  translationEventSchema,
-  translationStateSchema,
-  type TranslationState,
+import type {
+  TranslateRequest,
+  TranslationState,
 } from "@/lib/contracts/translation"
 import { parseNdjsonStream } from "@/lib/utils/ndjson"
 
@@ -164,7 +165,10 @@ interface StreamRunnerAdapter {
   chapterId: string
   postUrl: string
   pollUrl: (translationId: string) => string
-  parsePollPayload: (raw: unknown) => TranslationState | null
+  parsePollPayload: (
+    raw: unknown,
+    contracts: TranslationContractsModule
+  ) => TranslationState | null
   getState: () => TranslationStreamSlice
   setState: (
     updater:
@@ -383,6 +387,10 @@ function useNdjsonTranslationRunner(adapter: StreamRunnerAdapter) {
         }
 
         try {
+          const contractsPromise = loadTranslationContracts()
+          // Avoid unhandled rejection if fetch aborts/fails before contractsPromise is awaited.
+          void contractsPromise.catch(() => {})
+
           const response = await fetch(currentAdapter.pollUrl(currentId), {
             method: "GET",
             credentials: "same-origin",
@@ -399,6 +407,13 @@ function useNdjsonTranslationRunner(adapter: StreamRunnerAdapter) {
               response,
               t("reader.translate.errorAiUnavailable")
             )
+            if (
+              runIdRef.current !== runId ||
+              controller.signal.aborted ||
+              currentAdapter.getState().chapterId !== currentAdapter.chapterId
+            ) {
+              return "finished"
+            }
             const msg = formatTranslationProblem(problem)
             currentAdapter.setState({
               phase: "error",
@@ -416,7 +431,15 @@ function useNdjsonTranslationRunner(adapter: StreamRunnerAdapter) {
           }
 
           const raw: unknown = await response.json()
-          const data = currentAdapter.parsePollPayload(raw)
+          const contracts = await contractsPromise
+          if (
+            runIdRef.current !== runId ||
+            controller.signal.aborted ||
+            currentAdapter.getState().chapterId !== currentAdapter.chapterId
+          ) {
+            return "finished"
+          }
+          const data = currentAdapter.parsePollPayload(raw, contracts)
           if (!data) {
             throw new Error("Invalid translation state payload")
           }
@@ -503,7 +526,13 @@ function useNdjsonTranslationRunner(adapter: StreamRunnerAdapter) {
           if (error instanceof DOMException && error.name === "AbortError") {
             return "finished"
           }
-          if (runIdRef.current !== runId) return "finished"
+          if (
+            runIdRef.current !== runId ||
+            controller.signal.aborted ||
+            currentAdapter.getState().chapterId !== currentAdapter.chapterId
+          ) {
+            return "finished"
+          }
           const msg = t("errors.NETWORK")
           currentAdapter.setState({
             phase: "error",
@@ -552,6 +581,10 @@ function useNdjsonTranslationRunner(adapter: StreamRunnerAdapter) {
           | null = null
 
         try {
+          const contractsPromise = loadTranslationContracts()
+          // Avoid unhandled rejection if fetch aborts/fails before contractsPromise is awaited.
+          void contractsPromise.catch(() => {})
+
           const response = await fetch(currentAdapter.postUrl, {
             method: "POST",
             credentials: "same-origin",
@@ -569,6 +602,13 @@ function useNdjsonTranslationRunner(adapter: StreamRunnerAdapter) {
               response,
               t("reader.translate.errorAiUnavailable")
             )
+            if (
+              runIdRef.current !== runId ||
+              controller.signal.aborted ||
+              currentAdapter.getState().chapterId !== currentAdapter.chapterId
+            ) {
+              return
+            }
             const msg = formatTranslationProblem(problem)
             const wasRetranslating = currentAdapter.getState().isRetranslating
 
@@ -593,6 +633,23 @@ function useNdjsonTranslationRunner(adapter: StreamRunnerAdapter) {
 
           if (!response.body) {
             throw new Error("Missing NDJSON response stream")
+          }
+
+          let translationEventSchema: TranslationContractsModule["translationEventSchema"]
+          try {
+            ;({ translationEventSchema } = await contractsPromise)
+          } catch (schemaError) {
+            void response.body.cancel().catch(() => undefined)
+            throw schemaError
+          }
+
+          if (
+            runIdRef.current !== runId ||
+            controller.signal.aborted ||
+            currentAdapter.getState().chapterId !== currentAdapter.chapterId
+          ) {
+            void response.body.cancel().catch(() => undefined)
+            return
           }
 
           let gotTerminal = false
@@ -834,7 +891,13 @@ function useNdjsonTranslationRunner(adapter: StreamRunnerAdapter) {
           if (error instanceof DOMException && error.name === "AbortError") {
             return
           }
-          if (runIdRef.current !== runId) return
+          if (
+            runIdRef.current !== runId ||
+            controller.signal.aborted ||
+            currentAdapter.getState().chapterId !== currentAdapter.chapterId
+          ) {
+            return
+          }
           flushBufferedUpdates()
           const msg = t("errors.NETWORK")
           currentAdapter.setState((prev) => ({
@@ -987,8 +1050,8 @@ export function useTranslationStream({
     chapterId,
     postUrl: `/api/v1/chapters/${encodeURIComponent(chapterId)}/translations`,
     pollUrl: (id) => `/api/v1/translations/${encodeURIComponent(id)}`,
-    parsePollPayload: (raw) => {
-      const parsed = translationStateSchema.safeParse(raw)
+    parsePollPayload: (raw, contracts) => {
+      const parsed = contracts.translationStateSchema.safeParse(raw)
       return parsed.success ? parsed.data : null
     },
     getState: () => useTranslationStreamStore.getState(),
@@ -1041,9 +1104,9 @@ export function usePrivateTranslationStream({
     postUrl: `/api/v1/me/private-translations/${encodeURIComponent(chapterId)}`,
     pollUrl: () =>
       `/api/v1/me/private-translations/${encodeURIComponent(chapterId)}`,
-    parsePollPayload: (raw) => {
+    parsePollPayload: (raw, contracts) => {
       if (raw === null) return null
-      const parsed = privateTranslationStateSchema.safeParse(raw)
+      const parsed = contracts.privateTranslationStateSchema.safeParse(raw)
       return parsed.success ? parsed.data : null
     },
     getState: () => usePrivateTranslationStore.getState().currentChapter,
