@@ -216,12 +216,15 @@ export function ReaderShell({
     const markInteracted = () => {
       userInteractedRef.current = true
     }
-    const onScroll = () => {
-      if (window.scrollY > 24) {
-        userInteractedRef.current = true
-      }
-    }
-    window.addEventListener("scroll", onScroll, { passive: true })
+    // Không dùng "scroll": trình duyệt tự khôi phục vị trí khi tải lại trang cũng phát sự kiện này.
+    window.addEventListener("wheel", markInteracted, {
+      passive: true,
+      once: true,
+    })
+    window.addEventListener("touchmove", markInteracted, {
+      passive: true,
+      once: true,
+    })
     window.addEventListener("pointerdown", markInteracted, {
       passive: true,
       once: true,
@@ -231,7 +234,8 @@ export function ReaderShell({
       once: true,
     })
     return () => {
-      window.removeEventListener("scroll", onScroll)
+      window.removeEventListener("wheel", markInteracted)
+      window.removeEventListener("touchmove", markInteracted)
       window.removeEventListener("pointerdown", markInteracted)
       window.removeEventListener("keydown", markInteracted)
     }

@@ -374,13 +374,29 @@ test.describe("Studio glossary UI-17 & translation feedback UI-27 (P3-07)", () =
       })
       await expect(editFormDialog).toBeVisible()
       await editFormDialog.getByLabel(/Bản dịch chuẩn/).fill(primaryTargetV2)
+      // Giữ lần tải lại danh sách: dòng cũ phải hết nút "Sửa" ngay, không chờ máy chủ trả danh sách mới.
+      let releaseReload = () => {}
+      const reloadHeld = new Promise<void>((resolve) => {
+        releaseReload = resolve
+      })
+      const termsListUrl = /\/api\/v1\/glossaries\/[^/]+\/terms\?/
+      await page.route(termsListUrl, async (route) => {
+        await reloadHeld
+        await route.continue()
+      })
       await editFormDialog
         .getByRole("button", { name: "Lưu bản thay thế" })
         .click()
       await expect(editFormDialog).toBeHidden()
+      const replacedRow = page.locator("tbody tr", { hasText: primaryTargetV1 })
+      await expect(replacedRow.getByText("Đã thay thế").first()).toBeVisible()
+      await expect(replacedRow.getByText("Đang dùng")).toHaveCount(0)
+      await expect(replacedRow.getByRole("button", { name: "Sửa" })).toHaveCount(0)
+      releaseReload()
       await expect(
         page.locator("tbody tr", { hasText: primaryTargetV2 }).first()
       ).toBeVisible()
+      await page.unroute(termsListUrl)
 
       // 2. Member proposes new term via real API -> author reviews & approves.
       const proposedSource = `${prefix}_BellTower`

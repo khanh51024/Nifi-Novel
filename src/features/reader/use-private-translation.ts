@@ -5,6 +5,10 @@ import { create } from "zustand"
 
 import { t } from "@/components/i18n/t"
 import { loadTranslationContracts } from "@/features/reader/load-translation-contracts"
+import {
+  readPrivateVariantNovels,
+  rememberPrivateVariant,
+} from "@/features/reader/private-variant-preference"
 import type { TranslationPhase } from "@/features/reader/use-translation-stream"
 import type {
   PrivateTranslationState,
@@ -80,7 +84,7 @@ export interface PrivateTranslationStoreState {
   quotaStale: boolean
   /** Cached in memory only after the user opens the profile dialog or saves a profile. */
   profilesByNovel: Record<string, TranslationProfile | null>
-  /** Remembers ONLY the variant choice per novelId in memory (never prose content, never persisted). */
+  /** Remembers ONLY the variant choice per novelId; mirrored to localStorage (IDs only, never prose). */
   preferredVariantByNovel: Record<string, TranslationVariant>
   currentNovelId: string | null
   activeVariant: TranslationVariant
@@ -122,8 +126,8 @@ export interface PrivateTranslationStoreState {
 }
 
 /**
- * Strictly in-memory store (no persist middleware, no localStorage/IndexedDB)
- * for private translation state, per-novel variant choice, profile cache, and quota.
+ * In-memory store for private translation state, profile cache, and quota. Prose is never persisted;
+ * only the per-novel variant choice is mirrored to localStorage (see private-variant-preference.ts).
  */
 export const usePrivateTranslationStore = create<PrivateTranslationStoreState>(
   (set, get) => ({
@@ -148,7 +152,11 @@ export const usePrivateTranslationStore = create<PrivateTranslationStoreState>(
         quota: null,
         quotaStale: false,
         profilesByNovel: {},
-        preferredVariantByNovel: {},
+        preferredVariantByNovel: userId
+          ? Object.fromEntries(
+              readPrivateVariantNovels(userId).map((id) => [id, "private"] as const)
+            )
+          : {},
         activeVariant: "shared",
         manualVariantChapterId: null,
         variantAnnouncement: "",
@@ -264,6 +272,8 @@ export const usePrivateTranslationStore = create<PrivateTranslationStoreState>(
     },
 
     setActiveVariant: (chapterId, novelId, variant, announcement) => {
+      const userId = get().ownerUserId
+      if (userId) rememberPrivateVariant(userId, novelId, variant === "private")
       set((state) => ({
         activeVariant: variant,
         manualVariantChapterId: chapterId,
