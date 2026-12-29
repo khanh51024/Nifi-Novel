@@ -27,7 +27,7 @@ Nhãn khác với tài liệu này thì tin theo trang thật, và tìm theo đ�
 |---|---|---|
 | Nhánh Git | `main` | `production` |
 | Vercel | môi trường **Preview** | môi trường **Production** |
-| Supabase | dự án staging (đã có) | dự án mới, riêng |
+| Supabase | dự án `nifi-novel` (đã có) | dự án mới, riêng, ví dụ `nifinovel-prod` |
 | Địa chỉ ví dụ | `https://staging.example.com` | `https://example.com` |
 
 **Vì sao production không dùng `main`?** Mã được đẩy lên `main` ngay sau mỗi task. Vercel mặc định lấy `main` làm production, nên mỗi lần đẩy
@@ -92,7 +92,8 @@ pnpm exec supabase login         # mở trình duyệt để đăng nhập
 
 ## 2. Supabase: tạo dự án và cơ sở dữ liệu
 
-Dự án staging đã có. Các bước 2.1–2.4 làm cho **production**; mục 2.2 làm cho **cả hai**.
+Dự án staging đã có, tên trên Supabase là **`nifi-novel`**. Nhãn **PRODUCTION** cạnh chữ `main` trên trang đó là tên nhánh DB của Supabase,
+không có nghĩa đây là web thật. Các bước 2.1–2.4 làm cho **production**; mục 2.2 làm cho **cả hai**.
 
 ### 2.1. Tạo dự án production
 
