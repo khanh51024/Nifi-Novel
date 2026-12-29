@@ -28,7 +28,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useGuestNovelChapter } from "@/features/novel/guest-novel-history"
-import { errorCodes, type ErrorCode } from "@/lib/contracts"
+import { errorCodes, type ErrorCode } from "@/lib/contracts/errors"
 import {
   tocRangeSchema,
   type TocItem,

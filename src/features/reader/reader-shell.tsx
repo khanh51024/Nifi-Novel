@@ -5,6 +5,7 @@ import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 
 import { notify } from "@/components/common/notify"
+import { useCjkFonts } from "@/components/fonts/use-cjk-fonts"
 import { t } from "@/components/i18n/t"
 import type { OfflineChapterTranslation } from "@/features/offline/offline-db"
 import { formatChapterHeading } from "@/features/reader/chapter-heading"
@@ -683,6 +684,18 @@ export function ReaderShell({
     novel.sourceLang === "vi" || !effectiveHasTranslation
       ? "original"
       : settings.displayLanguage
+
+  const activeTranslatedCount = isViewingPrivate
+    ? privateTranslatedCount
+    : liveTranslatedCount
+  const hasUntranslatedParagraphs =
+    !effectiveHasTranslation || activeTranslatedCount < chapter.paragraphCount
+  const isShowingCjk =
+    novel.sourceLang === "zh" &&
+    (effectiveDisplayLang !== "translation" ||
+      hasUntranslatedParagraphs ||
+      feedbackOpen)
+  useCjkFonts(isShowingCjk)
 
   // Handle auto-next chapter continuation when navigated from the previous chapter.
   React.useEffect(() => {

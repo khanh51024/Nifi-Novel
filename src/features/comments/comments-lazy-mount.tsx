@@ -10,9 +10,11 @@ import { Skeleton } from "@/components/ui/skeleton"
 function CommentsPlaceholder({
   chapterId,
   headingId,
+  animated = true,
 }: {
   chapterId: string | null
   headingId: string
+  animated?: boolean
 }) {
   return (
     <>
@@ -32,15 +34,23 @@ function CommentsPlaceholder({
           </h2>
         </div>
 
-        <Skeleton aria-hidden="true" className="h-8 w-36 rounded-lg" />
+        <Skeleton
+          aria-hidden="true"
+          animated={animated}
+          className="h-8 w-36 rounded-lg"
+        />
       </div>
 
-      <Skeleton aria-hidden="true" className="h-28 w-full rounded-xl" />
+      <Skeleton
+        aria-hidden="true"
+        animated={animated}
+        className="h-28 w-full rounded-xl"
+      />
 
       <div aria-hidden="true" className="space-y-3">
-        <CommentSkeleton />
-        <CommentSkeleton />
-        <CommentSkeleton />
+        <CommentSkeleton animated={animated} />
+        <CommentSkeleton animated={animated} />
+        <CommentSkeleton animated={animated} />
       </div>
     </>
   )
@@ -133,8 +143,19 @@ export function CommentsLazyMount({
     }
   }, [chapterId, shouldMount])
 
-  const placeholder = (
-    <CommentsPlaceholder chapterId={chapterId} headingId={headingId} />
+  const idlePlaceholder = (
+    <CommentsPlaceholder
+      chapterId={chapterId}
+      headingId={headingId}
+      animated={false}
+    />
+  )
+  const loadingPlaceholder = (
+    <CommentsPlaceholder
+      chapterId={chapterId}
+      headingId={headingId}
+      animated
+    />
   )
 
   return (
@@ -144,7 +165,7 @@ export function CommentsLazyMount({
       aria-labelledby={headingId}
       className="space-y-5 rounded-xl border border-border bg-card p-5"
     >
-      <React.Suspense fallback={placeholder}>
+      <React.Suspense fallback={loadingPlaceholder}>
         {shouldMount ? (
           <LazyCommentsSection
             novelId={novelId}
@@ -154,7 +175,7 @@ export function CommentsLazyMount({
             headingId={headingId}
           />
         ) : (
-          placeholder
+          idlePlaceholder
         )}
       </React.Suspense>
     </section>

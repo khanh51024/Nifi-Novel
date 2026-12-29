@@ -2,10 +2,8 @@
 
 import * as React from "react"
 
-import {
-  publicFeatureFlagsSchema,
-  type PublicFeatureFlags,
-} from "@/lib/contracts/config"
+import { parsePublicFeatureFlags } from "@/components/common/client-validators"
+import type { PublicFeatureFlags } from "@/lib/contracts/config"
 
 export const PUBLIC_FEATURE_FLAGS_STALE_MS = 60_000
 
@@ -74,12 +72,12 @@ async function refreshPublicFeatureFlags(): Promise<void> {
       }
       const raw: unknown = await response.json()
       if (controller.signal.aborted) return
-      const parsed = publicFeatureFlagsSchema.safeParse(raw)
-      if (!parsed.success) {
+      const parsed = parsePublicFeatureFlags(raw)
+      if (!parsed) {
         fetchedAt = Date.now()
         return
       }
-      const next = canonicalizeFlags(parsed.data)
+      const next = canonicalizeFlags(parsed)
       fetchedAt = Date.now()
       if (clientFlags !== next) {
         clientFlags = next

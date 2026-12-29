@@ -8,8 +8,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-ui-sans), var(--font-cjk-sans), system-ui, -apple-system, sans-serif;
-  --font-serif: var(--font-reading-serif), var(--font-cjk-serif), Georgia, serif;
+  --font-sans: var(--font-ui-sans), var(--font-cjk-sans, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC"), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-reading-serif), var(--font-cjk-serif, "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC"), Georgia, serif;
   --font-mono: var(--font-code-mono), ui-monospace, SFMono-Regular, monospace;
   --font-heading: var(--font-sans);
 

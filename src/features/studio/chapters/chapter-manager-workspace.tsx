@@ -27,6 +27,7 @@ import { InlineAlert } from "@/components/common/inline-alert"
 import { ModerationNotice } from "@/components/common/moderation-notice"
 import { notify } from "@/components/common/notify"
 import { Spinner } from "@/components/common/spinner"
+import { useCjkFonts } from "@/components/fonts/use-cjk-fonts"
 import { formatNumber, t } from "@/components/i18n/t"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -166,6 +167,8 @@ export function ChapterManagerWorkspace({
     queryFn: () => getStudioNovelDetail(novelId),
     retry: false,
   })
+
+  useCjkFonts(novelQuery.data?.sourceLang === "zh")
 
   const chaptersQuery = useInfiniteQuery({
     queryKey: studioChaptersQueryKeys.list(novelId, statusFilter),

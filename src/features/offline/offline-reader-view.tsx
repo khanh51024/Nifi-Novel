@@ -5,6 +5,7 @@ import * as React from "react"
 import { ArrowLeftIcon, MinusIcon, PlusIcon } from "lucide-react"
 
 import { useTheme } from "@/components/common/theme-provider"
+import { useCjkFonts } from "@/components/fonts/use-cjk-fonts"
 import { formatNumber, t } from "@/components/i18n/t"
 import { Button } from "@/components/ui/button"
 import type { OfflineChapterRecord } from "@/features/offline/offline-db"
@@ -100,6 +101,18 @@ export function OfflineReaderView({ chapter, onBack }: OfflineReaderViewProps) {
     chapter.sourceLang === "vi" || !hasTranslation
       ? "original"
       : settings.displayLanguage
+
+  const hasUntranslatedParagraphs =
+    !hasTranslation ||
+    chapter.paragraphs.some((_, index) => {
+      const translated = chapter.translation?.paragraphs[String(index)]
+      return typeof translated !== "string" || translated.length === 0
+    })
+
+  useCjkFonts(
+    chapter.sourceLang === "zh" &&
+      (effectiveDisplayLang !== "translation" || hasUntranslatedParagraphs)
+  )
 
   const handleSelectTheme = (nextTheme: "light" | "sepia" | "dark") => {
     updateSettings({ theme: nextTheme })

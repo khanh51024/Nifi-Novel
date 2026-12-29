@@ -5,9 +5,9 @@ import { createJSONStorage, persist } from "zustand/middleware"
 
 import {
   DEFAULT_READER_SETTINGS,
-  type ReaderSettings,
-} from "@/lib/contracts/library"
-import { readerSettingsSchema } from "@/lib/schemas/library"
+  parseReaderSettings,
+} from "@/features/reader/reader-settings-validator"
+import type { ReaderSettings } from "@/lib/contracts/library"
 import { READER_SETTINGS_STORAGE_KEY } from "@/lib/security/inline-scripts"
 
 export { READER_SETTINGS_STORAGE_KEY }
@@ -55,8 +55,8 @@ function clampNumber(value: unknown, min: number, max: number, fallback: number,
 }
 
 export function sanitizeReaderSettings(raw: unknown): ReaderSettings {
-  const exact = readerSettingsSchema.safeParse(raw)
-  if (exact.success) return exact.data
+  const exact = parseReaderSettings(raw)
+  if (exact) return exact
   if (!raw || typeof raw !== "object") return { ...DEFAULT_READER_SETTINGS }
 
   const candidate = raw as Record<string, unknown>

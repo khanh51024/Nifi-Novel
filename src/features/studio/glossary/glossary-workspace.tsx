@@ -24,6 +24,7 @@ import { InlineAlert } from "@/components/common/inline-alert"
 import { LoadingState } from "@/components/common/loading-state"
 import { notify } from "@/components/common/notify"
 import { SearchInput } from "@/components/common/search-input"
+import { useCjkFonts } from "@/components/fonts/use-cjk-fonts"
 import { formatNumber, t } from "@/components/i18n/t"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -87,6 +88,7 @@ export function GlossaryWorkspace({
   needsMfaBanner,
   mfaHref,
 }: GlossaryWorkspaceProps) {
+  useCjkFonts(novel.sourceLang === "zh")
   const queryClient = useQueryClient()
 
   const [glossary, setGlossary] = React.useState<NovelGlossary>(initialGlossary)
