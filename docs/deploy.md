@@ -6,7 +6,8 @@ Viết cho người tự thao tác trên trình duyệt. Tên menu và nút gi�
 | Trang | Cách đối chiếu |
 |---|---|
 | Vercel, GitHub | Xem trực tiếp bảng điều khiển (trừ form thêm biến môi trường và form thêm tên miền: theo tài liệu) |
-| Supabase, Cloudflare, Google, Resend, OpenRouter, GIPHY | Theo tài liệu chính thức, chưa xem trực tiếp. Nhãn có thể lệch đôi chút |
+| Supabase (Authentication, Data API, Advisors), Cloudflare Turnstile | Xem trực tiếp bảng điều khiển |
+| Supabase (form tạo dự án, API Keys, các ô SMTP), Google, Resend, OpenRouter, GIPHY | Theo tài liệu chính thức, chưa xem trực tiếp. Nhãn có thể lệch đôi chút |
 
 Nhãn khác với tài liệu này thì tin theo trang thật, và tìm theo đường dẫn URL ghi kèm: URL ít đổi hơn nhãn.
 
@@ -95,12 +96,17 @@ Dự án staging đã có. Các bước 2.1–2.4 làm cho **production**; mục
 
 ### 2.1. Tạo dự án production
 
-1. Vào <https://supabase.com/dashboard> → **New project**.
+> **Giới hạn:** một người chỉ có tối đa **2 dự án miễn phí đang hoạt động**, tính chung mọi tổ chức. Đủ 2 dự án thì trang báo
+> **Unable to create project under Free Plan organization** và không cho tạo. Cách xử lý: tạm dừng một dự án không dùng
+> (dữ liệu vẫn còn, nhưng ứng dụng dùng nó sẽ ngừng chạy), hoặc nâng tổ chức lên Pro (từ 25 USD/tháng). Khi chưa có dự án production,
+> cứ làm phần staging trước.
+
+1. Vào <https://supabase.com/dashboard/new/_>, chọn tổ chức.
 2. Đặt tên, ví dụ `nifinovel-prod`.
 3. Tạo **Database password** dài, ngẫu nhiên và lưu vào trình quản lý mật khẩu. Trang không hiện lại mật khẩu này.
 4. Region: chọn vùng cụ thể **Southeast Asia (Singapore)** `ap-southeast-1`. Không chọn vùng chung **APAC** vì Supabase có thể đặt dự án ở nước khác.
 5. Giữ **Data API** bật nếu trang có hỏi: web đọc dữ liệu qua đó.
-6. Tạo dự án và chờ sẵn sàng.
+6. Bấm **Create new project** và chờ sẵn sàng.
 
 Mã dự án (`<ref>`) là chuỗi 20 ký tự trong URL: `supabase.com/dashboard/project/<ref>`.
 
@@ -139,9 +145,13 @@ pnpm exec supabase link <ref-staging>            # liên kết lại staging, tr
 
 Web gọi các hàm trong schema `api`. Dự án mới mặc định không mở schema này, và khi đó mọi thao tác ghi đều lỗi.
 
-1. Mở `https://supabase.com/dashboard/project/<ref>/integrations/data_api/settings`.
-2. Ở **Exposed schemas**, thêm `api`, giữ `public`.
-3. Lưu.
+1. **Integrations → Data API → Settings** (`/project/<ref>/integrations/data_api/settings`).
+2. Mở danh sách **Exposed schemas**, đánh dấu thêm `api`. Giữ `public` và `graphql_public`.
+   **Không bao giờ** đánh dấu `private`: đó là dữ liệu nội bộ.
+3. Lưu, tải lại trang và xem `api` còn dấu tích.
+
+Ngay dưới có **Exposed tables**, **Exposed functions** và **Automatically expose new tables**: **không đụng vào**.
+Các nút đó cấp thêm quyền trên bảng và hàm. Trang hiện "0 of … tables exposed" là bình thường: migration tự cấp quyền đọc theo từng bảng.
 
 **Không** chạy đoạn SQL `GRANT ALL … TO anon, authenticated` mà tài liệu Supabase gợi ý ở bước này. Migration đã cấp đúng quyền; đoạn đó mở quyền ghi cho mọi người.
 
@@ -156,7 +166,7 @@ select count(*) from public.genres;                                -- 16
 select value from public.app_config where key = 'feature.maintenance';  -- false
 ```
 
-Rồi mở **Advisors → Security** (`/project/<ref>/advisors/security`). Không được còn lỗi mức Error; cảnh báo nào chưa rõ thì hỏi trước khi sửa, có mục là cố ý.
+Rồi mở **Advisors → Security Advisor** (`/project/<ref>/advisors/security`), bấm **Rerun linter**. Tab **Errors** phải là 0; cảnh báo ở **Warnings** chưa rõ thì hỏi trước khi sửa, có mục là cố ý.
 
 ### 2.5. Lấy URL và khóa
 
@@ -176,13 +186,12 @@ Không dùng khóa cũ `anon` / `service_role`: Supabase đang ngừng hỗ tr�
 
 Làm hai lần: một widget cho staging, một cho production. Chi tiết và khóa thử: [`turnstile.md`](turnstile.md).
 
-1. <https://dash.cloudflare.com> → **Turnstile** → **Add widget**.
+1. <https://dash.cloudflare.com> → **Application security** → **Turnstile** → **Add widget manually**. Không dùng **Set up with Spin**: nút đó để agent gắn mã, web đã có sẵn.
 2. **Widget name**: ví dụ `nifinovel-prod`.
-3. Region: giữ lựa chọn cho phần còn lại của thế giới (không phải Trung Quốc). Không đổi được sau khi tạo.
-4. **Hostname management**: thêm đúng tên miền, không có `https://`, ví dụ `example.com`.
-5. **Widget mode**: **Managed**.
-6. Pre-clearance: không bật. Bấm **Create**.
-7. Chép **sitekey** → `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, **secret key** → `TURNSTILE_SECRET_KEY`.
+3. **Hostname Management** → **Hostnames**: thêm đúng tên miền, không có `https://`, ví dụ `example.com`.
+4. **Widget Mode**: **Managed**.
+5. **Skip future security rule challenges for verified visitors** (pre-clearance): để tắt. Bấm **Create**.
+6. Chép **sitekey** → `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, **secret key** → `TURNSTILE_SECRET_KEY`.
 
 Máy chủ so hostname trong kết quả Turnstile với `APP_ORIGIN`, và luôn từ chối khóa thử ngoài localhost.
 **Chưa bật** CAPTCHA trong Supabase ở bước này; để đến mục 8.3.
@@ -209,7 +218,7 @@ Dự án Free tạo từ 2026-06-03 cũng phải có SMTP riêng mới sửa đ�
 
 ### 4.2. Nhập SMTP vào Supabase
 
-**Authentication → Emails → SMTP Settings** (`/project/<ref>/auth/smtp`): bật SMTP riêng, điền rồi **Save**.
+**Authentication → Emails** → tab **SMTP Settings** (`/project/<ref>/auth/smtp`): bật **Enable custom SMTP**, điền rồi **Save changes**.
 
 | Ô | Giá trị với Resend |
 |---|---|
@@ -224,7 +233,8 @@ Sau khi có SMTP riêng, mức mặc định là 30 email/giờ. Nâng ở **Aut
 
 ### 4.3. Sửa mẫu email — bắt buộc
 
-**Authentication → Emails → Templates** (`/project/<ref>/auth/templates`). Mẫu mặc định dùng `{{ .ConfirmationURL }}`, web này không nhận dạng đó.
+**Authentication → Emails** → tab **Templates** (`/project/<ref>/auth/templates`). Trang còn hiện **Set up custom SMTP to edit templates**
+thì chưa sửa được: làm xong 4.2 trước. Mẫu mặc định dùng `{{ .ConfirmationURL }}`, web này không nhận dạng đó.
 
 **Confirm sign up** — Subject: `Xác minh email Nifi Novel`
 
@@ -261,7 +271,7 @@ Tạo một client cho staging và một cho production.
    - **Authorized JavaScript origins**: `https://example.com`
    - **Authorized redirect URIs**: `https://<ref>.supabase.co/auth/v1/callback`, chép từ trang Google provider của Supabase. Đây là địa chỉ **Supabase**, không phải địa chỉ web.
 6. Chép **Client ID** và **Client Secret**.
-7. Supabase → **Authentication → Sign In / Providers → Google** (`/project/<ref>/auth/providers`): bật, dán hai giá trị, lưu.
+7. Supabase → **Authentication → Sign In / Providers** (`/project/<ref>/auth/providers`) → mục **Auth Providers** → **Google**: bật, dán hai giá trị, lưu.
 8. Mở cho mọi người: Google Auth Platform → **Audience** → **Publish app** (chuyển từ **Testing** sang **In production**).
 
 ---
@@ -395,26 +405,41 @@ Làm cho từng dự án Supabase, với tên miền tương ứng.
   - `https://example.com/auth/confirm`
   - `https://example.com/auth/callback**`  (có `**` vì địa chỉ này kèm `?next=…`)
 
+Dự án mới để sẵn **Site URL** là `http://localhost:3000`: phải đổi, rồi bấm **Save changes**.
+
 Không thêm `localhost` vào dự án production.
 
 ### 8.2. Đăng ký và mật khẩu
 
-**Authentication → Sign In / Providers** (`/project/<ref>/auth/providers`), mở **Email**:
+**Authentication → Sign In / Providers** (`/project/<ref>/auth/providers`).
 
-- **Confirm email**: bật.
-- **Secure email change**, và yêu cầu xác thực lại khi đổi mật khẩu: bật.
-- Độ dài mật khẩu tối thiểu: `8` (web yêu cầu từ 8 ký tự).
-- Chống mật khẩu đã lộ: bật nếu dùng gói Pro.
+Khối **User Signups**, xong bấm **Save changes**:
 
-Ở cài đặt chung: cho phép người mới đăng ký **bật**, đăng nhập ẩn danh **tắt**.
-**Authentication → Multi-Factor** (`/project/<ref>/auth/mfa`): xác thực bằng ứng dụng (TOTP) phải **bật** cả đăng ký lẫn xác minh. Tắt thì không ai vào được `/admin`, `/mod`.
+| Mục | Đặt |
+|---|---|
+| **Allow new users to sign up** | bật |
+| **Allow manual linking** | tắt |
+| **Allow anonymous sign-ins** | tắt |
+| **Confirm email** | bật |
+
+Khối **Auth Providers** → **Email**, xong bấm **Save**:
+
+| Mục | Đặt |
+|---|---|
+| **Enable email provider** | bật |
+| **Secure email change** | bật |
+| **Secure password change** | **bật** (mặc định đang tắt) |
+| **Prevent use of leaked passwords** | bật nếu dùng gói Pro |
+| Độ dài mật khẩu tối thiểu (kéo xuống dưới) | `8`, giống yêu cầu của web |
+
+**Authentication → Multi-Factor** (`/project/<ref>/auth/mfa`): **TOTP (App Authenticator)** phải là **Enabled**. Tắt thì không ai vào được `/admin`, `/mod`.
 
 ### 8.3. CAPTCHA — bật sau cùng
 
 Chỉ bật khi web đã deploy với đủ hai khóa Turnstile; bật sớm thì không ai đăng nhập được.
 
-**Authentication → Bot and Abuse Protection** (`/project/<ref>/auth/protection`) → **Enable CAPTCHA protection** → **Cloudflare Turnstile** →
-dán secret key **của đúng widget môi trường đó** → **Save**.
+**Authentication → Attack Protection** (`/project/<ref>/auth/protection`) → khối **Bot and Abuse Protection** → bật **Enable Captcha protection** →
+chọn **Cloudflare Turnstile** → dán secret key **của đúng widget môi trường đó** → **Save changes**.
 
 ---
 

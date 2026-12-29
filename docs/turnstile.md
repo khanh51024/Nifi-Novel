@@ -10,7 +10,7 @@ Dùng cho: form đăng ký/đăng nhập/quên mật khẩu (Supabase Auth captc
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | widget trên trình duyệt | Không (công khai) |
 | `TURNSTILE_SECRET_KEY` | `src/server/security/turnstile.ts` (siteverify) | **Có** — chỉ đặt trong `.env.local` / Vercel, không commit |
 
-Khóa **thật** lấy ở Cloudflare Dashboard → Turnstile → Add widget (hostname: domain production + `localhost` nếu muốn thử thật).
+Khóa **thật** lấy ở Cloudflare Dashboard → Application security → Turnstile → Add widget manually (hostname: domain production + `localhost` nếu muốn thử thật).
 Không ghi khóa thật vào file này hay bất kỳ file nào được commit. Muốn lưu bản ghi nhớ trong `docs/` thì dùng `docs/key.txt`
 (đã nằm trong `.gitignore`; agent không đọc file đó).
 
@@ -55,5 +55,5 @@ Từng bước trên giao diện hiện tại: [`deploy.md`](deploy.md) mục 3,
 
 1. Tạo widget trên Cloudflare, lấy site key + secret key.
 2. Vercel → Environment Variables: `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (loại **Secret**), rồi deploy lại.
-3. Sau khi web đã deploy với đủ hai khóa: Supabase Dashboard → Authentication → Bot and Abuse Protection →
-   **Enable CAPTCHA protection** → Cloudflare Turnstile, cùng secret key → **Save**.
+3. Sau khi web đã deploy với đủ hai khóa: Supabase Dashboard → Authentication → Attack Protection →
+   **Enable Captcha protection** → Cloudflare Turnstile, cùng secret key → **Save changes**.
